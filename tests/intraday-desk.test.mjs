@@ -213,7 +213,7 @@ test('open 0DTE cards place accessible icon-only undo then redo at the end of th
  assert.match(helper,/aria-label=/);assert.match(helper,/h\.canUndo\?'':'disabled'/);assert.match(helper,/h\.canRedo\?'':'disabled'/);
  const actions=app.split('\n').find(l=>l.includes('<div class="pos-actions">'));
  assert.ok(actions.indexOf('data-action="delete-position"')<actions.indexOf('intradayHistoryButtons(p,true)'));
- assert.match(actions,/m\.intraday&&isOpen\?intradayHistoryButtons\(p,true\)/);
+ assert.match(actions,/\$\{intradayHistoryButtons\(p,true\)\}<\/div>/);
 });
 
 test('daily attempts use the same compact undo/redo icons, including undone entry rows',async()=>{
@@ -222,7 +222,7 @@ test('daily attempts use the same compact undo/redo icons, including undone entr
  const attempts=app.slice(app.indexOf("$('intradayAttemptsPanel').innerHTML"),app.indexOf('const f=root.querySelector',app.indexOf("$('intradayAttemptsPanel').innerHTML")));
  assert.match(attempts,/>Details<\/button>\$\{intradayHistoryButtons\(p,true\)\}/);
  const undone=app.slice(app.indexOf('function undoneIntradayMarkup('),app.indexOf('function handleIntradayHistory('));
- assert.match(undone,/intradayHistoryButtons\(p,onlyToday\)/);
+ assert.match(undone,/intradayHistoryButtons\(p,true\)/);
 });
 
 test('entry premium notional is shown separately from fees and loss estimates',()=>{
@@ -280,4 +280,62 @@ test('no manual session start controls; automatic first entry snapshot remains',
  assert.match(app,/if\(!current\.session\)startIntradaySession\(a,current\.asOf,current\.startEquityCad\)/);
  assert.match(app,/const displayAvailable=m\.availableCad/);
  assert.match(app,/intra&&m\.usedCad<=0\?0:100/);
+});
+
+const swingState=()=>{const s=state();s.accounts[0].portfolioType='swing';s.accounts[0].window=5;return s;};
+const swingPos=(id='swing')=>{const p=pos(id);p.expiry='2026-12-18';return p;};
+test('swing undo reopens existing accidentally closed position even with verified entry',()=>{
+ const s=swingState(),p=swingPos();p.fills[0].broker={sourceKey:'verified-buy'};s.positions.push(p,swingPos('other'));
+ const before=calculateAccount(s,'day',day),u=applyIntradayHistory(s,'day',p.id,'undo').next;
+ assert.equal(intradayHistoryStatus(s,'day',p.id).undoCount,1);
+ assert.equal(calculatePosition(u.positions[0],s.accounts[0],day).qty,2);assert.equal(u.positions[0].fills[0].broker.sourceKey,'verified-buy');
+ assert.deepEqual(u.positions[1],s.positions[1]);assert.equal(intradayHistoryStatus(u,'day',p.id).canUndo,false);
+ const corrected=calculateAccount(u,'day',day);assert.ok(corrected.reserveCad>before.reserveCad);assert.ok(corrected.currentEquityCad>before.currentEquityCad);
+ const r=applyIntradayHistory(u,'day',p.id,'redo').next;assert.deepEqual(r.positions[0],p);assert.equal(calculateAccount(r,'day',day).availableCad,before.availableCad);
+});
+test('swing mixed buy/sell history undoes scale-ins in reverse recording order and restores exact partials',()=>{
+ const s=swingState(),p=swingPos();p.fills[0].qty=3;p.exits[0].qty=1;
+ p.fills.push({id:'scale',date:day,time:'11:00:00',qty:2,price:1,fee:1.54,fx:1.4,recordedAt:'2026-12-01T16:00:00Z'});
+ p.exits.push({id:'final',date:day,time:'12:00:00',qty:4,price:.8,fee:4,fx:1.4,recordedAt:'2026-12-01T17:00:00Z'});
+ s.positions.push(p);
+ let u=applyIntradayHistory(s,'day',p.id,'undo').next;assert.equal(calculatePosition(u.positions[0],s.accounts[0],day).qty,4);
+ u=applyIntradayHistory(u,'day',p.id,'undo').next;assert.equal(calculatePosition(u.positions[0],s.accounts[0],day).qty,2);assert.equal(u.positions[0].fills.length,1);
+ u=applyIntradayHistory(u,'day',p.id,'undo').next;assert.equal(calculatePosition(u.positions[0],s.accounts[0],day).qty,3);
+ u=applyIntradayHistory(u,'day',p.id,'undo').next;assert.equal(u.positions.length,0);assert.equal(undoneIntradayPositions(u,'day',day).length,1);
+ for(let i=0;i<4;i++)u=applyIntradayHistory(u,'day',p.id,'redo').next;
+ assert.deepEqual(u.positions[0],p);
+});
+test('swing undo stops at verified execution, and new execution invalidates redo',()=>{
+ const s=swingState(),p=swingPos();p.exits[0].broker={sourceKey:'verified-sell'};s.positions.push(p);
+ assert.equal(intradayHistoryStatus(s,'day',p.id).canUndo,false);assert.throws(()=>applyIntradayHistory(s,'day',p.id,'undo'));
+ delete p.exits[0].broker;const u=applyIntradayHistory(s,'day',p.id,'undo').next;
+ discardIntradayRedo(u,p.id);u.positions[0].exits.push({...p.exits[0],id:'new-exit',price:.8});
+ assert.equal(intradayHistoryStatus(u,'day',p.id).canRedo,false);
+});
+test('swing undo of manual exit persists across backup/cloud merges and keeps an identical replacement with a new ID',()=>{
+ const s=swingState(),p=swingPos();s.positions.push(p);const u=applyIntradayHistory(s,'day',p.id,'undo').next;
+ for(const [left,right] of [[s,u],[u,s]])assert.equal(mergeFullBackup(left,right).next.positions[0].exits.length,0);
+ const corrected=structuredClone(u);discardIntradayRedo(corrected,p.id);corrected.positions[0].exits.push({...p.exits[0],id:'replacement'});
+ for(const [left,right] of [[s,corrected],[corrected,s]])assert.deepEqual(mergeFullBackup(left,right).next.positions[0].exits.map(t=>t.id),['replacement']);
+ const r=applyIntradayHistory(u,'day',p.id,'redo').next;
+ for(const [left,right] of [[u,r],[r,u]])assert.deepEqual(mergeFullBackup(left,right).next.positions[0].exits,p.exits);
+ const verified=structuredClone(s);verified.positions[0].exits[0].broker={sourceKey:'verified-sell'};verified.positions[0].exits[0].fee=3;
+ for(const [left,right] of [[verified,u],[u,verified]]){
+  const m=mergeFullBackup(left,right).next;assert.equal(m.positions[0].exits[0].broker.sourceKey,'verified-sell');assert.equal(intradayHistoryStatus(m,'day',p.id).canRedo,false);
+ }
+});
+test('swing whole entry undo survives merge with identical corrected entry; restored entry remains recoverable before expiry',()=>{
+ const s=swingState(),p=swingPos();p.exits=[];s.positions.push(p);
+ const u=applyIntradayHistory(s,'day',p.id,'undo').next;assert.equal(undoneIntradayPositions(u,'day',day).length,1);
+ const r=applyIntradayHistory(u,'day',p.id,'redo').next;assert.deepEqual(r.positions[0],p);
+ const corrected=structuredClone(u);corrected.positions.push({...structuredClone(p),id:'replacement',fills:[{...p.fills[0],id:'replacement-buy'}]});
+ for(const [left,right] of [[s,corrected],[corrected,s]])assert.deepEqual(mergeFullBackup(left,right).next.positions.map(x=>x.id),['replacement']);
+ assert.equal(intradayHistoryStatus(corrected,'day',p.id).canRedo,false);
+});
+test('swing controls are shared across open and closed cards and undone entries are visible in Positions',async()=>{
+ const {readFileSync}=await import('node:fs');const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const actions=app.split('\n').find(l=>l.includes('<div class="pos-actions">'));
+ assert.match(actions,/\$\{intradayHistoryButtons\(p,true\)\}<\/div>/);assert.doesNotMatch(actions,/m\.intraday&&.*intradayHistoryButtons/);
+ assert.match(app,/\+undoneIntradayMarkup\(m\);/);assert.match(app,/discardIntradayRedo\(state,p\.id\);newExit\.recordedAt=/);
+ assert.match(app,/discardIntradayRedo\(state,p\.id\);fill\.recordedAt=/);
 });
