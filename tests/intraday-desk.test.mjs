@@ -215,3 +215,12 @@ test('open 0DTE cards place accessible icon-only undo then redo at the end of th
  assert.ok(actions.indexOf('data-action="delete-position"')<actions.indexOf('intradayHistoryButtons(p,true)'));
  assert.match(actions,/m\.intraday&&isOpen\?intradayHistoryButtons\(p,true\)/);
 });
+
+test('daily attempts use the same compact undo/redo icons, including undone entry rows',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const attempts=app.slice(app.indexOf("$('intradayAttemptsPanel').innerHTML"),app.indexOf('const f=root.querySelector',app.indexOf("$('intradayAttemptsPanel').innerHTML")));
+ assert.match(attempts,/>Details<\/button>\$\{intradayHistoryButtons\(p,true\)\}/);
+ const undone=app.slice(app.indexOf('function undoneIntradayMarkup('),app.indexOf('function handleIntradayHistory('));
+ assert.match(undone,/intradayHistoryButtons\(p,onlyToday\)/);
+});

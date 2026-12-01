@@ -1072,4 +1072,4 @@ html,body{max-width:100%}
 @media(max-width:390px){.pos-contract-count{min-width:86px;padding:6px 8px}.contract-count-value>strong{font-size:20px}.contract-count-value>span{font-size:15px}.contract-count-caption{font-size:7px}}
 
 /* Open intraday cards: compact, accessible undo/redo pair at the end. */
-.pos-actions>.history-icon-only{margin-inline-start:auto;display:inline-flex;flex-wrap:nowrap;gap:5px;flex:none;align-items:center}.history-icon-only>.btn-mini{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:5px 7px}.history-icon-only svg{display:block;flex:none;pointer-events:none}
+.history-icon-only{display:inline-flex;flex-wrap:nowrap;gap:5px;flex:none;align-items:center}.pos-actions>.history-icon-only{margin-inline-start:auto}#intradayAttemptsPanel .history-icon-only{margin-inline-start:3px}.history-icon-only>.btn-mini{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:5px 7px}.history-icon-only svg{display:block;flex:none;pointer-events:none}
