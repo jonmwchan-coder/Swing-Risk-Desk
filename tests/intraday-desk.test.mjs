@@ -46,3 +46,17 @@ test('session records merge additively',()=>{
  const s=state(),local=structuredClone(s);startIntradaySession(local.accounts[0],day,3500);
  const r=reconcileForCloud(s,local).next;assert.equal(r.accounts[0].intradaySessions.length,1);
 });
+
+test('source corrections with changed fees or premium are held instead of adding a duplicate',()=>{
+ const s=run(state(),roundTrip).next;
+ const corrected=roundTrip.map(r=>r.slice());corrected[0][2]=.865;
+ const r=run(s,corrected);assert.equal(r.next.positions.length,1);assert.equal(r.report.pending,1);
+ const changed=roundTrip.map(r=>r.slice());changed[0][2]=.84;changed[1][2]=.89;changed[2][2]=.71;changed[3][2]=.73;
+ const c=run(s,changed);assert.equal(c.next.positions.length,1);assert.equal(c.report.pending,4);
+});
+test('separate same-strike round trips after flat are kept distinct',()=>{
+ const s=state();s.positions.push(pos('manual'));
+ const later=[['BUY',2,.9,'110015'],['SELL',2,1.1,'110510']];
+ const r=run(s,[...roundTrip,...later]);assert.equal(r.next.positions.length,2);assert.equal(r.report.sourceLinked,4);assert.equal(r.report.added,2);
+ const again=run(r.next,[...roundTrip,...later]);assert.equal(again.next.positions.length,2);assert.equal(again.report.duplicates,6);
+});

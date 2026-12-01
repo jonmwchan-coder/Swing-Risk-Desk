@@ -6,7 +6,7 @@ const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 test('ledger, sizing, and projection occur in this order as three full-width dashboard rows',()=>{
- assert.match(html,/<div class="dashboard-panel-stack">/);
+ assert.match(html,/<div class="dashboard-panel-stack"(?: id="swingPanelStack")?>/);
  const ledger=html.indexOf('class="panel window-panel"');
  const sizing=html.indexOf('class="panel scenario-panel"');
  const preview=html.indexOf('id="optionPreview"');

@@ -315,7 +315,7 @@ function renderIntradayPanel(m){
  const values=()=>Object.fromEntries(new FormData(f));
  const preview=()=>{const d=values();intradayDrafts.set(key,d);const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
  if(!e){box.textContent='Enter quantity and premium to preview loss and capacity.';return;}
- box.classList.toggle('alert',e.over);box.innerHTML=`<strong>${e.plannedCad===null?'Planned loss not set':cad(e.plannedCad)+' planned · '+(e.plannedAccountPct===null?'—':e.plannedAccountPct.toFixed(2)+'% of equity')}</strong><span>Stress ${cad(e.stressCad)} · reserved ${cad(e.reserveCad)} · debit ${usd(e.debitUsd)} · full exposure ${cad(e.maxExposureCad)} · remaining after reserve ${cad(e.afterCad)}. ${!m.session?'Start session to check limits.':e.over?'Above permitted risk.':e.fullExposureOver?'Full premium exceeds allowance; planned stop may slip.':'Within estimated limits.'}</span>`;};
+ box.classList.toggle('alert',e.over);box.innerHTML=`<strong>${e.plannedCad===null?'Planned loss not set':cad(e.plannedCad)+' planned · '+(e.plannedAccountPct===null?'—':e.plannedAccountPct.toFixed(2)+'% of equity')}</strong><span>Stress ${cad(e.stressCad)}${m.startEquityCad?' ('+(e.stressCad/m.startEquityCad*100).toFixed(2)+'% of equity)':''} · reserved ${cad(e.reserveCad)} · debit ${usd(e.debitUsd)} · full exposure ${cad(e.maxExposureCad)} · remaining after reserve ${cad(e.afterCad)}. ${!m.session?'Start session to check limits.':e.over?'Above permitted risk.':e.fullExposureOver?'Full premium exceeds allowance; planned stop may slip.':'Within estimated limits.'}</span>`;};
  f.addEventListener('input',preview);preview();
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);renderIntradayPanel(analytics());});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
@@ -330,6 +330,8 @@ function renderIntradayPanel(m){
  // over-budget record rather than hide a real loss or fill.
  if(est.over&&!confirm('This fill exceeds estimated risk limits. Record an already executed IBKR trade anyway? Do not open a new trade on this warning.'))return;
  const time=d.time||easternClock(),id=uid();
+ const toSeconds=v=>{const [h,min,s]=String(v||'').split(':').map(Number);return h*3600+min*60+(s||0);};
+ if(current.positions.some(x=>draftContractKey(x.position)===draftContractKey(contract)&&x.position.fills.some(t=>t.date===current.asOf&&Math.abs(toSeconds(t.time)-toSeconds(time))<=180&&Number(t.qty)===q&&Math.abs(Number(t.price)-price)<=.0100001)))throw Error('A matching entry was already recorded near this time. Review Today’s attempts; do not duplicate it.');
  const fill={id:uid(),date:current.asOf,time,qty:q,price,fee:estimateOrderFee(a,'BUY',q),fx:a.fx,feeEstimated:true,underlyingAtEntry:optional(d.underlyingAtEntry)};
  const position={id,accountId:a.id,externalId:'',source:'Manual 0DTE provisional',ideaId:'0DTE-'+current.asOf+'-'+ticker,...contract,stressPct:stress,plannedLossPct:plan,fixedReserveCad:null,underlyingInvalidation:String(d.underlyingInvalidation||''),targetLevels:'',notes:String(d.notes||''),journalEntries:[],planHistory:[],fills:[fill],exits:[]};
  state.positions.push(position);intradayDrafts.delete(key);save();render();showToast('Provisional entry recorded.');
@@ -377,6 +379,8 @@ function renderOverview(m){
   $('swingRunwayPanel').hidden=intra;
   $('lossMetricTitle').textContent=intra?'TODAY’S NET LOSING TRADES':'ROLLING NET LOSSES';
   $('openPositionsTitle').textContent=intra?'Open intraday positions':'Open swing positions';
+  $('openPositionsSectionHead').hidden=intra;
+  $('dashboardPositions').hidden=intra;
   const isOver=m.availableCad<-.005;
   const p=Math.max(0,m.budgetCad)>0?(m.usedCad/m.budgetCad)*100:100;
   const used=Number.isFinite(p)?p:100;
