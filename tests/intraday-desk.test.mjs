@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {calculateAccount,calculatePosition,budgetRunway,lossReleases} from '../lib/risk.mjs';
 import {normalizeLedger,mergeFullBackup,importIbkrTrades} from '../lib/ledger.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
-import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo} from '../lib/intraday.mjs';
+import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,normalizeDailyGoalPct} from '../lib/intraday.mjs';
 const day='2026-12-01',next='2026-12-02';
 const a={id:'day',name:'Day',portfolioType:'0dte',brokerAccountId:'UDEMO',equityCad:3500,fx:1.4,roundStep:0,riskPct:3,perTradeRiskPct:1.5,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}]};
 const state=()=>normalizeLedger({accounts:[structuredClone(a)],positions:[],adjustments:[],customClosed:[]});
@@ -99,4 +99,35 @@ test('broker-reconciled executions cannot be undone; import supersedes undone en
  assert.equal(intradayHistoryStatus(verified,'day','one').canUndo,false);assert.throws(()=>applyIntradayHistory(verified,'day','one','undo'));
  const u=applyIntradayHistory(s,'day','one','undo').next;const v=applyIntradayHistory(u,'day','one','undo').next;
  const r=run(v,roundTrip).next;assert.equal(r.positions.length,1);assert.equal(undoneIntradayPositions(r,'day',day).length,0);assert.throws(()=>applyIntradayHistory(r,'day','one','redo'));
+});
+
+test('daily goal is opt-in, uses locked start equity and net realized P/L without changing risk',()=>{
+ const s=state(),a=s.accounts[0];startIntradaySession(a,day,3500);
+ assert.equal(dailyGoalProgress(a,calculateAccount(s,'day',day)),null);
+ const before=calculateAccount(s,'day',day);a.dailyGoalPct=2;
+ const empty=dailyGoalProgress(a,before);assert.equal(empty.targetCad,70);assert.equal(empty.achieved,false);assert.equal(empty.progressPct,0);
+ s.positions.push(pos('win','10:00:00','10:05:00',1.15));
+ const m=calculateAccount(s,'day',day),goal=dailyGoalProgress(a,m);
+ assert.ok(m.dayPnlCad>70);assert.equal(goal.achieved,true);assert.equal(goal.progressPct,100);assert.equal(goal.equityCad,3500);assert.equal(goal.pnlCad,m.dayPnlCad);
+ assert.equal(m.budgetCad,before.budgetCad);assert.equal(m.perTradeCapCad,before.perTradeCapCad);
+ s.positions.push(pos('loss','11:00:00','11:05:00',.72));
+ const later=dailyGoalProgress(a,calculateAccount(s,'day',day));assert.equal(later.achieved,false);assert.ok(later.remainingCad>0);
+ a.dailyGoalPct=0;assert.equal(dailyGoalProgress(a,calculateAccount(s,'day',day)),null);
+});
+test('daily goal uses projected equity before first entry; negative days never inflate progress',()=>{
+ const s=state(),a=s.accounts[0];a.dailyGoalPct=1.5;
+ const g=dailyGoalProgress(a,calculateAccount(s,'day',day));assert.equal(g.projected,true);assert.equal(g.targetCad,52.5);
+ startIntradaySession(a,day,3500);s.positions.push(pos('loss'));
+ const l=dailyGoalProgress(a,calculateAccount(s,'day',day));assert.equal(l.achieved,false);assert.equal(l.progressPct,0);assert.ok(l.remainingCad>l.targetCad);
+ for(const x of ['',-1,101,Infinity,'n/a'])assert.equal(normalizeDailyGoalPct(x),0);
+ const restored=normalizeLedger(structuredClone(s));assert.equal(restored.accounts[0].dailyGoalPct,1.5);
+ const other=structuredClone(restored);other.accounts[0].dailyGoalPct=2;
+ const merged=mergeFullBackup(restored,other).next;assert.equal(merged.accounts[0].dailyGoalPct,1.5);
+});
+test('goal threshold is based on net realized P/L to the cent, not gross wins or current equity',()=>{
+ const a={...state().accounts[0],dailyGoalPct:2};
+ const m={session:{date:day},startEquityCad:3500,currentEquityCad:3570,dayPnlCad:69.99};
+ assert.equal(dailyGoalProgress(a,m).achieved,false);
+ assert.equal(dailyGoalProgress(a,{...m,dayPnlCad:70}).achieved,true);
+ assert.equal(dailyGoalProgress(a,{...m,dayPnlCad:70}).remainingCad,0);
 });

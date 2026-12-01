@@ -130,6 +130,7 @@
               <label><span>PORTFOLIO TYPE</span><select name="portfolioType"><option value="swing">Swing</option><option value="0dte">0DTE / intraday</option></select></label>
               <label id="perTradeRiskField" hidden><span>MAX RISK PER TRADE (%)</span><input name="perTradeRiskPct" type="number" min="0" max="100" step="0.1" value="1.5"></label>
               <label><span id="portfolioRiskLabel">FIVE-SESSION RISK (%)</span><input name="riskPct" type="number" min="0" max="100" step="0.1" required></label>
+              <label id="dailyGoalField" hidden><span>DAILY PROFIT GOAL (%)</span><input name="dailyGoalPct" type="number" min="0" max="100" step="0.01" placeholder="e.g. 2"><small>Optional; 0 or blank disables. Net realized P/L vs. starting equity.</small></label>
               <label id="swingWindowField"><span>WINDOW (TRADING SESSIONS)</span><input name="window" type="number" min="1" max="30" step="1" required></label>
               <label><span>DEFAULT STRESS LOSS (%)</span><input name="stressPct" type="number" min="0" max="100" step="1" required></label>
               <label><span>RESERVE ROUND-UP (CAD)</span><select name="roundStep"><option value="0">No rounding</option><option value="1">$1</option><option value="5">$5</option><option value="10">$10</option><option value="25">$25</option><option value="50">$50</option><option value="100">$100</option></select></label>

@@ -1030,3 +1030,14 @@ html,body{max-width:100%}
 #intradayEstimate.intraday-risk-warning{border-color:#94713a;background:rgba(188,139,48,.13);color:#f0ca82}#intradayEstimate.intraday-risk-warning strong{color:#f0ca82}
 
 .intraday-history-buttons{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.intraday-history-buttons button[disabled]{opacity:.35;cursor:default}.intraday-undone{opacity:.85;border:1px dashed #38515b;border-radius:8px;padding:12px;margin-top:8px}.intraday-trade>div:last-child{justify-content:flex-end}
+
+/* Intraday goal is an advisory, session-scoped stopping cue, not a trade gate. */
+#dailyGoalField[hidden]{display:none!important}#dailyGoalField small{font-size:11px;line-height:1.45;color:var(--muted);font-weight:400;letter-spacing:0}
+.intraday-goal-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px dashed #38515b;border-radius:9px;color:var(--muted);font-size:12px}
+.intraday-goal{padding:13px 15px;margin:10px 0 14px;border:1px solid #36545e;background:#132934;border-radius:12px;position:relative;overflow:hidden}
+.intraday-goal-top{display:flex;align-items:center;justify-content:space-between;gap:14px}.intraday-goal-top .overline{margin-bottom:3px}.intraday-goal-top>div:first-child{min-width:0}.intraday-goal-top>div:first-child>strong{font-size:13px;font-weight:650;display:block}.intraday-goal-value{text-align:right;flex:none}.intraday-goal-value>strong{display:block;font-size:18px;font-variant-numeric:tabular-nums}.intraday-goal-value small{font-size:12px;color:var(--muted);font-weight:500}.intraday-goal-value>span{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.intraday-goal-track{height:7px;border-radius:8px;overflow:hidden;background:#35515b;margin:10px 0 6px}.intraday-goal-track>span{display:block;height:100%;background:var(--mint);border-radius:8px;transition:width .2s ease}.intraday-goal-basis{display:block;font-size:11px;color:var(--muted)}
+.intraday-goal.goal-achieved{border-color:#67bf9b;background:radial-gradient(ellipse at 90% 0%,#3c745d40,transparent 65%),#15352f}.goal-achieved .overline{color:#a9ecd1}.goal-achieved .intraday-goal-track>span{background:linear-gradient(90deg,#75dec0,#bcebd3)}.goal-achieved .intraday-goal-top>div:first-child>strong{color:#d2f8e5}
+.intraday-eod{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #38515b;margin-top:20px;padding-top:16px}.intraday-eod h3{margin:3px 0;font-size:14px}.intraday-eod .help-line{margin:4px 0 0;max-width:680px}.intraday-eod>.btn{flex:none}
+@media(max-width:600px){.intraday-goal-top{align-items:flex-start;flex-direction:column;gap:6px}.intraday-goal-value{text-align:left;display:flex;gap:8px;align-items:baseline}.intraday-eod{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.intraday-goal-track>span{transition:none}}
