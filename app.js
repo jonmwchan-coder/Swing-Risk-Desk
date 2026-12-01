@@ -358,7 +358,9 @@ function renderIntradayPanel(m){
  const plannedStyle=e?.plannedOver?'loss-over':e?.plannedCad!==null&&e?.plannedCad!==undefined?'loss-within':'';
  const stressStyle=e?.stressOver||e?.dailyOver||e?.strictOver?'stress-over':'';
  const size=metric('Total position size',e?usd(e.premiumUsd):'—',e?cad(e.premiumCad)+' · '+pctLabel(e.premiumAccountPct):'Contracts × premium × 100','position-size');
- const plan=metric('Planned loss',e?.plannedCad!=null?cad(e.plannedCad):'—',e?.plannedCad!=null?pctLabel(e.plannedAccountPct):'Enter planned loss %','planned-loss '+plannedStyle);
+ const dailyRiskRemaining=Math.max(0,e?.availableCad??displayAvailable);
+ const remainingLabel='<small class="planned-daily-remaining" title="Remaining daily risk budget before this entry">of '+money(dailyRiskRemaining)+' CAD</small>';
+ const plan=metric('Planned loss',(e?.plannedCad!=null?cad(e.plannedCad):'—')+remainingLabel,e?.plannedCad!=null?pctLabel(e.plannedAccountPct):'Enter planned loss %','planned-loss '+plannedStyle);
  const stress=metric('Stressed loss',e?cad(e.stressCad):'—',e?pctLabel(e.stressAccountPct):'Estimated stress scenario','stressed-loss '+stressStyle);
  const notes=[];
  if(e){

@@ -243,3 +243,16 @@ test('quick entry shows focused metrics and puts explanations in the full-width 
  assert.match(quick,/metric\('Total position size'/);assert.match(quick,/metric\('Planned loss'/);assert.match(quick,/metric\('Stressed loss'/);
  assert.match(quick,/intraday-estimate-footnote/);assert.match(quick,/pctLabel\(e\.plannedAccountPct\)/);assert.match(quick,/pctLabel\(e\.stressAccountPct\)/);
 });
+
+test('planned loss uses remaining daily budget as its secondary reference, not the per-trade limit or post-entry reserve',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/const dailyRiskRemaining=Math\.max\(0,e\?\.availableCad\?\?displayAvailable\)/);
+ assert.match(app,/title="Remaining daily risk budget before this entry"/);
+ assert.match(app,/metric\('Planned loss',\(e\?\.plannedCad!=null\?cad\(e\.plannedCad\):'—'\)\+remainingLabel/);
+ const s=state();const a=s.accounts[0];a.riskPct=4;a.perTradeRiskPct=1.5;
+ startIntradaySession(a,day,3300);
+ const m=calculateAccount(s,'day',day);
+ const e=entryEstimate(a,{...m,availableCad:108.84},{qty:4,price:1.1,plannedLossPct:10,stressPct:40});
+ assert.equal(e.availableCad,108.84);assert.equal(e.allowanceCad,49.5);assert.notEqual(e.afterCad,e.availableCad);
+});
