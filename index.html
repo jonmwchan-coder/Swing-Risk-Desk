@@ -55,16 +55,17 @@
       <div class="metric-grid">
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol blue">&#9679;</span> OPEN COST BASIS</div><strong id="costMetric">$0.00</strong><small id="costHint">Acquisition cost of remaining contracts, including buy fees</small></article>
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol green">&#9679;</span> OPEN RISK RESERVED</div><strong id="reservedMetric">$0.00</strong><small id="reservedHint">No open positions</small></article>
-        <article class="metric-card"><div class="metric-title"><span class="metric-symbol red">&#9679;</span> ROLLING NET LOSSES</div><strong id="lossMetric">$0.00</strong><small id="lossHint">Profitable partials can offset losing exits only within the same position/attempt</small></article>
+        <article class="metric-card"><div class="metric-title"><span class="metric-symbol red">&#9679;</span> <span id="lossMetricTitle">ROLLING NET LOSSES</span></div><strong id="lossMetric">$0.00</strong><small id="lossHint">Profitable partials can offset losing exits only within the same position/attempt</small></article>
       </div>
       <div class="equity-tracker" id="equityTracker" aria-live="polite">Tracked equity adjusts automatically after realized profit or loss.</div>
 
       <div id="alerts" class="alert-stack" aria-live="polite"></div>
 
-      <div class="section-head"><div><div class="overline">LIVE EXPOSURE</div><h2>Open swing positions</h2></div><button class="text-link" type="button" data-tab="positions">Manage all <span aria-hidden="true">&#8594;</span></button></div>
+      <section id="intradayPanel" class="panel intraday-panel" hidden></section>
+      <div class="section-head"><div><div class="overline">LIVE EXPOSURE</div><h2 id="openPositionsTitle">Open swing positions</h2></div><button class="text-link" type="button" data-tab="positions">Manage all <span aria-hidden="true">&#8594;</span></button></div>
       <div id="dashboardPositions" class="position-grid"><div class="empty-state">Preparing positions...</div></div>
 
-      <div class="dashboard-panel-stack">
+      <div class="dashboard-panel-stack" id="swingPanelStack">
         <section class="panel window-panel">
           <div class="section-head section-head-compact"><div><div class="overline">SESSION-AWARE</div><h2>Net loss ledger</h2></div><span class="subtle-badge" id="rollingDaysLabel">Last 5 sessions</span></div>
           <div class="session-strip" id="sessionStrip"></div>
@@ -95,7 +96,7 @@
         </section>
         <section id="optionPreview" class="option-preview" hidden aria-label="Projected option return by target and time or date"></section>
       </div>
-      <section class="panel runway-panel">
+      <section class="panel runway-panel" id="swingRunwayPanel">
         <div class="section-head section-head-compact"><div><div class="overline">IF NOTHING ELSE CHANGES</div><h2>Capacity over the next sessions</h2></div><span class="subtle-badge">Projection only</span></div>
         <div class="runway-chart" id="runwayChart"></div>
         <p class="help-line">Projects how net position losses change as the rolling window moves. Capacity can rise or fall when past partial exits age out. Open reserves stay unchanged; no future trades are assumed.</p>
@@ -126,18 +127,20 @@
               <label class="span-2"><span>ACCOUNT LABEL</span><input name="name" type="text" maxlength="56" required></label>
               <label><span>IBKR ACCOUNT ID (OPTIONAL)</span><input name="brokerAccountId" type="text" maxlength="40" placeholder="e.g. UXXXXXXXX"></label>
               <label><span>TRACKED CURRENT EQUITY (CAD)</span><input name="equityCad" type="number" min="0" max="100000000" step="0.01" required></label>
-              <label><span>FIVE-SESSION RISK (%)</span><input name="riskPct" type="number" min="0" max="100" step="0.1" required></label>
-              <label><span>WINDOW (TRADING SESSIONS)</span><input name="window" type="number" min="1" max="30" step="1" required></label>
+              <label><span>PORTFOLIO TYPE</span><select name="portfolioType"><option value="swing">Swing</option><option value="0dte">0DTE / intraday</option></select></label>
+              <label id="perTradeRiskField" hidden><span>MAX RISK PER TRADE (%)</span><input name="perTradeRiskPct" type="number" min="0" max="100" step="0.1" value="1.5"></label>
+              <label><span id="portfolioRiskLabel">FIVE-SESSION RISK (%)</span><input name="riskPct" type="number" min="0" max="100" step="0.1" required></label>
+              <label id="swingWindowField"><span>WINDOW (TRADING SESSIONS)</span><input name="window" type="number" min="1" max="30" step="1" required></label>
               <label><span>DEFAULT STRESS LOSS (%)</span><input name="stressPct" type="number" min="0" max="100" step="1" required></label>
               <label><span>RESERVE ROUND-UP (CAD)</span><select name="roundStep"><option value="0">No rounding</option><option value="1">$1</option><option value="5">$5</option><option value="10">$10</option><option value="25">$25</option><option value="50">$50</option><option value="100">$100</option></select></label>
               <label><span>RISK BASIS</span><select name="mode"><option value="stress">Stress-loss reserve</option><option value="strict">Full premium at risk</option></select></label>
               <label><span>EST. BUY COMMISSION / CONTRACT (USD)</span><input name="buyFeePerContractUsd" type="number" min="0" max="1000" step="0.01" required></label>
               <label><span>EST. SELL COMMISSION / CONTRACT (USD)</span><input name="sellFeePerContractUsd" type="number" min="0" max="1000" step="0.01" required></label>
               <label><span>USD / CAD CONVERSION</span><input name="fx" type="number" min="0.01" max="100" step="0.0001" required></label>
-              <label><span>IDEA RISK POLICY</span><select name="ideaCapMode"><option value="fixed">Fixed per-idea guide</option><option value="pool">Flexible rolling pool</option></select></label>
-              <label><span>OPTIONAL FIXED CAP PER IDEA (CAD)</span><input name="ideaCapCad" type="number" min="0" step="1" placeholder="e.g. 200"></label>
+              <label id="swingIdeaPolicyField"><span>IDEA RISK POLICY</span><select name="ideaCapMode"><option value="fixed">Fixed per-idea guide</option><option value="pool">Flexible rolling pool</option></select></label>
+              <label id="swingIdeaCapField"><span>OPTIONAL FIXED CAP PER IDEA (CAD)</span><input name="ideaCapCad" type="number" min="0" step="1" placeholder="e.g. 200"></label>
             </div>
-            <p class="help-line"><strong>Idea risk policy:</strong> Fixed mode flags planned or open ideas above the CAD per-idea guide; it is advisory, not a trade-entry block. Flexible mode removes that optional guide and lets one or several ideas use the available rolling risk pool. <strong>Neither setting changes the portfolio's five-session risk ceiling, the actual risk reserves, or existing trade records.</strong></p>
+            <p class="help-line" id="swingPolicyHelp"><strong>Idea risk policy:</strong> Fixed mode flags planned or open ideas above the CAD per-idea guide; it is advisory, not a trade-entry block. Flexible mode removes that optional guide and lets one or several ideas use the available rolling risk pool. <strong>Neither setting changes the portfolio's five-session risk ceiling, the actual risk reserves, or existing trade records.</strong></p>
             <p class="help-line"><strong>Commission estimates, not broker facts:</strong> New entries, exits, and size-planner drafts use these per-contract USD defaults to prefill each order's <em>total</em> fees. Change the amount on any trade. IBKR CSV imports supply actual execution commissions and replace matched estimated fees; they never use these defaults as actual broker records. Buy default is illustrative; the sell estimate is provisional and actual broker fees vary by execution.</p>
             <p class="help-line equity-settings-info" id="equitySettingsInfo">The 3% limit uses tracked realized equity. Change this amount only to reconcile realized equity (excluding unrealized option P/L) or account transfers; past results stay logged.</p>
             <div class="fx-row"><div><strong id="fxDescriptor">1 USD = 1.4000 CAD</strong><p id="fxSource">Illustrative starting rate; replace with broker rate.</p></div><button class="btn btn-subtle" type="button" data-action="refresh-fx">Get Bank of Canada rate</button></div>
