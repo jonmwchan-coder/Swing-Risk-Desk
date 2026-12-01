@@ -2,7 +2,7 @@ import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossRelease
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
 import {SCHEMA,normalizeLedger,importIbkrTrades,mergeFullBackup,makeJournalEntry,recordPlanEdit,backupSnapshot,planOpenPositionMerge} from './lib/ledger.mjs';
 import {isIbkrCsv,parseIbkrTrades} from './lib/ibkr.mjs';
-import {isIntraday,entryEstimate,startIntradaySession,reconcileIntradayImport} from './lib/intraday.mjs';
+import {isIntraday,entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo} from './lib/intraday.mjs';
 import {createCloudController} from './lib/cloud.mjs';
 import {calculatePlanBasket,defaultPlanIdea,parsePlannedContract,MAX_PLAN_IDEAS,activeIdeaCapCad,openContractMatches,remainingDraftQuantity} from './lib/planner.mjs';
 import {PLANNER_LOCAL_KEY,loadPlannerDrafts,savePlannerDrafts,clearPlannerDraftStorage} from './lib/planner-storage.mjs';
@@ -284,6 +284,22 @@ function openIntradayStart(){
  const starting=round2(m.currentEquityCad-m.dayPnlCad);
  dialog('Start 0DTE session','LOCK DAILY LIMITS',`<form><p class="modal-intro">Confirm your allocated start-of-day realized equity in CAD. It will not increase after winners or decrease after losers. No deposits or transfers are assumed.</p><div class="modal-grid">${field('START EQUITY (CAD)','equity','number',starting,{min:.01,step:.01,required:'required'})}</div><p class="help-line">Daily limit ${a.riskPct}% · per-trade limit ${a.perTradeRiskPct??1.5}% · stress ${a.stressPct}%</p>${formEnd('Start session')}</form>`,d=>{startIntradaySession(a,m.asOf,requireRange(getText(d,'equity'),.01,1e9,'Start equity'));return true;});
 }
+function intradayHistoryButtons(p){
+ const h=intradayHistoryStatus(state,p.accountId,p.id);
+ if(!h.position)return '';
+ return '<span class="intraday-history-buttons"><button type="button" class="btn-mini" data-action="intraday-undo" data-id="'+esc(p.id)+'" title="Undo last '+esc(h.undoLabel||'provisional action')+' ('+h.undoCount+' available)" '+(h.canUndo?'':'disabled')+'>↶ Undo</button><button type="button" class="btn-mini" data-action="intraday-redo" data-id="'+esc(p.id)+'" title="Redo '+esc(h.redoLabel||'provisional action')+' ('+h.redoCount+' available)" '+(h.canRedo?'':'disabled')+'>↷ Redo</button></span>';
+}
+function undoneIntradayMarkup(m,onlyToday=false){
+ const undone=undoneIntradayPositions(state,m.account.id,m.asOf).filter(p=>!onlyToday||p.expiry===m.asOf);
+ return undone.map(p=>'<article class="intraday-trade intraday-undone"><div><strong>'+esc(p.ticker)+' '+esc(p.strike)+(p.optionType==='Put'?'P':'C')+'</strong><small>'+esc(p.expiry)+' · entry undone · excluded from risk and P/L</small></div><div></div><div>'+intradayHistoryButtons(p)+'</div></article>').join('');
+}
+function handleIntradayHistory(id,direction){
+ const result=applyIntradayHistory(state,account().id,id,direction);
+ const previous=state;state=result.next;
+ if(!save()){state=previous;throw Error('Correction could not be saved.');}
+ if(activeTab==='positions')positionFilter='all';
+ render();showToast((direction==='undo'?'Undid ':'Redid ')+result.label+' · risk and P/L recalculated.');
+}
 function renderIntradayPanel(m){
  const a=m.account,root=$('intradayPanel'),key=a.id+'|'+m.asOf;
  const live=m.asOf===today()&&isSession(today(),state.customClosed);
@@ -295,11 +311,11 @@ function renderIntradayPanel(m){
  const displayAvailable=m.session?m.availableCad:round2(displayBudget-m.realizedLossCad-m.reserveCad);
  const displayCap=m.session?m.perTradeCapCad:round2(provisionalEquity*(a.perTradeRiskPct??1.5)/100);
  const capacity=Math.max(0,Math.min(displayAvailable,displayCap||0));
- const canRecord=live&&!!m.session&&!prior;
+ const canRecord=live&&(!!m.session||provisionalEquity>0);
  root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import IBKR CSV</button></div>
  <div class="intraday-summary"><div><small>${m.session?'Daily loss used':'Projected daily budget (not locked)'}</small><strong>${cad(m.realizedLossCad)} / ${cad(displayBudget)}</strong></div><div><small>Open reserve</small><strong>${cad(m.reserveCad)}</strong></div><div><small>${m.session?'Next trade max':'Projected next trade max'}</small><strong>${cad(capacity)}</strong></div><div><small>Net P/L today</small><strong class="${m.dayPnlCad<0?'neg':'pos'}">${cad(m.dayPnlCad)}</strong></div></div>
- ${!m.session&&live?'<p class="help-line">Calculator is available now. Start session to lock today’s equity and enable recording.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
- ${prior?'<p class="neg">An expired position has not been reconciled. New entries are blocked until resolved.</p>':''}
+ ${!m.session&&live?'<p class="help-line">Limits lock automatically on your first recorded entry. Start manually only if you want to confirm a different opening equity.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
+ ${prior?'<p class="neg">An expired position has not been reconciled. Resolve before taking new risk; recording actual fills is still allowed.</p>':''}
  <form id="intradayEntryForm" class="intraday-entry-form"><div class="form-grid intraday-fields">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
  ${selectField('CALL / PUT','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
@@ -312,9 +328,9 @@ function renderIntradayPanel(m){
  </div><div id="intradayEstimate" class="modal-summary" aria-live="polite"></div>
  <details><summary>Optional underlying levels / notes</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}<label class="span-2"><span>NOTES</span><textarea name="notes" rows="2">${esc(draft.notes||'')}</textarea></label></div></details>
  <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
- <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':!live?'Select today to record':prior?'Reconcile expired position': 'Start session first'}</button></div><div class="modal-error neg" role="alert"></div></form>
+ <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>
  <div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3></div>
- <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?z.qty+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR reconciled':'Provisional'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button></div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}</div>`;
+ <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?z.qty+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR reconciled':'Provisional'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button>${intradayHistoryButtons(p)}</div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}${undoneIntradayMarkup(m,true)}</div><p class="help-line">Undo / redo the last five provisional entry or exit actions per attempt. Broker-reconciled executions are protected.</p>`;
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
  const preview=()=>{const d=values();intradayDrafts.set(key,d);const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
@@ -323,27 +339,26 @@ function renderIntradayPanel(m){
  box.classList.toggle('intraday-risk-warning',e.severity==='warning');
  const plannedStatus=e.plannedCad===null?'Enter planned loss %':e.plannedOver?'Planned loss exceeds trade allowance':'Planned loss within trade allowance';
  const caution=e.dailyOver?'Estimated risk exceeds remaining daily capacity.':e.strictOver?'Full-premium reserve exceeds trade allowance.':e.stressOver?'Stress risk exceeds trade allowance.':e.fullExposureOver?'Full premium exceeds trade allowance; actual loss may exceed plan.':'';
- const status=e.provisional?'Projected limits — start session to record.':(e.severity==='ok'?'Within estimated limits.':caution);
+ const status=e.provisional?'Projected limits — locked automatically on first record.':(e.severity==='ok'?'Within estimated limits.':caution);
  box.innerHTML=`<strong>${e.plannedCad===null?'Planned loss not set':cad(e.plannedCad)+' planned · '+(e.plannedAccountPct===null?'—':e.plannedAccountPct.toFixed(2)+'% of equity')}</strong><span>${plannedStatus} · max ${cad(e.allowanceCad)}. Stress ${cad(e.stressCad)}${e.stressAccountPct===null?'':' ('+e.stressAccountPct.toFixed(2)+'% of equity)'} · reserved ${cad(e.reserveCad)} · debit ${usd(e.debitUsd)} · full exposure ${cad(e.maxExposureCad)} · remaining after reserve ${cad(e.afterCad)}. ${e.provisional&&caution?caution+' ':''}${status}</span>`;};
  f.addEventListener('input',preview);preview();
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);renderIntradayPanel(analytics());});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
- const current=analytics();if(!current.session||current.asOf!==today()||!canRecord)throw Error('Start today’s session first.');
+ const current=analytics();if(current.asOf!==today()||!isSession(today(),state.customClosed))throw Error('Choose today’s trading session.');
  const d=values(),ticker=String(d.ticker).trim().toUpperCase();if(!/^[A-Z][A-Z0-9.-]{0,11}$/.test(ticker))throw Error('Enter the IBKR option root, e.g. QQQ or SPXW.');
  const strike=requireRange(d.strike,.01,1e6,'Strike'),q=requireRange(d.qty,1,99999,'Contracts'),price=requireRange(d.price,.0001,1e5,'Premium'),stress=requireRange(d.stressPct,0,100,'Stress %'),plan=d.plannedLossPct===''?null:Math.abs(requireRange(d.plannedLossPct,-100,100,'Planned loss %'));
  if(!Number.isInteger(q))throw Error('Contracts must be a whole number.');
  const contract={ticker:ticker==='SPX'?'SPXW':ticker,optionType:d.optionType,strike,expiry:current.asOf};if(!draftContractKey(contract))throw Error('Enter a valid contract strike.');
  if(current.positions.some(x=>x.metrics.qty>0&&draftContractKey(x.position)===draftContractKey(contract)))throw Error('An open attempt already uses this contract. Close it or reconcile scale-ins through IBKR.');
  const est=entryEstimate(a,current,{qty:q,price,plannedLossPct:plan,stressPct:stress});
- // Entry form records trades already executed at IBKR. Permit an explicit
- // over-budget record rather than hide a real loss or fill.
- if(est.over&&!confirm((est.plannedOver?'Planned loss exceeds the trade allowance. ':est.dailyOver?'Estimated risk exceeds remaining daily capacity. ':est.strictOver?'Full-premium reserve exceeds the trade allowance. ':'Planned loss and stress risk are separate; stress risk exceeds the trade allowance. ')+'Record this already executed IBKR trade anyway? Do not open a new trade on this warning.'))return;
+ // Actual execution logging must remain possible even when estimated risk exceeds the plan. Inline warnings only.
  const time=d.time||easternClock(),id=uid();
  const toSeconds=v=>{const [h,min,s]=String(v||'').split(':').map(Number);return h*3600+min*60+(s||0);};
  if(current.positions.some(x=>draftContractKey(x.position)===draftContractKey(contract)&&x.position.fills.some(t=>t.date===current.asOf&&Math.abs(toSeconds(t.time)-toSeconds(time))<=180&&Number(t.qty)===q&&Math.abs(Number(t.price)-price)<=.0100001)))throw Error('A matching entry was already recorded near this time. Review Today’s attempts; do not duplicate it.');
  const fill={id:uid(),date:current.asOf,time,qty:q,price,fee:estimateOrderFee(a,'BUY',q),fx:a.fx,feeEstimated:true,underlyingAtEntry:optional(d.underlyingAtEntry)};
  const position={id,accountId:a.id,externalId:'',source:'Manual 0DTE provisional',ideaId:'0DTE-'+current.asOf+'-'+ticker,...contract,stressPct:stress,plannedLossPct:plan,fixedReserveCad:null,underlyingInvalidation:String(d.underlyingInvalidation||''),targetLevels:'',notes:String(d.notes||''),journalEntries:[],planHistory:[],fills:[fill],exits:[]};
- state.positions.push(position);intradayDrafts.delete(key);save();render();showToast('Provisional entry recorded.');
+ if(!current.session)startIntradaySession(a,current.asOf,round2(current.currentEquityCad-current.dayPnlCad));
+ state.positions.push(position);intradayDrafts.delete(key);save();render();showToast(est.over?'Provisional entry recorded · risk warning remains.':'Provisional entry recorded.');
  }catch(e){err.textContent=e.message;}});
 }
 function closeIntradayPosition(id){
@@ -356,7 +371,7 @@ function closeIntradayPosition(id){
  const time=getText(d,'time')||(now===today()?easternClock():'');if(!time)throw Error('Enter historical exit time.');
  const tx={id:uid(),date:now,time,qty:q,price,fee:estimateOrderFee(a,'SELL',q),fx:a.fx,feeEstimated:true,underlyingAtExit:optional(getText(d,'underlyingAtExit')),notes:getText(d,'notes')};
  const trial=structuredClone(p);trial.exits.push(tx);if(calculatePosition(trial,a,'9999-12-31').issues.length)throw Error('Exit time or quantity conflicts with entry.');
- p.exits.push(tx);return true;
+ discardIntradayRedo(state,p.id);p.exits.push(tx);return true;
  });
  const preview=()=>{const d=new FormData(f),q=Number(d.get('qty')),price=optional(d.get('price')),box=$('intradayExitEstimate');if(!Number.isInteger(q)||q<1||q>z.qty||price===null||price<0){box.textContent='Enter actual exit premium to preview net P/L.';return;}
  try{const copy=structuredClone(state),x=copy.positions.find(x=>x.id===p.id);x.exits.push({id:'preview-only',date:now,time:String(d.get('time')||'23:59:59'),qty:q,price,fee:estimateOrderFee(a,'SELL',q),fx:a.fx});const after=calculateAccount(copy,a.id,now),sale=after.sales.find(x=>x.id==='preview-only');box.textContent=sale?'Net exit '+cad(sale.pnlCad)+' · daily capacity after exit '+cad(after.availableCad):'Exit sequence needs review.';}catch{box.textContent='Check exit fields.';}};
@@ -416,7 +431,7 @@ function renderOverview(m){
   $('costMetric').innerHTML=dualPositionMoney(m.positions.reduce((sum,x)=>sum+x.metrics.remainingCostUsd,0),m.fullPremiumCad);
   $('costHint').textContent='Combined purchase cost of all remaining contracts, including buy fees';
   if(intra){
-   $('heroSubtitle').textContent=m.session?'Today only: realized losing attempts + open reserves. Winning separate attempts do not replenish the budget.':'Start the session to lock starting equity and risk limits.';
+   $('heroSubtitle').textContent=m.session?'Today only: realized losing attempts + open reserves. Winning separate attempts do not replenish the budget.':'Daily limits lock automatically on first recorded entry; manual start is optional.';
    $('heroBadge').textContent=!m.session?'SESSION NOT STARTED':m.availableCad<=0?'NO NEW RISK':'DAILY RISK';
    $('equityTracker').innerHTML=tplIntradayEquity(m);
   }
@@ -515,7 +530,7 @@ function positionCard(x,full){const p=x.position,z=x.metrics;const isOpen=z.qty>
   ${full?`<div class="pos-data pos-performance"><div><div class="pos-data-label">TOTAL ENTRY COST</div><strong>${dualPositionMoney(z.totalEntryDebitUsd,z.totalEntryDebitUsd*fx)}</strong><small>Recorded entry cost · incl. buy fees</small></div><div class="pos-market-value">${positionMarketMarkup(p,z,m)}</div><div><div class="pos-data-label">REALIZED NET</div><strong class="${z.realizedTotal<0?'neg':'pos'}">${dualPositionMoney(z.realizedTotal/fx,z.realizedTotal)}</strong><small>USD equivalent at portfolio FX</small></div><div><div class="pos-data-label">REALIZED RETURN</div><strong class="${z.realizedReturnPct===null?'':z.realizedReturnPct<0?'neg':'pos'}">${formattedReturn(z.realizedReturnPct)}</strong><small>Closed contracts · net of fees</small></div></div>`:``}
   <div class="pos-data pos-risk-row"><div><div class="pos-data-label">OPEN COST BASIS</div><strong>${dualPositionMoney(z.remainingCostUsd,z.premiumCad)}</strong><small>Remaining contracts · incl. buy fees</small></div><div><div class="pos-data-label">AVG ENTRY PREMIUM</div><strong>${z.averageEntryUsd===null||!Number.isFinite(z.averageEntryUsd)?'—':usdWithCad(z.averageEntryUsd,fx)}</strong><small>${isOpen?'Weighted avg':'Last attempt avg'} · per share · excl. fees</small></div><div><div class="pos-data-label">STRESS RISK (${z.reservePct}%)</div><strong>${dualPositionMoney(z.reserveCad/fx,z.reserveCad)}</strong><small>${z.hasFixed?'Reserve floor applied':m.account.mode==='strict'?'Full open cost · rounded':'Open cost × stress · rounded'}</small></div><div><div class="pos-data-label">PLANNED LOSS</div><strong>${z.planLossUsd===null?'Not set':dualPositionMoney(z.planLossUsd,z.planLoss)}</strong><small>${z.plannedLossPct!==null?`${z.plannedLossPct}% of total entry cost`:z.planLossUsd===null?'Set loss % at invalidation':'Stop-price estimate'} ${full&&isOpen?`<button class="fee-reset-mini" type="button" data-action="edit-planned-loss" data-id="${esc(p.id)}">${z.plannedLossPct===null?'Set %':'Edit %'}</button>`:''}</small></div></div>
   <div class="pos-note"><span class="${flag?'warning':''}">${flag?'Needs an underlying invalidation / time stop':`Wrong if: ${esc(p.underlyingInvalidation).slice(0,125)}`}${p.targetLevels?`<br>Targets: ${esc(p.targetLevels).slice(0,200)}`:''}${p.thesis?`<br>Idea: ${esc(p.thesis).slice(0,160)}`:''}</span><span>${esc(p.reviewBy?`Review by ${fmtDate(p.reviewBy)}`:'')}</span></div>
-  <div class="pos-actions"><button type="button" class="btn-mini" data-action="analyze-position" data-id="${esc(p.id)}" title="Analyze option returns using recorded entry and saved scenario">Analyze %</button>${isOpen?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button><button type="button" class="btn-mini" data-action="add-fill" data-id="${esc(p.id)}">Add contracts</button>${duplicates>1?`<button type="button" class="btn-mini" data-action="merge-positions" data-id="${esc(p.id)}" title="Review matching open positions before merging">Merge duplicates (${duplicates})</button>`:''}`:''}<button type="button" class="btn-mini" data-action="edit-position" data-id="${esc(p.id)}">Edit plan</button><button type="button" class="btn-mini" data-action="add-note" data-id="${esc(p.id)}">+ Journal note</button>${full?`<button type="button" class="btn-mini" data-action="export-trade" data-id="${esc(p.id)}" title="Download only this position for GPT master review">Export trade</button>`:''}${full?`<button type="button" class="btn-mini" data-action="see-transactions" data-id="${esc(p.id)}">Fills / corrections</button><button type="button" class="btn-mini" data-action="delete-position" data-id="${esc(p.id)}">Delete</button>`:''}</div>
+  <div class="pos-actions">${m.intraday?intradayHistoryButtons(p):''}<button type="button" class="btn-mini" data-action="analyze-position" data-id="${esc(p.id)}" title="Analyze option returns using recorded entry and saved scenario">Analyze %</button>${isOpen?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button><button type="button" class="btn-mini" data-action="add-fill" data-id="${esc(p.id)}">Add contracts</button>${duplicates>1?`<button type="button" class="btn-mini" data-action="merge-positions" data-id="${esc(p.id)}" title="Review matching open positions before merging">Merge duplicates (${duplicates})</button>`:''}`:''}<button type="button" class="btn-mini" data-action="edit-position" data-id="${esc(p.id)}">Edit plan</button><button type="button" class="btn-mini" data-action="add-note" data-id="${esc(p.id)}">+ Journal note</button>${full?`<button type="button" class="btn-mini" data-action="export-trade" data-id="${esc(p.id)}" title="Download only this position for GPT master review">Export trade</button>`:''}${full?`<button type="button" class="btn-mini" data-action="see-transactions" data-id="${esc(p.id)}">Fills / corrections</button><button type="button" class="btn-mini" data-action="delete-position" data-id="${esc(p.id)}">Delete</button>`:''}</div>
   ${full?`<details class="pos-details" id="detail-${esc(p.id)}"><summary>Original record and transactions</summary><p class="help-line">Source: ${esc(p.source||'Manual entry')} &bull; Master ID: ${esc(p.externalId||'Not linked')}</p><div class="plan-details"><div><strong>Thesis</strong><p>${esc(p.thesis||'Not recorded')}</p></div><div><strong>Catalyst / why now</strong><p>${esc(p.catalyst||'Not recorded')} ${esc(p.entryReason||'')}</p></div><div><strong>Management</strong><p>${esc(p.managementPlan||'Not recorded')}</p></div><div><strong>Other notes</strong><p>${esc(p.notes||'Not recorded')}</p></div></div><div class="journal-timeline">${renderTimeline(p)}</div><div class="modal-transaction-list">${transactionList(p)}</div></details>`:''}</article>`;
 }
 function renderTimeline(p){
@@ -534,7 +549,7 @@ function renderPositions(m){const arr=sortPositions(m.positions.filter(x=>positi
   for(const f of document.querySelectorAll('.filter'))f.classList.toggle('active',f.dataset.filter===positionFilter);
   $('positionsBudget').innerHTML=positionsBudgetMarkup(m);
   if($('positionSortSelect'))$('positionSortSelect').value=positionSortMode;
-  $('positionsFull').innerHTML=arr.length?arr.map(x=>positionCard(x,true)).join(''):'<div class="empty-state">No matching positions for this date.</div>';
+  $('positionsFull').innerHTML=(arr.length?arr.map(x=>positionCard(x,true)).join(''):'<div class="empty-state">No matching positions for this date.</div>')+(m.intraday?undoneIntradayMarkup(m):'');
 }
 function renderHistory(m){
  const rows=[];
@@ -1715,7 +1730,7 @@ function renderInbox(){const pending=state.brokerInbox||[],conflicts=state.confl
  $('importInbox').innerHTML=`<div class="inbox-head"><strong>Import exceptions: ${pending.length} pending · ${conflicts.length} conflicting · ${archive.length} archived</strong><span>All retained in full JSON backup</span></div>`+
  (pending.length?`<details class="issue-details"><summary>Review ${pending.length} unreconciled IBKR row(s)</summary>${pending.slice(-50).map(x=>`<div class="issue-row"><strong>${esc(x.ticker)} ${esc(x.tradeDate)}</strong> ${esc(x.side)}: ${esc(x.reason)}<div class="history-subnote">${esc(x.raw?.Symbol||'')} / ${esc(x.raw?.['Date/Time']||'')}</div></div>`).join('')}</details>`:'')+
  (conflicts.length?`<details class="issue-details"><summary>Review ${conflicts.length} saved conflict(s)</summary>${conflicts.slice(-50).map(x=>`<div class="issue-row">${esc(x.reason||x.kind||'Import conflict')}<div class="history-subnote">${esc(x.positionId||'')}</div></div>`).join('')}</details>`:'')+
- (archive.length?`<details class="issue-details"><summary>Archived corrections (${archive.length})</summary>${archive.slice(-50).reverse().map(x=>`<div class="issue-row">${esc(x.kind||'record')} · ${esc(x.date)} · ${esc(x.label||'')} ${x.kind==='position-merge'||x.mergedIntoPositionId?'<small>Merge audit · backup only</small>':`<button class="tiny-btn" type="button" data-action="restore-archive" data-id="${esc(x.id)}">Restore</button>`}</div>`).join('')}</details>`:'');
+ (archive.length?`<details class="issue-details"><summary>Archived corrections (${archive.length})</summary>${archive.slice(-50).reverse().map(x=>`<div class="issue-row">${esc(x.kind||'record')} · ${esc(x.date)} · ${esc(x.label||'')} ${x.intradayUndo||x.reconciledIntoPositionId?'<small>Correction audit · backup only</small>':x.kind==='position-merge'||x.mergedIntoPositionId?'<small>Merge audit · backup only</small>':`<button class="tiny-btn" type="button" data-action="restore-archive" data-id="${esc(x.id)}">Restore</button>`}</div>`).join('')}</details>`:'');
 }
 function manualPnl(){const now=analytics().asOf;const body=`<p class="modal-intro">For a previously closed trade whose executions are not imported. Enter a signed <strong>NET CAD result</strong>: negative for loss, positive for profit. This is not a new position.</p><form><div class="modal-grid">${field('TRADE DATE','date','date',now,{required:'required'})}${field('REALIZED NET CAD (+/-)','pnlCad','number','',{required:'required',step:.01})}<label class="span-2"><span>LABEL / SOURCE</span><input name="note" type="text" placeholder="e.g. historical AXP runner loss" maxlength="120" required></label></div>${formEnd('Record realized result')}</form>`;
  dialog('Record prior realized P/L','HISTORICAL ADJUSTMENT',body,(d)=>{const date=requireDate(getText(d,'date'),'trade date');validateSession(date);validateAsOf(date);const pnlCad=requireRange(getText(d,'pnlCad'),-1e9,1e9,'P/L'),note=getText(d,'note');if(!note)throw new Error('Label required.');state.adjustments.push({id:uid(),accountId:account().id,date,pnlCad,note});showToast(`Saved ${money(pnlCad)} in realized CAD P/L.`);return true;});
@@ -1885,7 +1900,7 @@ function archiveRecord(kind,label,record,positionId=''){
  state.archive??=[];
  state.archive.push({id:uid(),kind,label,positionId,date:new Date().toISOString(),record:structuredClone(record)});
 }
-function restoreArchive(id){const item=(state.archive||[]).find(x=>x.id===id);if(!item)return showToast('Archived item was not found.');if(item.restoredAt)return showToast('This record was already restored.');if(item.kind==='position-merge'||item.mergedIntoPositionId||item.reconciledIntoPositionId)return showToast('Merged originals are retained for audit. Restoring one would duplicate fills; use the pre-merge backup or reconcile manually.');const snapshot=structuredClone(state);
+function restoreArchive(id){const item=(state.archive||[]).find(x=>x.id===id);if(!item)return showToast('Archived item was not found.');if(item.restoredAt)return showToast('This record was already restored.');if(item.intradayUndo)return showToast('Use the position’s Undo / Redo controls; archived corrections remain for audit.');if(item.kind==='position-merge'||item.mergedIntoPositionId||item.reconciledIntoPositionId)return showToast('Merged originals are retained for audit. Restoring one would duplicate fills; use the pre-merge backup or reconcile manually.');const snapshot=structuredClone(state);
  try{
   if(item.kind==='journal-entry'||item.kind==='plan-revision'){
     const p=state.positions.find(x=>x.id===item.positionId);if(!p)throw new Error('Restore the parent position first.');
@@ -1927,6 +1942,8 @@ function archiveTimeline(positionId,kind,eventId){
 function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'add-position':addPosition();break;
  case 'start-intraday':openIntradayStart();break;
+ case 'intraday-undo':handleIntradayHistory(id,'undo');break;
+ case 'intraday-redo':handleIntradayHistory(id,'redo');break;
  case 'close-position':closePosition(id);break;
  case 'edit-position':editPosition(id);break;
  case 'analyze-position':openPositionAnalysis(id);break;

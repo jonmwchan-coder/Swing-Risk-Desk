@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {calculateAccount,calculatePosition,budgetRunway,lossReleases} from '../lib/risk.mjs';
 import {normalizeLedger,mergeFullBackup,importIbkrTrades} from '../lib/ledger.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
-import {entryEstimate,startIntradaySession,reconcileIntradayImport} from '../lib/intraday.mjs';
+import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo} from '../lib/intraday.mjs';
 const day='2026-12-01',next='2026-12-02';
 const a={id:'day',name:'Day',portfolioType:'0dte',brokerAccountId:'UDEMO',equityCad:3500,fx:1.4,roundStep:0,riskPct:3,perTradeRiskPct:1.5,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}]};
 const state=()=>normalizeLedger({accounts:[structuredClone(a)],positions:[],adjustments:[],customClosed:[]});
@@ -70,4 +70,33 @@ test('unstarted session uses projected equity for calculation, not zero-risk red
  const locked=calculateAccount(s,'day',day);const e=entryEstimate(s.accounts[0],locked,{qty:1,price:1.2,plannedLossPct:30,stressPct:40});
  assert.equal(e.provisional,false);assert.equal(e.severity,'warning');assert.equal(e.allowanceCad,66);assert.equal(e.over,true);
  assert.equal(entryEstimate(s.accounts[0],locked,{qty:1,price:1.2,plannedLossPct:50,stressPct:40}).severity,'danger');
+});
+
+test('undo accidental close reopens only selected position and restores reserve; redo reverses it',()=>{
+ const s=state();startIntradaySession(s.accounts[0],day,3500);s.positions.push(pos('one'),pos('two','11:00:00','11:05:00',1.1));
+ const before=calculateAccount(s,'day',day);const u=applyIntradayHistory(s,'day','one','undo').next;const m=calculateAccount(u,'day',day);
+ assert.equal(m.positions.find(x=>x.position.id==='one').metrics.qty,2);assert.equal(m.realizedLossCad,0);assert.ok(m.reserveCad>0);assert.deepEqual(u.positions[1],s.positions[1]);assert.equal(m.budgetCad,before.budgetCad);
+ const back=applyIntradayHistory(u,'day','one','redo').next;const after=calculateAccount(back,'day',day);assert.equal(after.realizedLossCad,before.realizedLossCad);assert.equal(after.availableCad,before.availableCad);assert.equal(after.reserveCad,before.reserveCad);
+ for(const [a,b] of [[s,u],[u,s]])assert.equal(mergeFullBackup(a,b).next.positions[0].exits.length,0);
+ for(const [a,b] of [[u,back],[back,u]])assert.equal(mergeFullBackup(a,b).next.positions[0].exits.length,1);
+});
+test('undo entry keeps redo available without charging risk, preserves annotations and action chain',()=>{
+ const s=state();s.positions.push(pos('one'));
+ const u=applyIntradayHistory(s,'day','one','undo').next;const v=applyIntradayHistory(u,'day','one','undo').next;
+ assert.equal(v.positions.length,0);assert.equal(undoneIntradayPositions(v,'day',day).length,1);assert.equal(intradayHistoryStatus(v,'day','one').redoCount,2);
+ const w=applyIntradayHistory(v,'day','one','redo').next;assert.equal(w.positions[0].exits.length,0);
+ const x=applyIntradayHistory(w,'day','one','redo').next;assert.equal(x.positions[0].exits.length,1);assert.equal(x.positions[0].notes,'Original note');assert.equal(x.positions[0].exits[0].underlyingAtExit,500.25);
+});
+test('history is capped at last five actions and a new exit discards redo',()=>{
+ let s=state();const p=pos('many');p.fills[0].qty=6;p.exits=Array.from({length:6},(_,i)=>({id:'sell'+i,date:day,time:'10:0'+(i+1)+':00',qty:1,price:.72,fee:1,fx:1.4}));s.positions.push(p);
+ for(let i=0;i<5;i++)s=applyIntradayHistory(s,'day','many','undo').next;
+ assert.equal(s.positions[0].exits.length,1);assert.equal(intradayHistoryStatus(s,'day','many').canUndo,false);assert.equal(intradayHistoryStatus(s,'day','many').redoCount,5);
+ discardIntradayRedo(s,'many');s.positions[0].exits.push({id:'new-sale',date:day,time:'10:09:00',qty:1,price:.8,fee:1,fx:1.4});
+ assert.equal(intradayHistoryStatus(s,'day','many').canRedo,false);assert.equal(s.archive.length,5);
+});
+test('broker-reconciled executions cannot be undone; import supersedes undone entry redo',()=>{
+ const s=state();s.positions.push(pos('one'));const verified=run(s,roundTrip).next;
+ assert.equal(intradayHistoryStatus(verified,'day','one').canUndo,false);assert.throws(()=>applyIntradayHistory(verified,'day','one','undo'));
+ const u=applyIntradayHistory(s,'day','one','undo').next;const v=applyIntradayHistory(u,'day','one','undo').next;
+ const r=run(v,roundTrip).next;assert.equal(r.positions.length,1);assert.equal(undoneIntradayPositions(r,'day',day).length,0);assert.throws(()=>applyIntradayHistory(r,'day','one','redo'));
 });
