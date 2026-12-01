@@ -1062,3 +1062,11 @@ html,body{max-width:100%}
 /* Preserve original swing layout while sharing the actual open-position cards. */
 #intradayWorkstation:not(.intraday-mode),#intradayWorkstation:not(.intraday-mode)>#dashboardOpenSection{display:contents}
 #intradayWorkstation.intraday-mode>#dashboardOpenSection>#openPositionsSectionHead{margin-top:0}
+
+/* Contract count reuses the shared position metrics. No ledger changes. */
+.pos-contract-count{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:100px;padding:7px 10px;flex:none;border-color:#315e54;background:#143a34;font-variant-numeric:tabular-nums}
+.contract-count-value{display:flex;align-items:baseline;gap:1px;line-height:1.05;letter-spacing:-.025em}.contract-count-value>strong{font-size:23px;font-weight:850;color:#d1f8e9}.contract-count-value>span{font-size:17px;font-weight:650;color:#9eb9b5}
+.contract-count-caption{font-size:8px;font-weight:750;letter-spacing:.065em;color:#9ad9cb}
+.contract-count-track{display:block;height:4px;width:100%;background:#3b5354;border-radius:8px;overflow:hidden;margin-top:2px}.contract-count-track>span{display:block;height:100%;background:#75dec0;border-radius:8px}
+.intraday-sort-hint{font-size:11px;color:var(--muted);text-align:right;font-weight:500}
+@media(max-width:390px){.pos-contract-count{min-width:86px;padding:6px 8px}.contract-count-value>strong{font-size:20px}.contract-count-value>span{font-size:15px}.contract-count-caption{font-size:7px}}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateAccount,calculatePosition,budgetRunway,lossReleases} from '../lib/risk.mjs';
+import {calculateAccount,calculatePosition,budgetRunway,lossReleases,sortPositions} from '../lib/risk.mjs';
 import {normalizeLedger,mergeFullBackup,importIbkrTrades} from '../lib/ledger.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
 import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,normalizeDailyGoalPct} from '../lib/intraday.mjs';
@@ -171,4 +171,35 @@ test('celebration uses a compact trophy illustration and remains read-only',asyn
  const goal=app.slice(app.indexOf('function intradayGoalMarkup('),app.indexOf('function renderIntradayPanel('));
  assert.match(goal,/Daily goal reached!/);assert.match(goal,/TARGET ACHIEVED/);assert.match(goal,/<svg viewBox="0 0 64 64"/);
  assert.match(goal,/intraday-goal-art/);assert.doesNotMatch(goal,/<button|<input/);
+});
+
+test('today attempts sort latest accepted execution first without mutating the ledger',()=>{
+ const s=state();
+ const early=pos('early','09:30:00','11:15:00'),later=pos('later','10:00:00','10:05:00'),newest=pos('new','11:20:00','11:25:00');
+ newest.exits=[];
+ s.positions.push(later,early,newest);
+ const m=calculateAccount(s,'day',day);
+ const order=sortPositions(m.positions,'recent',day).map(x=>x.position.id);
+ assert.deepEqual(order,['new','early','later']);
+ assert.deepEqual(s.positions.map(p=>p.id),['later','early','new']);
+});
+test('contract count denominator includes partial exits and updates on undo/redo',()=>{
+ const s=state(),p=pos('one');p.fills[0].qty=3;p.exits[0].qty=1;s.positions.push(p);
+ const count=st=>{const z=calculatePosition(st.positions[0],st.accounts[0],day);return [z.qty,z.attemptEntryQty];};
+ assert.deepEqual(count(s),[2,3]);
+ const u=applyIntradayHistory(s,'day','one','undo').next;
+ assert.deepEqual(count(u),[3,3]);
+ const r=applyIntradayHistory(u,'day','one','redo').next;
+ assert.deepEqual(count(r),[2,3]);
+ p.exits.push({id:'last',date:day,time:'10:06:00',qty:2,price:.95,fx:1.4,fee:2});
+ assert.deepEqual(count(s),[0,3]);
+ p.fills.push({id:'reload',date:day,time:'10:07:00',qty:1,price:1,fx:1.4,fee:1});
+ assert.deepEqual(count(s),[1,1]);
+});
+test('dashboard recent sorting and contract count are connected to canonical metrics',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/const trades=sortPositions\(m\.positions\.filter\([^\n]+,'recent',m\.asOf\)/);
+ assert.match(app,/const remaining=z\.qty,total=z\.attemptEntryQty/);
+ assert.match(app,/m\.intraday&&isOpen\?openContractCountMarkup\(z\)/);
 });
