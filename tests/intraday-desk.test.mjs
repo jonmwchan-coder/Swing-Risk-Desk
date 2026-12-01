@@ -141,3 +141,17 @@ test('daily goal editing lives only in portfolio settings; dashboard is read-onl
  assert.match(html,/<label id="dailyGoalField" hidden><span>DAILY PROFIT GOAL \(%\)<\/span><input name="dailyGoalPct"/);
  assert.match(app,/if\(portfolioType==='0dte'\)a\.dailyGoalPct=dailyGoalPct;/);
 });
+
+test('goal follows available risk; attempts and daily import follow quick entry',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const risk=html.indexOf('id="availableBig"'),goal=html.indexOf('id="intradayGoalTop"'),metrics=html.indexOf('class="metric-grid"'),entry=html.indexOf('id="intradayPanel"'),attempts=html.indexOf('id="intradayAttemptsPanel"');
+ assert.ok(risk>=0&&risk<goal&&goal<metrics&&metrics<entry&&entry<attempts);
+ assert.equal((html.match(/id="intradayGoalTop"/g)||[]).length,1);
+ assert.match(app,/goalTop\.innerHTML=goalHtml;goalTop\.hidden=!goalHtml/);
+ const quick=app.slice(app.indexOf('function renderIntradayPanel('),app.indexOf('function closeIntradayPosition('));
+ assert.doesNotMatch(quick,/intradayGoalMarkup\(/);
+ assert.ok(quick.indexOf("id=\"intradayEntryForm\"")<quick.indexOf("$('intradayAttemptsPanel').innerHTML"));
+ assert.ok(quick.indexOf("Today’s attempts")<quick.indexOf('Import daily IBKR CSV'));
+ assert.match(app,/\$\('intradayAttemptsPanel'\)\.hidden=!intra/);
+});

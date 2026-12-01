@@ -325,7 +325,6 @@ function renderIntradayPanel(m){
  const canRecord=live&&(!!m.session||provisionalEquity>0);
  root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div></div>
  <div class="intraday-summary"><div><small>${m.session?'Daily loss used':'Projected daily budget (not locked)'}</small><strong>${cad(m.realizedLossCad)} / ${cad(displayBudget)}</strong></div><div><small>Open reserve</small><strong>${cad(m.reserveCad)}</strong></div><div><small>${m.session?'Next trade max':'Projected next trade max'}</small><strong>${cad(capacity)}</strong></div><div><small>Net P/L today</small><strong class="${m.dayPnlCad<0?'neg':'pos'}">${cad(m.dayPnlCad)}</strong></div></div>
- ${intradayGoalMarkup(m,live)}
  ${!m.session&&live?'<p class="help-line">Limits lock automatically on your first recorded entry. Start manually only if you want to confirm a different opening equity.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
  ${prior?'<p class="neg">An expired position has not been reconciled. Resolve before taking new risk; recording actual fills is still allowed.</p>':''}
  <form id="intradayEntryForm" class="intraday-entry-form"><div class="form-grid intraday-fields">
@@ -340,8 +339,8 @@ function renderIntradayPanel(m){
  </div><div id="intradayEstimate" class="modal-summary" aria-live="polite"></div>
  <details><summary>Optional underlying levels / notes</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}<label class="span-2"><span>NOTES</span><textarea name="notes" rows="2">${esc(draft.notes||'')}</textarea></label></div></details>
  <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
- <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>
- <div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3></div>
+ <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>`;
+ $('intradayAttemptsPanel').innerHTML=`<div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?z.qty+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR verified':'Pending IBKR sync'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button>${intradayHistoryButtons(p)}</div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}${undoneIntradayMarkup(m,true)}</div><p class="help-line">Undo / redo the last five manually recorded entry or exit actions per attempt. IBKR-verified executions are protected.</p>
  <section class="intraday-eod"><div><div class="overline">END OF DAY</div><h3>Reconcile IBKR executions</h3><p class="help-line">After your final trade, upload the complete session CSV to verify fills, prices, times and commissions. Matched executions update the existing attempt; ambiguous matches stay pending.</p></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import daily IBKR CSV</button></section>`;
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
@@ -412,6 +411,10 @@ function renderOverview(m){
   const fx=m.account.fx;
   const intra=m.intraday;
   $('intradayPanel').hidden=!intra;
+  $('intradayAttemptsPanel').hidden=!intra;
+  const goalTop=$('intradayGoalTop');
+  const goalHtml=intra?intradayGoalMarkup(m,m.asOf===today()&&isSession(today(),state.customClosed)):'';
+  goalTop.innerHTML=goalHtml;goalTop.hidden=!goalHtml;
   $('swingPanelStack').hidden=intra;
   $('swingRunwayPanel').hidden=intra;
   $('lossMetricTitle').textContent=intra?'TODAY’S NET LOSING TRADES':'ROLLING NET LOSSES';

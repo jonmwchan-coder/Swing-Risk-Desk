@@ -1040,3 +1040,6 @@ html,body{max-width:100%}
 .intraday-eod{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #38515b;margin-top:20px;padding-top:16px}.intraday-eod h3{margin:3px 0;font-size:14px}.intraday-eod .help-line{margin:4px 0 0;max-width:680px}.intraday-eod>.btn{flex:none}
 @media(max-width:600px){.intraday-goal-top{align-items:flex-start;flex-direction:column;gap:6px}.intraday-goal-value{text-align:left;display:flex;gap:8px;align-items:baseline}.intraday-eod{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.intraday-goal-track>span{transition:none}}
+
+/* Keep the goal directly under the risk hero; attempts are a separate card below quick entry. */
+#intradayGoalTop[hidden],#intradayAttemptsPanel[hidden]{display:none!important}#intradayGoalTop .intraday-goal{margin:12px 0 14px}#intradayAttemptsPanel>.section-head:first-child{margin-top:0}#intradayAttemptsPanel .intraday-trades{margin-top:4px}

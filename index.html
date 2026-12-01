@@ -52,6 +52,8 @@
         </div>
       </div>
 
+      <div id="intradayGoalTop" hidden></div>
+
       <div class="metric-grid">
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol blue">&#9679;</span> OPEN COST BASIS</div><strong id="costMetric">$0.00</strong><small id="costHint">Acquisition cost of remaining contracts, including buy fees</small></article>
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol green">&#9679;</span> OPEN RISK RESERVED</div><strong id="reservedMetric">$0.00</strong><small id="reservedHint">No open positions</small></article>
@@ -62,6 +64,7 @@
       <div id="alerts" class="alert-stack" aria-live="polite"></div>
 
       <section id="intradayPanel" class="panel intraday-panel" hidden></section>
+      <section id="intradayAttemptsPanel" class="panel intraday-panel" hidden aria-label="Daily trade attempts and end-of-day reconciliation"></section>
       <div class="section-head" id="openPositionsSectionHead"><div><div class="overline">LIVE EXPOSURE</div><h2 id="openPositionsTitle">Open swing positions</h2></div><button class="text-link" type="button" data-tab="positions">Manage all <span aria-hidden="true">&#8594;</span></button></div>
       <div id="dashboardPositions" class="position-grid"><div class="empty-state">Preparing positions...</div></div>
 
