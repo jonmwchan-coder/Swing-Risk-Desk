@@ -131,3 +131,13 @@ test('goal threshold is based on net realized P/L to the cent, not gross wins or
  assert.equal(dailyGoalProgress(a,{...m,dayPnlCad:70}).achieved,true);
  assert.equal(dailyGoalProgress(a,{...m,dayPnlCad:70}).remainingCad,0);
 });
+
+test('daily goal editing lives only in portfolio settings; dashboard is read-only',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const goal=app.slice(app.indexOf('function intradayGoalMarkup('),app.indexOf('function renderIntradayPanel('));
+ assert.match(goal,/if\(!g\)return '';/);
+ assert.doesNotMatch(goal,/<button|<input|data-tab=|data-action=/);
+ assert.match(html,/<label id="dailyGoalField" hidden><span>DAILY PROFIT GOAL \(%\)<\/span><input name="dailyGoalPct"/);
+ assert.match(app,/if\(portfolioType==='0dte'\)a\.dailyGoalPct=dailyGoalPct;/);
+});

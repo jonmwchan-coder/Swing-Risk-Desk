@@ -304,7 +304,8 @@ function handleIntradayHistory(id,direction){
 function intradayGoalMarkup(m,live){
  if(!live)return '';
  const g=dailyGoalProgress(m.account,m);
- if(!g)return '<div class="intraday-goal-empty"><span>Daily profit goal</span><button type="button" class="btn-mini" data-tab="settings">'+(Number(m.account.dailyGoalPct)>0?'Set starting equity':'Set goal %')+'</button></div>';
+ // The portfolio settings page is the only editor for the daily goal.
+ if(!g)return '';
  const achieved=g.achieved,open=m.positions.some(x=>x.metrics.qty>0);
  const msg=achieved?(open?'Goal reached! Protect the day — manage remaining contracts, avoid new entries.':'Goal reached! Nice work. Protect the day and finish your session.'):'Net realized profit target · '+cad(g.remainingCad)+' remaining.';
  return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-top"><div><div class="overline">'+(achieved?'✦ DAILY GOAL REACHED':'DAILY PROFIT GOAL')+'</div><strong>'+esc(msg)+'</strong></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'%</span></div></div><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+(g.projected?'Projected opening equity':'Locked opening equity')+' '+cad(g.equityCad)+' · Net realized P/L, including recorded fees. '+(achieved?'No new trades needed.':'A stopping target, not a reason to force a trade.')+'</small></section>';
