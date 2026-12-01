@@ -277,12 +277,7 @@ function updateModeSettings(f){
  $('perTradeRiskField').hidden=!intra;$('dailyGoalField').hidden=!intra;$('portfolioRiskLabel').textContent=intra?'DAILY LOSS LIMIT (%)':'FIVE-SESSION RISK (%)';
 }
 function tplIntradayEquity(m){
- return `<strong>START OF SESSION EQUITY</strong> <span class="equity-tracker-value">${m.session?cad(m.startEquityCad):'Not locked'}</span> <span class="equity-tracker-detail">Today net P/L: ${cad(m.dayPnlCad)} · current tracked equity: ${cad(m.currentEquityCad)} · limits frozen at session start</span>`;
-}
-function openIntradayStart(){
- const a=account(),m=analytics();if(!m.intraday||m.session||m.asOf!==today()||!isSession(today(),state.customClosed))return showToast('Choose today’s trading session first.');
- const starting=round2(m.currentEquityCad-m.dayPnlCad);
- dialog('Start 0DTE session','LOCK DAILY LIMITS',`<form><p class="modal-intro">Confirm your allocated start-of-day realized equity in CAD. It will not increase after winners or decrease after losers. No deposits or transfers are assumed.</p><div class="modal-grid">${field('START EQUITY (CAD)','equity','number',starting,{min:.01,step:.01,required:'required'})}</div><p class="help-line">Daily limit ${a.riskPct}% · per-trade limit ${a.perTradeRiskPct??1.5}% · stress ${a.stressPct}%</p>${formEnd('Start session')}</form>`,d=>{startIntradaySession(a,m.asOf,requireRange(getText(d,'equity'),.01,1e9,'Start equity'));return true;});
+ return `<strong>TRACKED ACCOUNT EQUITY</strong> <span class="equity-tracker-value">${cad(m.currentEquityCad)}</span> <span class="equity-tracker-detail">Opening equity: ${cad(m.startEquityCad)} · Today net P/L: ${cad(m.dayPnlCad)} · Daily limits based on opening equity</span>`;
 }
 function intradayHistoryButtons(p,iconOnly=false){
  const h=intradayHistoryStatus(state,p.accountId,p.id);
@@ -316,7 +311,7 @@ function intradayGoalMarkup(m,live){
  const art=achieved
   ?'<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="#e5bf65" fill-opacity=".12" stroke="#e5bf65" stroke-opacity=".6"/><path d="M23 17h18v10c0 9-4 13-9 13s-9-4-9-13V17Z" fill="#edcf83" stroke="#f8dda1" stroke-width="1.5"/><path d="M23 20h-8v5c0 7 4 10 10 10M41 20h8v5c0 7-4 10-10 10" stroke="#edcf83" stroke-width="2.5" stroke-linecap="round"/><path d="M32 40v8m-8 0h16" stroke="#edcf83" stroke-width="3" stroke-linecap="round"/><path d="m32 21 1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6L32 21Z" fill="#795b26"/><path d="M8 9v8m-4-4h8M55 6v9m-4.5-4.5h9M55 47v8m-4-4h8" stroke="#f3d18b" stroke-width="1.7" stroke-linecap="round"/><path d="m10 39-3 4m45-10 5-2m-39 23 3 4" stroke="#86dfbd" stroke-width="2.5" stroke-linecap="round"/></svg>'
   :'<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" stroke="#48746e" stroke-width="4"/><circle cx="32" cy="32" r="24" stroke="#75dec0" stroke-width="4" pathLength="100" stroke-dasharray="'+g.progressPct+' 100" transform="rotate(-90 32 32)" stroke-linecap="round"/><path d="M22 33l7 7 13-15" stroke="#9ed6c2" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-art">'+art+'</div><div class="intraday-goal-copy"><div class="overline">'+(achieved?'✦ TARGET ACHIEVED':'DAILY PROFIT TARGET')+'</div><h2>'+esc(title)+'</h2><p>'+esc(msg)+'</p></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+(g.pnlCad>0?'+':'')+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'% goal</span><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+(g.projected?'Projected':'Locked')+' opening equity · Net realized P/L after fees</small></div></section>';
+ return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-art">'+art+'</div><div class="intraday-goal-copy"><div class="overline">'+(achieved?'✦ TARGET ACHIEVED':'DAILY PROFIT TARGET')+'</div><h2>'+esc(title)+'</h2><p>'+esc(msg)+'</p></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+(g.pnlCad>0?'+':'')+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'% goal</span><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+'Opening equity · Net realized P/L after fees</small></div></section>';
 }
 
 function renderIntradayPanel(m){
@@ -325,14 +320,10 @@ function renderIntradayPanel(m){
  const draft=intradayDrafts.get(key)||{ticker:'QQQ',optionType:'Call',strike:'',qty:'2',price:'',plannedLossPct:'',stressPct:String(a.stressPct),underlyingAtEntry:'',underlyingInvalidation:''};
  const trades=sortPositions(m.positions.filter(x=>x.position.fills.some(f=>f.date===m.asOf)||x.position.exits.some(t=>t.date===m.asOf)),'recent',m.asOf);
  const prior=m.positions.some(x=>x.metrics.qty>0&&x.position.expiry<m.asOf);
- const provisionalEquity=Math.max(0,round2(m.currentEquityCad-m.dayPnlCad));
- const displayBudget=m.session?m.budgetCad:round2(provisionalEquity*a.riskPct/100);
- const displayAvailable=m.session?m.availableCad:round2(displayBudget-m.realizedLossCad-m.reserveCad);
- const displayCap=m.session?m.perTradeCapCad:round2(provisionalEquity*(a.perTradeRiskPct??1.5)/100);
- const capacity=Math.max(0,Math.min(displayAvailable,displayCap||0));
- const canRecord=live&&(!!m.session||provisionalEquity>0);
- root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div><div class="intraday-trade-allowance"><small>Available Risk for This Trade</small><strong class="${capacity<=0?'neg':''}">${cad(capacity)}</strong>${!m.session?'<span>Projected until first entry</span>':''}</div></div>
- ${!m.session&&live?'<p class="help-line">Limits lock automatically on your first recorded entry. Start manually only if you want to confirm a different opening equity.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
+ const displayAvailable=m.availableCad;
+ const capacity=Math.max(0,Math.min(displayAvailable,m.perTradeCapCad||0));
+ const canRecord=live&&(!!m.session||m.startEquityCad>0);
+ root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div><div class="intraday-trade-allowance"><small>Available Risk for This Trade</small><strong class="${capacity<=0?'neg':''}">${cad(capacity)}</strong></div></div>
  ${prior?'<p class="neg">An expired position has not been reconciled. Resolve before taking new risk; recording actual fills is still allowed.</p>':''}
  <form id="intradayEntryForm" class="intraday-entry-form"><div class="form-grid intraday-fields">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
@@ -369,7 +360,6 @@ function renderIntradayPanel(m){
   if(e.strictOver)notes.push('Full-premium reserve exceeds trade allowance.');
   else if(e.stressOver)notes.push('Stress risk exceeds trade allowance.');
   if(!e.plannedOver&&e.plannedCad!==null)notes.push('Planned loss within trade allowance.');
-  if(e.provisional)notes.push('Projected limits until first entry.');
   if(e.fullExposureOver)notes.push('Full premium exceeds allowance; actual loss may exceed plan.');
   notes.push('Entry debit incl. estimated buy fees: '+usd(e.debitUsd)+'. Full exposure incl. estimated fees: '+cad(e.maxExposureCad)+'.');
   notes.push('Risk reserved against daily limit: '+cad(e.reserveCad)+'; daily capacity after reserve: '+cad(e.afterCad)+'.');
@@ -392,7 +382,7 @@ function renderIntradayPanel(m){
  if(current.positions.some(x=>draftContractKey(x.position)===draftContractKey(contract)&&x.position.fills.some(t=>t.date===current.asOf&&Math.abs(toSeconds(t.time)-toSeconds(time))<=180&&Number(t.qty)===q&&Math.abs(Number(t.price)-price)<=.0100001)))throw Error('A matching entry was already recorded near this time. Review Today’s attempts; do not duplicate it.');
  const fill={id:uid(),date:current.asOf,time,qty:q,price,fee:estimateOrderFee(a,'BUY',q),fx:a.fx,feeEstimated:true,underlyingAtEntry:optional(d.underlyingAtEntry)};
  const position={id,accountId:a.id,externalId:'',source:'Manual 0DTE provisional',ideaId:'0DTE-'+current.asOf+'-'+ticker,...contract,stressPct:stress,plannedLossPct:plan,fixedReserveCad:null,underlyingInvalidation:String(d.underlyingInvalidation||''),targetLevels:'',notes:String(d.notes||''),journalEntries:[],planHistory:[],fills:[fill],exits:[]};
- if(!current.session)startIntradaySession(a,current.asOf,round2(current.currentEquityCad-current.dayPnlCad));
+ if(!current.session)startIntradaySession(a,current.asOf,current.startEquityCad);
  state.positions.push(position);intradayDrafts.delete(key);save();render();showToast(est.over?'Entry recorded · risk warning remains.':'Entry recorded · pending IBKR sync.');
  }catch(e){err.textContent=e.message;}});
 }
@@ -446,15 +436,15 @@ function renderOverview(m){
   // The shared open-position cards are visible for both portfolio types. Their
   // actual DOM location is between the calculator and the attempts log.
   const isOver=m.availableCad<-.005;
-  const p=Math.max(0,m.budgetCad)>0?(m.usedCad/m.budgetCad)*100:100;
+  const p=Math.max(0,m.budgetCad)>0?(m.usedCad/m.budgetCad)*100:(intra&&m.usedCad<=0?0:100);
   const used=Number.isFinite(p)?p:100;
   $('availableBig').innerHTML=availableRiskMarkup(m);
   $('availableBig').classList.toggle('negative',isOver);
   $('heroBadge').className=`pill ${isOver?'pill-alert':m.availableCad<25?'pill-warning':'pill-good'}`;
   $('heroBadge').textContent=isOver?'OVER BUDGET':m.availableCad<25?'CAPACITY FULL':'WITHIN PLAN';
   $('heroSubtitle').textContent=isOver?`${cad(-m.availableCad)} over the risk limit. No room to add.`:`After open stress reserves and net losing positions/attempts during the last ${m.account.window} sessions.`;
-  const openPercent=m.budgetCad>0?Math.max(0,Math.min(100,100*m.reserveCad/m.budgetCad)):100;
-  const lossPercent=m.budgetCad>0?Math.max(0,Math.min(100-openPercent,100*m.realizedLossCad/m.budgetCad)):0;
+  const openPercent=m.budgetCad>0?Math.max(0,Math.min(100,100*m.reserveCad/m.budgetCad)):(intra?(m.usedCad>0?100*m.reserveCad/m.usedCad:0):100);
+  const lossPercent=m.budgetCad>0?Math.max(0,Math.min(100-openPercent,100*m.realizedLossCad/m.budgetCad)):(intra&&m.usedCad>0?100-openPercent:0);
   $('trackOpen').style.width=`${openPercent}%`;
   $('trackLoss').style.width=`${lossPercent}%`;
   $('budgetTrack').setAttribute('aria-label',`${cad(m.reserveCad)} reserved, ${cad(m.realizedLossCad)} net losing attempts, ${cad(m.availableCad)} available`);
@@ -471,8 +461,8 @@ function renderOverview(m){
   $('costMetric').innerHTML=dualPositionMoney(m.positions.reduce((sum,x)=>sum+x.metrics.remainingCostUsd,0),m.fullPremiumCad);
   $('costHint').textContent='Combined purchase cost of all remaining contracts, including buy fees';
   if(intra){
-   $('heroSubtitle').textContent=m.session?'Today only: realized losing attempts + open reserves. Winning separate attempts do not replenish the budget.':'Daily limits lock automatically on first recorded entry; manual start is optional.';
-   $('heroBadge').textContent=!m.session?'SESSION NOT STARTED':m.availableCad<=0?'NO NEW RISK':'DAILY RISK';
+   $('heroSubtitle').textContent=isOver?`${cad(-m.availableCad)} over today's risk limit. No room to add.`:'Today only: realized losing attempts + open reserves. Winning separate attempts do not replenish the budget.';
+   $('heroBadge').textContent=isOver?'OVER BUDGET':m.availableCad<=0?'NO NEW RISK':'DAILY RISK';
    $('equityTracker').innerHTML=tplIntradayEquity(m);
   }
   updateBackupBadge();
@@ -1988,7 +1978,6 @@ function archiveTimeline(positionId,kind,eventId){
 }
 function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'add-position':addPosition();break;
- case 'start-intraday':openIntradayStart();break;
  case 'intraday-undo':handleIntradayHistory(id,'undo');break;
  case 'intraday-redo':handleIntradayHistory(id,'redo');break;
  case 'close-position':closePosition(id);break;

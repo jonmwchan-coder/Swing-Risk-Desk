@@ -15,7 +15,7 @@ test('daily equity and risk limits freeze; winners do not replenish losses',()=>
  const s=state();startIntradaySession(s.accounts[0],day,3500);
  s.positions.push(pos('loss'),pos('win','11:00:00','11:05:00',1.1));
  const m=calculateAccount(s,'day',day);assert.equal(m.budgetCad,105);assert.equal(m.perTradeCapCad,52.5);assert.equal(m.realizedLossCad,46.96);assert.ok(m.dayPnlCad>0);assert.equal(m.availableCad,58.04);
- s.accounts[0].riskPct=7;assert.equal(calculateAccount(s,'day',day).budgetCad,105);assert.equal(calculateAccount(s,'day',next).budgetCad,0);assert.equal(calculateAccount(s,'day',next).realizedLossCad,0);
+ s.accounts[0].riskPct=7;assert.equal(calculateAccount(s,'day',day).budgetCad,105);assert.equal(calculateAccount(s,'day',next).budgetCad,Math.round(m.currentEquityCad*7)/100);assert.equal(calculateAccount(s,'day',next).realizedLossCad,0);
  assert.deepEqual(budgetRunway(s,'day',day),[]);assert.deepEqual(lossReleases(s,'day',day),[]);
 });
 test('calculator includes estimated fees and accepts negative planned loss percent without writing',()=>{
@@ -61,11 +61,11 @@ test('separate same-strike round trips after flat are kept distinct',()=>{
  const again=run(r.next,[...roundTrip,...later]);assert.equal(again.next.positions.length,2);assert.equal(again.report.duplicates,6);
 });
 
-test('unstarted session uses projected equity for calculation, not zero-risk red alarm',()=>{
+test('daily budget is available automatically before any entry',()=>{
  const s=state();s.accounts[0].equityCad=3300;s.accounts[0].equityCheckpoints=[{date:day,equityCad:3300,realizedPnlCad:0}];s.accounts[0].riskPct=4;s.accounts[0].perTradeRiskPct=2;
- const m=calculateAccount(s,'day',day);assert.equal(m.budgetCad,0);
+ const m=calculateAccount(s,'day',day);assert.equal(m.budgetCad,132);assert.equal(m.availableCad,132);assert.equal(m.usedCad,0);assert.equal(m.startEquityCad,3300);assert.equal(m.perTradeCapCad,66);assert.equal(m.session,undefined);
  const preview=entryEstimate(s.accounts[0],m,{qty:1,price:1.2,plannedLossPct:30,stressPct:40});
- assert.equal(preview.provisional,true);assert.equal(preview.severity,'neutral');assert.equal(preview.allowanceCad,66);assert.equal(preview.budgetCad,132);assert.equal(preview.plannedCad,52.88);assert.equal(preview.stressCad,69.68);assert.equal(preview.plannedOver,false);assert.equal(preview.stressOver,true);
+ assert.equal(preview.provisional,true);assert.equal(preview.severity,'warning');assert.equal(preview.allowanceCad,66);assert.equal(preview.budgetCad,132);assert.equal(preview.plannedCad,52.88);assert.equal(preview.stressCad,69.68);assert.equal(preview.plannedOver,false);assert.equal(preview.stressOver,true);
  startIntradaySession(s.accounts[0],day,3300);
  const locked=calculateAccount(s,'day',day);const e=entryEstimate(s.accounts[0],locked,{qty:1,price:1.2,plannedLossPct:30,stressPct:40});
  assert.equal(e.provisional,false);assert.equal(e.severity,'warning');assert.equal(e.allowanceCad,66);assert.equal(e.over,true);
@@ -255,4 +255,29 @@ test('planned loss uses remaining daily budget as its secondary reference, not t
  const m=calculateAccount(s,'day',day);
  const e=entryEstimate(a,{...m,availableCad:108.84},{qty:4,price:1.1,plannedLossPct:10,stressPct:40});
  assert.equal(e.availableCad,108.84);assert.equal(e.allowanceCad,49.5);assert.notEqual(e.afterCad,e.availableCad);
+});
+
+test('automatic opening equity uses prior realized P/L, excluding current-day P/L and keeping daily limits steady',()=>{
+ const s=state(),a=s.accounts[0];a.equityCad=3300;a.equityCheckpoints=[{date:day,equityCad:3300,realizedPnlCad:0}];a.riskPct=4;a.perTradeRiskPct=2;a.dailyGoalPct=5;
+ const empty=calculateAccount(s,'day',day);
+ assert.equal(empty.availableCad,132);assert.equal(dailyGoalProgress(a,empty).targetCad,165);
+ s.positions.push(pos('loss'));
+ const loss=calculateAccount(s,'day',day);
+ assert.equal(loss.currentEquityCad,3253.04);assert.equal(loss.startEquityCad,3300);assert.equal(loss.budgetCad,132);assert.equal(loss.availableCad,85.04);
+ const tomorrow=calculateAccount(s,'day',next);
+ assert.equal(tomorrow.startEquityCad,3253.04);assert.equal(tomorrow.budgetCad,130.12);assert.equal(tomorrow.availableCad,130.12);assert.equal(tomorrow.perTradeCapCad,65.06);assert.equal(tomorrow.realizedLossCad,0);
+ assert.equal(dailyGoalProgress(a,tomorrow).targetCad,162.65);assert.equal(a.intradaySessions.length,0);
+});
+test('automatic equity is identical in calculator and dashboard including open reserves',()=>{
+ const s=state(),a=s.accounts[0];const p=pos('open');p.exits=[];s.positions.push(p);
+ const m=calculateAccount(s,'day',day),e=entryEstimate(a,m,{qty:1,price:.5,plannedLossPct:20,stressPct:40});
+ assert.ok(m.reserveCad>0);assert.equal(e.availableCad,m.availableCad);assert.equal(e.budgetCad,m.budgetCad);assert.equal(e.equityCad,m.startEquityCad);assert.equal(e.allowanceCad,Math.max(0,Math.min(m.availableCad,m.perTradeCapCad)));
+});
+test('no manual session start controls; automatic first entry snapshot remains',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.doesNotMatch(app,/openIntradayStart|data-action="start-intraday"|SESSION NOT STARTED|Not locked/);
+ assert.match(app,/if\(!current\.session\)startIntradaySession\(a,current\.asOf,current\.startEquityCad\)/);
+ assert.match(app,/const displayAvailable=m\.availableCad/);
+ assert.match(app,/intra&&m\.usedCad<=0\?0:100/);
 });
