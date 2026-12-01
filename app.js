@@ -307,7 +307,7 @@ function renderIntradayPanel(m){
  ${field('ENTRY TIME ET (auto if blank)','time','time',draft.time||'',{step:1})}
  </div><div id="intradayEstimate" class="modal-summary" aria-live="polite"></div>
  <details><summary>Optional underlying levels / notes</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}<label class="span-2"><span>NOTES</span><textarea name="notes" rows="2">${esc(draft.notes||'')}</textarea></label></div></details>
- <p class="help-line">Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
+ <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
  <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>Record entry</button></div><div class="modal-error neg" role="alert"></div></form>
  <div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?z.qty+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR reconciled':'Provisional'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button></div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}</div>`;
@@ -320,10 +320,10 @@ function renderIntradayPanel(m){
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);renderIntradayPanel(analytics());});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
  const current=analytics();if(!current.session||current.asOf!==today()||!canRecord)throw Error('Start today’s session first.');
- const d=values(),ticker=String(d.ticker).trim().toUpperCase();if(!/^[A-Z0-9.-]{1,12}$/.test(ticker))throw Error('Enter the IBKR option root, e.g. QQQ or SPXW.');
+ const d=values(),ticker=String(d.ticker).trim().toUpperCase();if(!/^[A-Z][A-Z0-9.-]{0,11}$/.test(ticker))throw Error('Enter the IBKR option root, e.g. QQQ or SPXW.');
  const strike=requireRange(d.strike,.01,1e6,'Strike'),q=requireRange(d.qty,1,99999,'Contracts'),price=requireRange(d.price,.0001,1e5,'Premium'),stress=requireRange(d.stressPct,0,100,'Stress %'),plan=d.plannedLossPct===''?null:Math.abs(requireRange(d.plannedLossPct,-100,100,'Planned loss %'));
  if(!Number.isInteger(q))throw Error('Contracts must be a whole number.');
- const contract={ticker,optionType:d.optionType,strike,expiry:current.asOf};
+ const contract={ticker:ticker==='SPX'?'SPXW':ticker,optionType:d.optionType,strike,expiry:current.asOf};if(!draftContractKey(contract))throw Error('Enter a valid contract strike.');
  if(current.positions.some(x=>x.metrics.qty>0&&draftContractKey(x.position)===draftContractKey(contract)))throw Error('An open attempt already uses this contract. Close it or reconcile scale-ins through IBKR.');
  const est=entryEstimate(a,current,{qty:q,price,plannedLossPct:plan,stressPct:stress});
  // Entry form records trades already executed at IBKR. Permit an explicit
@@ -409,7 +409,7 @@ function renderOverview(m){
   }
   updateBackupBadge();
   const alerts=[];
-  if(isOver)alerts.push({kind:'danger',title:`Budget exceeded by ${money(-m.availableCad)}.`,desc:'Stop opening positions. Reduce existing exposure or wait for eligible realized losses to roll out.'});
+  if(isOver)alerts.push({kind:'danger',title:`Budget exceeded by ${money(-m.availableCad)}.`,desc:intra?'Stop opening positions for this session. Reconcile actual fills and reduce existing risk.':'Stop opening positions. Reduce existing exposure or wait for eligible realized losses to roll out.'});
   const missing=m.positions.filter(x=>x.metrics.qty>0&&!x.position.underlyingInvalidation?.trim());
   if(missing.length)alerts.push({kind:'warning',title:`${missing.length} open position${missing.length===1?' is':'s are'} missing an underlying invalidation.`,desc:`${missing.map(x=>x.position.ticker).join(', ')}: the stress reserve is a planning estimate, not a protective stop. Set the structure/time invalidation.`});
   const pastExp=m.positions.filter(x=>x.metrics.qty>0&&x.position.expiry&&x.position.expiry<m.asOf);
@@ -2170,7 +2170,7 @@ $('planSortSelect')?.addEventListener('change',e=>{
  renderPlanner(analytics());
 });
 $('settingsForm').addEventListener('submit',saveSettings);
-$('settingsForm').elements.namedItem('portfolioType')?.addEventListener('change',()=>updateModeSettings($('settingsForm')));
+$('settingsForm').elements.namedItem('portfolioType')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
 $('cloudSignInForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('cloudSignIn');btn.disabled=true;
  try{await cloudController.signIn($('cloudEmail').value.trim());showToast('Check your email for the cloud sign-in link.');}
  catch(err){showToast(err.message||'Sign-in failed');}finally{btn.disabled=false;}});
