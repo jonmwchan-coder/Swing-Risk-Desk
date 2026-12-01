@@ -414,7 +414,7 @@ function availableRiskMarkup(m){
 function renderOverview(m){
   const fx=m.account.fx;
   const intra=m.intraday;
-  $('intradayWorkstation').hidden=!intra;
+  $('intradayWorkstation').classList.toggle('intraday-mode',intra);
   $('intradayPanel').hidden=!intra;
   $('intradayAttemptsPanel').hidden=!intra;
   const goalTop=$('intradayGoalTop');
@@ -424,8 +424,8 @@ function renderOverview(m){
   $('swingRunwayPanel').hidden=intra;
   $('lossMetricTitle').textContent=intra?'TODAY’S NET LOSING TRADES':'ROLLING NET LOSSES';
   $('openPositionsTitle').textContent=intra?'Open intraday positions':'Open swing positions';
-  $('openPositionsSectionHead').hidden=intra;
-  $('dashboardPositions').hidden=intra;
+  // The shared open-position cards are visible for both portfolio types. Their
+  // actual DOM location is between the calculator and the attempts log.
   const isOver=m.availableCad<-.005;
   const p=Math.max(0,m.budgetCad)>0?(m.usedCad/m.budgetCad)*100:100;
   const used=Number.isFinite(p)?p:100;
@@ -473,7 +473,7 @@ function renderOverview(m){
   if(m.account.fxSource?.toLowerCase().includes('illustrative'))alerts.push({kind:'warning',title:`USD/CAD ${Number(m.account.fx).toFixed(4)} is an illustrative starting rate.`,desc:'Refresh from Bank of Canada or enter IBKR FX in Rules & data for more precise CAD figures.'});
   $('alerts').innerHTML=alerts.map(a=>`<div class="alert ${a.kind==='danger'?'danger':''}"><div class="alert-icon">${a.kind==='danger'?'!':'i'}</div><div><strong>${esc(a.title)}</strong><p>${esc(a.desc)}</p></div></div>`).join('');
   const open=m.positions.filter(x=>x.metrics.qty>0).sort((x,y)=>y.metrics.reserveCad-x.metrics.reserveCad);
-  $('dashboardPositions').innerHTML=open.length?open.map(x=>positionCard(x,false)).join(''):'<div class="empty-state">No open positions yet. Import your private starter JSON in Rules & data, or add your first trade. A free budget is not a trade signal.</div>';
+  $('dashboardPositions').innerHTML=open.length?open.map(x=>positionCard(x,false)).join(''):intra?'<div class="empty-state">No open intraday positions.</div>':'<div class="empty-state">No open positions yet. Import your private starter JSON in Rules & data, or add your first trade. A free budget is not a trade signal.</div>';
   if(intra){renderIntradayPanel(m);return;}
   $('rollingDaysLabel').textContent=`${m.account.window} sessions`;
   $('sessionStrip').style.gridTemplateColumns=m.dates.length>7?`repeat(${m.dates.length},minmax(56px,1fr))`:`repeat(${m.dates.length},minmax(0,1fr))`;
