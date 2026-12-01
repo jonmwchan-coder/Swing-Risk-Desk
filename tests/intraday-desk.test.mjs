@@ -203,3 +203,15 @@ test('dashboard recent sorting and contract count are connected to canonical met
  assert.match(app,/const remaining=z\.qty,total=z\.attemptEntryQty/);
  assert.match(app,/m\.intraday&&isOpen\?openContractCountMarkup\(z\)/);
 });
+
+test('open 0DTE cards place accessible icon-only undo then redo at the end of the action row',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const helper=app.slice(app.indexOf('function intradayHistoryButtons('),app.indexOf('function undoneIntradayMarkup('));
+ assert.ok(helper.indexOf('data-action="intraday-undo"')<helper.indexOf('data-action="intraday-redo"'));
+ assert.match(helper,/iconOnly\?undoIcon:/);assert.match(helper,/iconOnly\?redoIcon:/);
+ assert.match(helper,/aria-label=/);assert.match(helper,/h\.canUndo\?'':'disabled'/);assert.match(helper,/h\.canRedo\?'':'disabled'/);
+ const actions=app.split('\n').find(l=>l.includes('<div class="pos-actions">'));
+ assert.ok(actions.indexOf('data-action="delete-position"')<actions.indexOf('intradayHistoryButtons(p,true)'));
+ assert.match(actions,/m\.intraday&&isOpen\?intradayHistoryButtons\(p,true\)/);
+});
