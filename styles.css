@@ -1043,3 +1043,17 @@ html,body{max-width:100%}
 
 /* Keep the goal directly under the risk hero; attempts are a separate card below quick entry. */
 #intradayGoalTop[hidden],#intradayAttemptsPanel[hidden]{display:none!important}#intradayGoalTop .intraday-goal{margin:12px 0 14px}#intradayAttemptsPanel>.section-head:first-child{margin-top:0}#intradayAttemptsPanel .intraday-trades{margin-top:4px}
+
+/* v3.38: a compact visual achievement above the dominant risk hero.
+   The 0DTE workstation deliberately uses one column at every width. */
+#intradayGoalTop[hidden],#intradayWorkstation[hidden]{display:none!important}
+#intradayWorkstation{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:16px 0}
+#intradayWorkstation>#intradayPanel{grid-column:1;grid-row:1;margin:0;min-width:0}
+#intradayWorkstation>#intradayAttemptsPanel{grid-column:1;grid-row:2;margin:0;min-width:0}
+#intradayGoalTop .intraday-goal{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(150px,220px);align-items:center;gap:13px;padding:12px 16px;margin:0 0 12px;min-height:90px}
+.intraday-goal-art{width:60px;height:60px;display:grid;place-items:center}.intraday-goal-art svg{width:100%;height:100%;display:block}
+.intraday-goal-copy{min-width:0}.intraday-goal-copy h2{font-size:17px;line-height:1.2;margin:3px 0 4px;font-weight:800}.intraday-goal-copy p{margin:0;font-size:12px;color:#a5c2c6}
+#intradayGoalTop .goal-achieved{border-color:#b59d5b;background:radial-gradient(ellipse at 8% 50%,#6e653e4a,transparent 44%),linear-gradient(105deg,#1f3c32,#16312d 65%,#16352e);box-shadow:inset 0 1px 0 #e7cd8a20}
+.goal-achieved .intraday-goal-art{filter:drop-shadow(0 0 9px #f2ca6b28)}.goal-achieved .intraday-goal-copy .overline{color:#f4d68c}.goal-achieved .intraday-goal-copy h2{color:#fff0c4}.goal-achieved .intraday-goal-copy p{color:#d1e9d9}
+#intradayGoalTop .intraday-goal-value{display:block;text-align:right;min-width:0}.intraday-goal-value>strong{font-size:20px;white-space:nowrap}#intradayGoalTop .intraday-goal-track{height:5px;margin:5px 0 4px}#intradayGoalTop .intraday-goal-basis{font-size:10px;line-height:1.35}
+@media(max-width:600px){#intradayGoalTop .intraday-goal{grid-template-columns:45px minmax(0,1fr);gap:7px 10px;padding:10px 12px;min-height:0}.intraday-goal-art{width:44px;height:44px}.intraday-goal-copy h2{font-size:15px}.intraday-goal-copy p{font-size:11px}#intradayGoalTop .intraday-goal-value{grid-column:2;text-align:left}.intraday-goal-value>strong{font-size:17px}.intraday-goal-value>span{font-size:10px}}

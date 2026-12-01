@@ -304,11 +304,15 @@ function handleIntradayHistory(id,direction){
 function intradayGoalMarkup(m,live){
  if(!live)return '';
  const g=dailyGoalProgress(m.account,m);
- // The portfolio settings page is the only editor for the daily goal.
+ // Goal configuration is exclusively in portfolio settings.
  if(!g)return '';
  const achieved=g.achieved,open=m.positions.some(x=>x.metrics.qty>0);
- const msg=achieved?(open?'Goal reached! Protect the day — manage remaining contracts, avoid new entries.':'Goal reached! Nice work. Protect the day and finish your session.'):'Net realized profit target · '+cad(g.remainingCad)+' remaining.';
- return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-top"><div><div class="overline">'+(achieved?'✦ DAILY GOAL REACHED':'DAILY PROFIT GOAL')+'</div><strong>'+esc(msg)+'</strong></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'%</span></div></div><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+(g.projected?'Projected opening equity':'Locked opening equity')+' '+cad(g.equityCad)+' · Net realized P/L, including recorded fees. '+(achieved?'No new trades needed.':'A stopping target, not a reason to force a trade.')+'</small></section>';
+ const title=achieved?'Daily goal reached!':'Daily profit goal';
+ const msg=achieved?(open?'Protect the day. Manage your remaining contracts.':'Protect the day. Finish your session.'):(cad(g.remainingCad)+' remaining to goal');
+ const art=achieved
+  ?'<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="#e5bf65" fill-opacity=".12" stroke="#e5bf65" stroke-opacity=".6"/><path d="M23 17h18v10c0 9-4 13-9 13s-9-4-9-13V17Z" fill="#edcf83" stroke="#f8dda1" stroke-width="1.5"/><path d="M23 20h-8v5c0 7 4 10 10 10M41 20h8v5c0 7-4 10-10 10" stroke="#edcf83" stroke-width="2.5" stroke-linecap="round"/><path d="M32 40v8m-8 0h16" stroke="#edcf83" stroke-width="3" stroke-linecap="round"/><path d="m32 21 1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6L32 21Z" fill="#795b26"/><path d="M8 9v8m-4-4h8M55 6v9m-4.5-4.5h9M55 47v8m-4-4h8" stroke="#f3d18b" stroke-width="1.7" stroke-linecap="round"/><path d="m10 39-3 4m45-10 5-2m-39 23 3 4" stroke="#86dfbd" stroke-width="2.5" stroke-linecap="round"/></svg>'
+  :'<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" stroke="#48746e" stroke-width="4"/><circle cx="32" cy="32" r="24" stroke="#75dec0" stroke-width="4" pathLength="100" stroke-dasharray="'+g.progressPct+' 100" transform="rotate(-90 32 32)" stroke-linecap="round"/><path d="M22 33l7 7 13-15" stroke="#9ed6c2" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-art">'+art+'</div><div class="intraday-goal-copy"><div class="overline">'+(achieved?'✦ TARGET ACHIEVED':'DAILY PROFIT TARGET')+'</div><h2>'+esc(title)+'</h2><p>'+esc(msg)+'</p></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+(g.pnlCad>0?'+':'')+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'% goal</span><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+(g.projected?'Projected':'Locked')+' opening equity · Net realized P/L after fees</small></div></section>';
 }
 
 function renderIntradayPanel(m){
@@ -410,6 +414,7 @@ function availableRiskMarkup(m){
 function renderOverview(m){
   const fx=m.account.fx;
   const intra=m.intraday;
+  $('intradayWorkstation').hidden=!intra;
   $('intradayPanel').hidden=!intra;
   $('intradayAttemptsPanel').hidden=!intra;
   const goalTop=$('intradayGoalTop');

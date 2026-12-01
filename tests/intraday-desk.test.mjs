@@ -142,11 +142,15 @@ test('daily goal editing lives only in portfolio settings; dashboard is read-onl
  assert.match(app,/if\(portfolioType==='0dte'\)a\.dailyGoalPct=dailyGoalPct;/);
 });
 
-test('goal follows available risk; attempts and daily import follow quick entry',async()=>{
+test('goal precedes available risk; attempts and daily import follow quick entry',async()=>{
  const {readFileSync}=await import('node:fs');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const risk=html.indexOf('id="availableBig"'),goal=html.indexOf('id="intradayGoalTop"'),metrics=html.indexOf('class="metric-grid"'),entry=html.indexOf('id="intradayPanel"'),attempts=html.indexOf('id="intradayAttemptsPanel"');
- assert.ok(risk>=0&&risk<goal&&goal<metrics&&metrics<entry&&entry<attempts);
+ assert.ok(goal>=0&&goal<risk&&risk<metrics&&metrics<entry&&entry<attempts);
+ const workstation=html.indexOf('id="intradayWorkstation"');assert.ok(workstation>metrics&&workstation<entry);
+ const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+ assert.match(css,/#intradayWorkstation>#intradayPanel\{grid-column:1;grid-row:1/);
+ assert.match(css,/#intradayWorkstation>#intradayAttemptsPanel\{grid-column:1;grid-row:2/);
  assert.equal((html.match(/id="intradayGoalTop"/g)||[]).length,1);
  assert.match(app,/goalTop\.innerHTML=goalHtml;goalTop\.hidden=!goalHtml/);
  const quick=app.slice(app.indexOf('function renderIntradayPanel('),app.indexOf('function closeIntradayPosition('));
@@ -154,4 +158,12 @@ test('goal follows available risk; attempts and daily import follow quick entry'
  assert.ok(quick.indexOf("id=\"intradayEntryForm\"")<quick.indexOf("$('intradayAttemptsPanel').innerHTML"));
  assert.ok(quick.indexOf("Today’s attempts")<quick.indexOf('Import daily IBKR CSV'));
  assert.match(app,/\$\('intradayAttemptsPanel'\)\.hidden=!intra/);
+});
+
+test('celebration uses a compact trophy illustration and remains read-only',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const goal=app.slice(app.indexOf('function intradayGoalMarkup('),app.indexOf('function renderIntradayPanel('));
+ assert.match(goal,/Daily goal reached!/);assert.match(goal,/TARGET ACHIEVED/);assert.match(goal,/<svg viewBox="0 0 64 64"/);
+ assert.match(goal,/intraday-goal-art/);assert.doesNotMatch(goal,/<button|<input/);
 });

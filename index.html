@@ -38,6 +38,7 @@
 
   <main>
     <section id="view-dashboard" class="view">
+      <div id="intradayGoalTop" hidden></div>
       <div class="hero panel">
         <div class="hero-copy">
           <div class="overline">AVAILABLE FOR NEW RISK <span id="heroBadge" class="pill pill-good">WITHIN PLAN</span></div>
@@ -52,8 +53,6 @@
         </div>
       </div>
 
-      <div id="intradayGoalTop" hidden></div>
-
       <div class="metric-grid">
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol blue">&#9679;</span> OPEN COST BASIS</div><strong id="costMetric">$0.00</strong><small id="costHint">Acquisition cost of remaining contracts, including buy fees</small></article>
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol green">&#9679;</span> OPEN RISK RESERVED</div><strong id="reservedMetric">$0.00</strong><small id="reservedHint">No open positions</small></article>
@@ -63,8 +62,10 @@
 
       <div id="alerts" class="alert-stack" aria-live="polite"></div>
 
-      <section id="intradayPanel" class="panel intraday-panel" hidden></section>
-      <section id="intradayAttemptsPanel" class="panel intraday-panel" hidden aria-label="Daily trade attempts and end-of-day reconciliation"></section>
+      <div id="intradayWorkstation" hidden>
+        <section id="intradayPanel" class="panel intraday-panel" hidden></section>
+        <section id="intradayAttemptsPanel" class="panel intraday-panel" hidden aria-label="Daily trade attempts and end-of-day reconciliation"></section>
+      </div>
       <div class="section-head" id="openPositionsSectionHead"><div><div class="overline">LIVE EXPOSURE</div><h2 id="openPositionsTitle">Open swing positions</h2></div><button class="text-link" type="button" data-tab="positions">Manage all <span aria-hidden="true">&#8594;</span></button></div>
       <div id="dashboardPositions" class="position-grid"><div class="empty-state">Preparing positions...</div></div>
 
@@ -183,7 +184,7 @@
       <div class="bottom-danger"><button type="button" class="text-link text-delete" data-action="reset-data">Reset all locally saved data</button><small>Does not change anything in Google Sheets or IBKR.</small></div>
     </section>
   </main>
-  <footer><span>SWING RISK DESK / v3.31 chain price marker</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.38 0DTE preview</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="positionAnalysisDialog" class="editor-dialog position-analysis-dialog" aria-labelledby="positionAnalysisTitle"><div class="dialog-content"><div class="dialog-header"><div><div class="overline">POSITION SCENARIO STUDIO</div><h2 id="positionAnalysisTitle">Analyze %</h2></div><button type="button" class="icon-button" data-pa-action="close" aria-label="Close position analysis">&#10005;</button></div><div id="positionAnalysisBody" class="position-analysis-body"></div></div></dialog>
