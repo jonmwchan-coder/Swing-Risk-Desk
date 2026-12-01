@@ -224,3 +224,22 @@ test('daily attempts use the same compact undo/redo icons, including undone entr
  const undone=app.slice(app.indexOf('function undoneIntradayMarkup('),app.indexOf('function handleIntradayHistory('));
  assert.match(undone,/intradayHistoryButtons\(p,onlyToday\)/);
 });
+
+test('entry premium notional is shown separately from fees and loss estimates',()=>{
+ const s=state();const a=s.accounts[0];a.riskPct=4;a.perTradeRiskPct=1.5;
+ startIntradaySession(a,day,3300);
+ const m=calculateAccount(s,'day',day),e=entryEstimate(a,m,{qty:4,price:1.1,plannedLossPct:10,stressPct:40});
+ assert.equal(e.premiumUsd,440);assert.equal(e.premiumCad,616);
+ assert.equal(e.premiumAccountPct.toFixed(2),'18.67');
+ assert.equal(Number(e.debitUsd.toFixed(2)),443.08);assert.equal(e.plannedCad,71.51);assert.equal(e.stressCad,256.31);
+ assert.equal(e.plannedAccountPct.toFixed(2),'2.17');assert.equal(e.stressAccountPct.toFixed(2),'7.77');
+ assert.equal(e.allowanceCad,49.5);assert.equal(e.plannedOver,true);
+});
+test('quick entry shows focused metrics and puts explanations in the full-width footnote',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const quick=app.slice(app.indexOf('function renderIntradayPanel('),app.indexOf('function closeIntradayPosition('));
+ assert.match(quick,/Available Risk for This Trade/);assert.doesNotMatch(quick,/Daily loss used|Open reserve<\/small>|Net P\/L today|Next trade max/);
+ assert.match(quick,/metric\('Total position size'/);assert.match(quick,/metric\('Planned loss'/);assert.match(quick,/metric\('Stressed loss'/);
+ assert.match(quick,/intraday-estimate-footnote/);assert.match(quick,/pctLabel\(e\.plannedAccountPct\)/);assert.match(quick,/pctLabel\(e\.stressAccountPct\)/);
+});
