@@ -290,11 +290,15 @@ function renderIntradayPanel(m){
  const draft=intradayDrafts.get(key)||{ticker:'QQQ',optionType:'Call',strike:'',qty:'2',price:'',plannedLossPct:'',stressPct:String(a.stressPct),underlyingAtEntry:'',underlyingInvalidation:''};
  const trades=m.positions.filter(x=>x.position.fills.some(f=>f.date===m.asOf)||x.position.exits.some(t=>t.date===m.asOf));
  const prior=m.positions.some(x=>x.metrics.qty>0&&x.position.expiry<m.asOf);
- const capacity=Math.max(0,Math.min(m.availableCad,m.perTradeCapCad||0));
+ const provisionalEquity=Math.max(0,round2(m.currentEquityCad-m.dayPnlCad));
+ const displayBudget=m.session?m.budgetCad:round2(provisionalEquity*a.riskPct/100);
+ const displayAvailable=m.session?m.availableCad:round2(displayBudget-m.realizedLossCad-m.reserveCad);
+ const displayCap=m.session?m.perTradeCapCad:round2(provisionalEquity*(a.perTradeRiskPct??1.5)/100);
+ const capacity=Math.max(0,Math.min(displayAvailable,displayCap||0));
  const canRecord=live&&!!m.session&&!prior;
  root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import IBKR CSV</button></div>
- <div class="intraday-summary"><div><small>Daily loss used</small><strong>${cad(m.realizedLossCad)} / ${cad(m.budgetCad)}</strong></div><div><small>Open reserve</small><strong>${cad(m.reserveCad)}</strong></div><div><small>Next trade max</small><strong>${cad(capacity)}</strong></div><div><small>Net P/L today</small><strong class="${m.dayPnlCad<0?'neg':'pos'}">${cad(m.dayPnlCad)}</strong></div></div>
- ${!m.session&&live?'<p class="help-line">Start the session before recording a trade. You can calculate first.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
+ <div class="intraday-summary"><div><small>${m.session?'Daily loss used':'Projected daily budget (not locked)'}</small><strong>${cad(m.realizedLossCad)} / ${cad(displayBudget)}</strong></div><div><small>Open reserve</small><strong>${cad(m.reserveCad)}</strong></div><div><small>${m.session?'Next trade max':'Projected next trade max'}</small><strong>${cad(capacity)}</strong></div><div><small>Net P/L today</small><strong class="${m.dayPnlCad<0?'neg':'pos'}">${cad(m.dayPnlCad)}</strong></div></div>
+ ${!m.session&&live?'<p class="help-line">Calculator is available now. Start session to lock today’s equity and enable recording.</p><button type="button" class="btn btn-primary" data-action="start-intraday">Start session</button>':''}
  ${prior?'<p class="neg">An expired position has not been reconciled. New entries are blocked until resolved.</p>':''}
  <form id="intradayEntryForm" class="intraday-entry-form"><div class="form-grid intraday-fields">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
@@ -308,14 +312,19 @@ function renderIntradayPanel(m){
  </div><div id="intradayEstimate" class="modal-summary" aria-live="polite"></div>
  <details><summary>Optional underlying levels / notes</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}<label class="span-2"><span>NOTES</span><textarea name="notes" rows="2">${esc(draft.notes||'')}</textarea></label></div></details>
  <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
- <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>Record entry</button></div><div class="modal-error neg" role="alert"></div></form>
+ <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':!live?'Select today to record':prior?'Reconcile expired position': 'Start session first'}</button></div><div class="modal-error neg" role="alert"></div></form>
  <div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?z.qty+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR reconciled':'Provisional'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button></div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}</div>`;
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
  const preview=()=>{const d=values();intradayDrafts.set(key,d);const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
- if(!e){box.textContent='Enter quantity and premium to preview loss and capacity.';return;}
- box.classList.toggle('alert',e.over);box.innerHTML=`<strong>${e.plannedCad===null?'Planned loss not set':cad(e.plannedCad)+' planned · '+(e.plannedAccountPct===null?'—':e.plannedAccountPct.toFixed(2)+'% of equity')}</strong><span>Stress ${cad(e.stressCad)}${m.startEquityCad?' ('+(e.stressCad/m.startEquityCad*100).toFixed(2)+'% of equity)':''} · reserved ${cad(e.reserveCad)} · debit ${usd(e.debitUsd)} · full exposure ${cad(e.maxExposureCad)} · remaining after reserve ${cad(e.afterCad)}. ${!m.session?'Start session to check limits.':e.over?'Above permitted risk.':e.fullExposureOver?'Full premium exceeds allowance; planned stop may slip.':'Within estimated limits.'}</span>`;};
+ if(!e){box.classList.remove('alert','intraday-risk-warning');box.textContent='Enter quantity and premium to preview loss and capacity.';return;}
+ box.classList.toggle('alert',e.severity==='danger');
+ box.classList.toggle('intraday-risk-warning',e.severity==='warning');
+ const plannedStatus=e.plannedCad===null?'Enter planned loss %':e.plannedOver?'Planned loss exceeds trade allowance':'Planned loss within trade allowance';
+ const caution=e.dailyOver?'Estimated risk exceeds remaining daily capacity.':e.strictOver?'Full-premium reserve exceeds trade allowance.':e.stressOver?'Stress risk exceeds trade allowance.':e.fullExposureOver?'Full premium exceeds trade allowance; actual loss may exceed plan.':'';
+ const status=e.provisional?'Projected limits — start session to record.':(e.severity==='ok'?'Within estimated limits.':caution);
+ box.innerHTML=`<strong>${e.plannedCad===null?'Planned loss not set':cad(e.plannedCad)+' planned · '+(e.plannedAccountPct===null?'—':e.plannedAccountPct.toFixed(2)+'% of equity')}</strong><span>${plannedStatus} · max ${cad(e.allowanceCad)}. Stress ${cad(e.stressCad)}${e.stressAccountPct===null?'':' ('+e.stressAccountPct.toFixed(2)+'% of equity)'} · reserved ${cad(e.reserveCad)} · debit ${usd(e.debitUsd)} · full exposure ${cad(e.maxExposureCad)} · remaining after reserve ${cad(e.afterCad)}. ${e.provisional&&caution?caution+' ':''}${status}</span>`;};
  f.addEventListener('input',preview);preview();
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);renderIntradayPanel(analytics());});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
@@ -328,7 +337,7 @@ function renderIntradayPanel(m){
  const est=entryEstimate(a,current,{qty:q,price,plannedLossPct:plan,stressPct:stress});
  // Entry form records trades already executed at IBKR. Permit an explicit
  // over-budget record rather than hide a real loss or fill.
- if(est.over&&!confirm('This fill exceeds estimated risk limits. Record an already executed IBKR trade anyway? Do not open a new trade on this warning.'))return;
+ if(est.over&&!confirm((est.plannedOver?'Planned loss exceeds the trade allowance. ':est.dailyOver?'Estimated risk exceeds remaining daily capacity. ':est.strictOver?'Full-premium reserve exceeds the trade allowance. ':'Planned loss and stress risk are separate; stress risk exceeds the trade allowance. ')+'Record this already executed IBKR trade anyway? Do not open a new trade on this warning.'))return;
  const time=d.time||easternClock(),id=uid();
  const toSeconds=v=>{const [h,min,s]=String(v||'').split(':').map(Number);return h*3600+min*60+(s||0);};
  if(current.positions.some(x=>draftContractKey(x.position)===draftContractKey(contract)&&x.position.fills.some(t=>t.date===current.asOf&&Math.abs(toSeconds(t.time)-toSeconds(time))<=180&&Number(t.qty)===q&&Math.abs(Number(t.price)-price)<=.0100001)))throw Error('A matching entry was already recorded near this time. Review Today’s attempts; do not duplicate it.');

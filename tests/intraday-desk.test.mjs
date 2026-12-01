@@ -60,3 +60,14 @@ test('separate same-strike round trips after flat are kept distinct',()=>{
  const r=run(s,[...roundTrip,...later]);assert.equal(r.next.positions.length,2);assert.equal(r.report.sourceLinked,4);assert.equal(r.report.added,2);
  const again=run(r.next,[...roundTrip,...later]);assert.equal(again.next.positions.length,2);assert.equal(again.report.duplicates,6);
 });
+
+test('unstarted session uses projected equity for calculation, not zero-risk red alarm',()=>{
+ const s=state();s.accounts[0].equityCad=3300;s.accounts[0].equityCheckpoints=[{date:day,equityCad:3300,realizedPnlCad:0}];s.accounts[0].riskPct=4;s.accounts[0].perTradeRiskPct=2;
+ const m=calculateAccount(s,'day',day);assert.equal(m.budgetCad,0);
+ const preview=entryEstimate(s.accounts[0],m,{qty:1,price:1.2,plannedLossPct:30,stressPct:40});
+ assert.equal(preview.provisional,true);assert.equal(preview.severity,'neutral');assert.equal(preview.allowanceCad,66);assert.equal(preview.budgetCad,132);assert.equal(preview.plannedCad,52.88);assert.equal(preview.stressCad,69.68);assert.equal(preview.plannedOver,false);assert.equal(preview.stressOver,true);
+ startIntradaySession(s.accounts[0],day,3300);
+ const locked=calculateAccount(s,'day',day);const e=entryEstimate(s.accounts[0],locked,{qty:1,price:1.2,plannedLossPct:30,stressPct:40});
+ assert.equal(e.provisional,false);assert.equal(e.severity,'warning');assert.equal(e.allowanceCad,66);assert.equal(e.over,true);
+ assert.equal(entryEstimate(s.accounts[0],locked,{qty:1,price:1.2,plannedLossPct:50,stressPct:40}).severity,'danger');
+});
