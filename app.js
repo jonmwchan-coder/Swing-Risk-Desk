@@ -292,7 +292,8 @@ function lockoutEndsLabel(lock){
  return (torontoToday(dt)===today()?'':fmtDate(torontoToday(dt))+' · ')+label+' ET';
 }
 function updateRiskLockoutClock(){
- const a=account(),now=Date.now(),lock=activeIntradayLockout(a,now);
+ const a=account();if(!a)return;
+ const now=Date.now(),lock=activeIntradayLockout(a,now);
  const key=a.id+'|'+(lock?.untilMs||'');
  if(key!==renderedLockoutKey){render();return;}
  if(lock)$('riskLockoutLabel').textContent='Locked · '+lockoutCountdown(lock.untilMs,now);
@@ -492,7 +493,7 @@ function renderOverview(m){
   $('availableBig').classList.toggle('negative',isOver);
    const lock=activeIntradayLockout(m.account),locked=!!lock,todayLocked=locked;
    renderedLockoutKey=m.account.id+'|'+(lock?.untilMs||'');
-   $('availableBig').closest('.hero').classList.toggle('risk-locked',locked);
+   $('riskHero').classList.toggle('risk-locked',locked);
    const lockButton=$('riskLockoutButton');lockButton.hidden=!intra;lockButton.disabled=locked||!isSession(today(),state.customClosed);
    lockButton.classList.toggle('lock-active',locked);
    $('riskLockoutLabel').textContent=locked?'Locked · '+lockoutCountdown(lock.untilMs):'Lock out';
@@ -2310,7 +2311,8 @@ $('closedDayForm').addEventListener('submit',e=>{e.preventDefault();const date=e
 $('ibkrFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const raw=await file.text();if(raw.length>20e6)throw new Error('File exceeds 20 MB.');if(!isIbkrCsv(raw))throw new Error('Not an IBKR Flex-style trade export. Select a CSV with ClientAccountID, Symbol, Buy/Sell, etc.');previewIBKR(raw,file.name);}catch(err){console.error(err);showToast(`IBKR import failed: ${err.message}`);}finally{e.target.value='';}});
 $('importFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importFile(file);}catch(err){console.error(err);showToast(`Import failed: ${err.message}`);}finally{e.target.value='';}});
 render();
-setInterval(updateRiskLockoutClock,1000);
+const lockoutTicker=setInterval(updateRiskLockoutClock,1000);
+lockoutTicker?.unref?.(); // Browser timers are numeric; Node smoke tests can exit.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){mergeStoredLockouts();updateRiskLockoutClock();}});
 cloudController=createCloudController({
  getState:()=>state,
