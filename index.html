@@ -19,7 +19,7 @@
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M6 24l9-9 7 6 9-14m-9 0h9v9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div><div class="eyebrow brand-eyebrow">PRIVATE TRADING WORKSPACE</div><h1>SWING <span>RISK DESK</span></h1></div>
     </div>
-    <div class="topbar-actions"><span class="saved" id="saveStatus"><span class="saved-dot"></span>Local only</span><button class="btn btn-subtle desktop-only" type="button" data-action="export-backup">Backup data</button><button class="btn btn-primary" type="button" data-action="add-position">+ New position</button></div>
+    <div class="topbar-actions"><span class="saved" id="saveStatus"><span class="saved-dot"></span>Local only</span><button class="btn btn-subtle desktop-only" type="button" data-action="export-backup">Backup data</button><button id="riskLockoutButton" type="button" class="btn btn-outline risk-lockout-btn" data-action="lock-intraday-risk" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg><span id="riskLockoutLabel">Lock out</span></button><button class="btn btn-primary" type="button" data-action="add-position">+ New position</button></div>
   </header>
 
   <section class="context-bar" aria-label="Portfolio and date">
@@ -39,7 +39,7 @@
   <main>
     <section id="view-dashboard" class="view">
       <div id="intradayGoalTop" hidden></div>
-      <div class="hero panel">
+      <div id="riskHero" class="hero panel">
         <div class="hero-copy">
           <div class="overline">AVAILABLE FOR NEW RISK <span id="heroBadge" class="pill pill-good">WITHIN PLAN</span></div>
           <div class="hero-number" id="availableBig"><span class="hero-available-cad">CAD $600.00</span> <span class="hero-ceiling-cad">of CAD $600.00</span></div>
@@ -186,7 +186,7 @@
       <div class="bottom-danger"><button type="button" class="text-link text-delete" data-action="reset-data">Reset all locally saved data</button><small>Does not change anything in Google Sheets or IBKR.</small></div>
     </section>
   </main>
-  <footer><span>SWING RISK DESK / v3.47</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.48</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="positionAnalysisDialog" class="editor-dialog position-analysis-dialog" aria-labelledby="positionAnalysisTitle"><div class="dialog-content"><div class="dialog-header"><div><div class="overline">POSITION SCENARIO STUDIO</div><h2 id="positionAnalysisTitle">Analyze %</h2></div><button type="button" class="icon-button" data-pa-action="close" aria-label="Close position analysis">&#10005;</button></div><div id="positionAnalysisBody" class="position-analysis-body"></div></div></dialog>
