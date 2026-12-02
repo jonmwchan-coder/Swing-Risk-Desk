@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {calculateAccount,calculatePosition,budgetRunway,lossReleases,sortPositions} from '../lib/risk.mjs';
 import {normalizeLedger,mergeFullBackup,importIbkrTrades} from '../lib/ledger.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
-import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,normalizeDailyGoalPct} from '../lib/intraday.mjs';
+import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,normalizeDailyGoalPct,isIntradayRiskLocked,lockIntradayRisk} from '../lib/intraday.mjs';
 const day='2026-12-01',next='2026-12-02';
 const a={id:'day',name:'Day',portfolioType:'0dte',brokerAccountId:'UDEMO',equityCad:3500,fx:1.4,roundStep:0,riskPct:3,perTradeRiskPct:1.5,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}]};
 const state=()=>normalizeLedger({accounts:[structuredClone(a)],positions:[],adjustments:[],customClosed:[]});
@@ -255,4 +255,39 @@ test('planned loss uses remaining daily budget as its secondary reference, not t
  const m=calculateAccount(s,'day',day);
  const e=entryEstimate(a,{...m,availableCad:108.84},{qty:4,price:1.1,plannedLossPct:10,stressPct:40});
  assert.equal(e.availableCad,108.84);assert.equal(e.allowanceCad,49.5);assert.notEqual(e.afterCad,e.availableCad);
+});
+
+test('manual lockout is isolated by portfolio and date and leaves financial accounting unchanged',()=>{
+ const s=state(),account=s.accounts[0];startIntradaySession(account,day,3500);
+ s.positions.push(pos('loss'));
+ const before=calculateAccount(s,'day',day);
+ assert.equal(lockIntradayRisk(account,day),true);
+ assert.equal(lockIntradayRisk(account,day),false);
+ assert.equal(isIntradayRiskLocked(account,day),true);
+ assert.equal(isIntradayRiskLocked(account,next),false);
+ assert.equal(isIntradayRiskLocked({...account,portfolioType:'swing'},day),false);
+ assert.equal(isIntradayRiskLocked({...account,intradayLockouts:[]},day),false);
+ const after=calculateAccount(s,'day',day);
+ for(const key of ['budgetCad','availableCad','reserveCad','realizedLossCad','dayPnlCad'])assert.equal(after[key],before[key]);
+ assert.equal(isIntradayRiskLocked(normalizeLedger(s).accounts[0],day),true);
+});
+test('lockout works before start and survives stale backup and cloud merges in either direction',()=>{
+ const stale=state(),locked=state();
+ lockIntradayRisk(locked.accounts[0],day);
+ assert.equal(locked.accounts[0].intradaySessions.length,0);
+ for(const merge of [mergeFullBackup(stale,locked),mergeFullBackup(locked,stale),reconcileForCloud(stale,locked),reconcileForCloud(locked,stale)])assert.equal(isIntradayRiskLocked(merge.next.accounts[0],day),true);
+ const r=run(locked,roundTrip);
+ assert.ok(r.next.positions.length>0);
+ assert.equal(isIntradayRiskLocked(r.next.accounts[0],day),true);
+});
+test('lockout is enforced at both new entry UI and submit handler while exit and broker import remain accessible',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/id="riskLockoutButton"[^>]*data-action="lock-intraday-risk"/);
+ assert.ok(app.includes("const canRecord=live&&!locked"));
+ assert.ok(app.includes("if(isIntradayRiskLocked(current.account,today()))throw Error"));
+ assert.ok(app.includes("if(isIntradayRiskLocked(account(),today()))return showToast"));
+ assert.ok(app.includes("button.disabled=todayLocked"));
+ assert.ok(app.includes('data-action="close-position"'));
+ assert.ok(app.includes("Import daily IBKR CSV"));
 });
