@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/dynamic-option-ideas
+      - feature/intraday-0dte-desk
 permissions:
   contents: read
 jobs:
