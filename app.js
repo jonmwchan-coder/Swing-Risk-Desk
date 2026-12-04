@@ -8,7 +8,7 @@ import {calculatePlanBasket,defaultPlanIdea,parsePlannedContract,MAX_PLAN_IDEAS,
 import {PLANNER_LOCAL_KEY,loadPlannerDrafts,savePlannerDrafts,clearPlannerDraftStorage} from './lib/planner-storage.mjs';
 import {DEFAULT_BUY_FEE_USD,DEFAULT_SELL_FEE_USD,estimateOrderFee,ratePerContract} from './lib/fees.mjs';
 import {buildSingleTradeHandoff,singleTradeExportFilename,TRADE_HANDOFF_SCHEMA} from './lib/trade-export.mjs';
-import {emptyPreview,normalizePreview,projectOptionReturns,buildOCCSymbol,MAX_PREVIEW_DATES,MAX_PREVIEW_TARGETS,easternClockMs,easternCloseMs,sessionCloseLabel,intradayTiming,intradayMinutes,parseIntradayMinutes,parseExpiryDayTimes,expiryDayTimeSelection,scenarioProjectionGroups,sortScenarioRows,availablePreviewDate,previewDateIssue} from './lib/option-preview.mjs';
+import {emptyPreview,normalizePreview,projectOptionReturns,buildOCCSymbol,MAX_PREVIEW_DATES,MAX_PREVIEW_TARGETS,easternClockMs,easternCloseMs,sessionCloseLabel,intradayTiming,intradayMinutes,parseIntradayMinutes,parseExpiryDayTimes,expiryDayTimeSelection,scenarioProjectionGroups,sortScenarioRows,sortScenarioTargets,availablePreviewDate,previewDateIssue} from './lib/option-preview.mjs';
 import {nextSession} from './lib/calendar.mjs';
 import {captureDraftAnalysis,positionAnalysisEvents,currentAnalysisBasis,workingAnalysisPreview,appendAnalysisRevision,modelPositionAnalysis} from './lib/position-analysis.mjs';
 import {draftContract,draftContractKey,normalizeTicker,sortPlanIdeas,PLAN_SORT_MODES} from './lib/planner-contract.mjs';
@@ -1159,7 +1159,29 @@ function rememberExpirySection(container){
  const detail=container?.querySelector('details[data-expiry-section]');
  if(detail)expirySectionOpen.set(detail.dataset.expirySection,detail.open);
 }
-function scenarioMatrixMarkup(result,contract,indexes,kind){
+// Both editable target lists and every projection matrix use the same displayed TP ranks.
+export function scenarioTargetRowsMarkup(targets,{position=false,editable=true}={}){
+ return sortScenarioTargets(targets).map(t=>{
+  const i=targets.findIndex(r=>r.id===t.id),id=esc(t.id),label=esc(t.name);
+  const removable=editable&&!['stop','tp1','tp2'].includes(t.id);
+  const input=position?`<input type="number" name="pa-target" data-index="${i}" min="0.01" step=".01" value="${esc(t.price)}" placeholder="Underlying USD price" ${editable?'':'disabled'}>`:`<input type="number" name="target-price" inputmode="decimal" min="0.01" step="0.01" value="${esc(t.price)}" placeholder="Underlying USD price">`;
+  const remove=removable?`<button type="button" class="preview-remove-mini" ${position?`data-pa-action="remove-target" data-index="${i}"`:`data-action="preview-remove-target" data-target-id="${id}"`} aria-label="Remove ${label}">×</button>`:'';
+  return `<label class="preview-target-row" data-target-id="${id}"><strong>${label}</strong>${input}${remove}</label>`;
+ }).join('');
+}
+// Reorder only existing input elements on a committed edit, not while typing.
+// Draft and position input handlers keep using the original ID/index; no saved target is renamed.
+export function syncScenarioTargetOrder(root,targets){
+ const list=root?.querySelector('.preview-targets');if(!list)return;
+ const nodes=new Map([...list.querySelectorAll('.preview-target-row')].map(el=>[el.dataset.targetId,el]));
+ for(const [i,t] of sortScenarioTargets(targets).entries()){
+  const el=nodes.get(t.id);if(!el)continue;
+  const label=el.querySelector('strong');if(label)label.textContent=t.name;
+  const button=el.querySelector('button');if(button)button.setAttribute('aria-label','Remove '+t.name);
+  if(list.children[i]!==el)list.insertBefore(el,list.children[i]||null);
+ }
+}
+export function scenarioMatrixMarkup(result,contract,indexes,kind){
  const heading=scenarioColumnHeadings(result,contract,indexes,kind);
  const rows=sortScenarioRows(result.rows).map(r=>`<tr><th>${esc(r.name)}<small>${r.spotPrice>0?usd(r.spotPrice):'Set target price'}</small></th>${indexes.map(i=>{const x=r.values[i];return `<td class="${!x.valid?'preview-empty-cell':x.returnPct>=0?'preview-profit-cell':'preview-loss-cell'}">${percentCell(x)}</td>`;}).join('')}</tr>`).join('');
  const label=kind==='expiry'?'Expiration-day projections':kind==='intraday'?'0DTE intraday projections':'Daily projections';
@@ -1328,7 +1350,7 @@ function renderOptionPreview(){
   </div>
   ${tickerLinkInfo(idea)}
   <div class="preview-grid-head"><strong><span class="preview-step-number">02</span> Underlying price targets (USD)</strong><button type="button" class="btn btn-outline preview-add-btn" data-action="preview-add-target" ${p.targets.length>=MAX_PREVIEW_TARGETS?'disabled':''}>+ TP</button></div>
-  <div class="preview-targets">${p.targets.map(t=>`<label class="preview-target-row" data-target-id="${esc(t.id)}"><strong>${esc(t.name)}</strong><input type="number" name="target-price" inputmode="decimal" min="0.01" step="0.01" value="${esc(t.price)}" placeholder="Underlying USD price">${!['stop','tp1','tp2'].includes(t.id)?`<button type="button" class="preview-remove-mini" data-action="preview-remove-target" data-target-id="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">×</button>`:''}</label>`).join('')}</div>
+  <div class="preview-targets">${scenarioTargetRowsMarkup(p.targets)}</div>
   ${timing?intradayControlsMarkup(p,timing,'intraday-minutes'):`  <div class="preview-grid-head"><strong><span class="preview-step-number">03</span> Exit dates · session close</strong><button type="button" class="btn btn-outline preview-add-btn" data-action="preview-add-date" title="${esc(addExitDate.reason||'Add '+fmtDate(addExitDate.date,true))}" ${!canAddExitDate?'disabled':''}>+ Date</button></div>
   <p class="help-line">Choose dates for daily estimates. + Date adds the earliest unused trading session, including today before close. Expiration-day times are in a separate expandable section below.</p>
   ${!canAddExitDate?`<p class="help-line">${esc(addExitDate.reason)}</p>`:''}
@@ -1697,7 +1719,7 @@ function renderPositionAnalysis(){
   ${draftNote}
   ${textPlan.length&&editable?`<p class="help-line">${textPlan.map(esc).join('<br>')}</p>`:''}
   <div class="preview-grid-head"><strong><span class="preview-step-number">02</span> Underlying price targets (USD)</strong>${editable?`<button type="button" class="btn btn-outline preview-add-btn" data-pa-action="add-target" ${targets.length>=MAX_PREVIEW_TARGETS?'disabled':''}>+ TP</button>`:''}</div>
-  <div class="preview-targets">${targets.map((t,i)=>`<label class="preview-target-row"><strong>${esc(t.name)}</strong><input type="number" name="pa-target" data-index="${i}" min="0.01" step=".01" value="${esc(t.price)}" placeholder="Underlying USD price" ${disable}>${editable&&!['stop','tp1','tp2'].includes(t.id)?`<button type="button" class="preview-remove-mini" data-pa-action="remove-target" data-index="${i}" aria-label="Remove ${esc(t.name)}">×</button>`:''}</label>`).join('')}</div>
+  <div class="preview-targets">${scenarioTargetRowsMarkup(targets,{position:true,editable})}</div>
   ${timing?intradayControlsMarkup(v,timing,'pa-intraday-minutes',editable):`  <div class="preview-grid-head"><strong><span class="preview-step-number">03</span> Exit dates · session close</strong>${editable?`<div class="position-analysis-date-actions"><button type="button" class="btn btn-outline preview-add-btn" data-pa-action="reset-dates">Next sessions</button><button type="button" class="btn btn-outline preview-add-btn" data-pa-action="add-date" title="${esc(addDate.reason||'Add '+fmtDate(addDate.date,true))}" ${canAddDate?'':'disabled'}>+ Date</button></div>`:''}</div>
   <p class="help-line">Expiration-day times are in a separate expandable section below. + Date adds the earliest unused trading session, including today before close.</p>
   ${editable&&!canAddDate?`<p class="help-line">${esc(addDate.reason)}</p>`:''}
@@ -1791,6 +1813,8 @@ function initPositionAnalysis(){
   if(e.target.name==='position-analysis-mode'){
    session.mode=e.target.value;renderPositionAnalysis();
    if(session.mode==='current'&&!session.working.spot&&!session.busy)void refreshPositionAnalysisQuote();
+  }else if(e.target.name==='pa-target'&&session.mode==='current'){
+   syncScenarioTargetOrder(root,session.working.targets);updatePositionAnalysisResults();
   }else if(e.target.name==='pa-expiry-day-times'&&session.mode==='current'){
    const ctx=positionAnalysisContext(session);if(!ctx?.live||!ctx.basis)return;
    if(applyExpiryDayTimesInput(e.target,session.working,ctx.x.position)){markPositionAnalysisDirty(session);updatePositionAnalysisResults();}
@@ -2100,7 +2124,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'chain-show-side':chainSide=el.dataset.side==='Call'?'Call':'Put';renderChainPreview();break;
  case 'pick-chain-contract':pickChainContract(el);break;
  case 'close-option-preview':selectedPreviewId=null;chainFetchToken++;renderPlanner(analytics());break;
- case 'preview-add-target':{const idea=currentPreviewIdea();if(!idea)break;const p=ensurePreview(idea);if(p.targets.length>=MAX_PREVIEW_TARGETS)break;const n=p.targets.filter(t=>t.name.startsWith('TP')).length+1;p.targets.push({id:uid(),name:`TP${n}`,price:''});publishTickerLevels(idea);persistPlannerDrafts();renderOptionPreview();break;}
+ case 'preview-add-target':{const idea=currentPreviewIdea();if(!idea)break;const p=ensurePreview(idea);if(p.targets.length>=MAX_PREVIEW_TARGETS)break;let n=3;while(p.targets.some(t=>t.name==='TP'+n))n++;p.targets.push({id:uid(),name:`TP${n}`,price:''});publishTickerLevels(idea);persistPlannerDrafts();renderOptionPreview();break;}
  case 'preview-remove-target':{const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p)break;p.targets=p.targets.filter(t=>t.id!==el.dataset.targetId);publishTickerLevels(idea);persistPlannerDrafts();renderOptionPreview();break;}
  case 'preview-add-date':{const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p)break;const next=availablePreviewDate(p.dates,idea.expiry,new Date(),state.customClosed||[]);if(!next.date){showToast(next.reason);break;}p.dates.push(next.date);p.dates.sort();publishTickerLevels(idea);persistPlannerDrafts();renderOptionPreview();break;}
  case 'preview-remove-date':{const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p||p.dates.length<=1)break;p.dates.splice(Number(el.dataset.dateIndex),1);publishTickerLevels(idea);persistPlannerDrafts();renderOptionPreview();break;}
@@ -2148,7 +2172,8 @@ if(typeof globalThis.addEventListener==='function')globalThis.addEventListener('
  if(activeTab==='dashboard')renderPlanner(analytics());
 });
 $('optionPreview').addEventListener('change',e=>{
- if(!['intraday-minutes','expiry-day-times','exit-date'].includes(e.target.name))return;const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p)return;
+ if(!['target-price','intraday-minutes','expiry-day-times','exit-date'].includes(e.target.name))return;const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p)return;
+ if(e.target.name==='target-price'){syncScenarioTargetOrder($('optionPreview'),p.targets);updateOptionPreviewResults();return;}
  if(e.target.name==='exit-date'){
   const index=Number(e.target.dataset.dateIndex),value=e.target.value;
   if(!Number.isInteger(index)||index<0||index>=p.dates.length||value===p.dates[index])return;
