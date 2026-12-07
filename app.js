@@ -61,6 +61,7 @@ function rememberAccount(){try{globalThis.localStorage.setItem(LAST_ACCOUNT_KEY,
 let activeTab='dashboard';
 const intradayDrafts=new Map();
 let renderedLockoutKey='';
+let renderedRiskDay=null;
 let positionFilter='open';
 const POSITION_SORT_KEY='swing-risk-desk:position-sort:v1';
 let positionSortMode=(()=>{try{const value=localStorage.getItem(POSITION_SORT_KEY);return POSITION_SORT_MODES.includes(value)?value:'recent';}catch{return 'recent';}})();
@@ -260,9 +261,11 @@ function save(){mergeStoredLockouts();userEditedSinceStartup=true;state.revision
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
 function render(){const a=account();if(!a)return;
   $('accountSelect').innerHTML=state.accounts.map(x=>`<option value="${esc(x.id)}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('');
-  $('asOfDate').value=asOf();
-  const m=analytics();
-  $('asOfCaption').textContent=`${m.asOf!==asOf()?`Showing last session ${fmtDate(m.asOf)} / `:''}NYSE equity-option sessions`;
+  const day=asOf();
+  $('asOfDate').value=day;
+  const m=calculateAccount(state,a.id,day);
+  renderedRiskDay=day;
+  $('asOfCaption').textContent=m.intraday?(isSession(day,state.customClosed)?'Daily risk · Eastern time':'Market closed · daily risk preview (ET)'):`${m.asOf!==day?`Showing last session ${fmtDate(m.asOf)} / `:''}NYSE equity-option sessions`;
   renderOverview(m);
   renderPositions(m);
   renderHistory(m);
@@ -288,6 +291,9 @@ function lockoutEndsLabel(lock){
 }
 function updateRiskLockoutClock(){
  const a=account();if(!a)return;
+ // Follow the ET date even when a tab stays open overnight. An intentionally
+ // selected historical date stays pinned until the user returns to Today.
+ if(isIntraday(a)&&!asOfOverride&&renderedRiskDay!==today()){render();return;}
  const now=Date.now(),lock=activeIntradayLockout(a,now);
  const key=a.id+'|'+(lock?.untilMs||'');
  if(key!==renderedLockoutKey){render();return;}
@@ -380,7 +386,7 @@ function renderIntradayPanel(m){
  </div><div id="intradayEstimate" class="intraday-estimate" aria-live="polite"></div>
  <details><summary>Optional underlying levels / notes</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}<label class="span-2"><span>NOTES</span><textarea name="notes" rows="2">${esc(draft.notes||'')}</textarea></label></div></details>
  <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
- <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':locked?'Risk locked':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>`;
+ <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':locked?'Risk locked':!isSession(m.asOf,state.customClosed)?'Market closed':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>`;
  $('intradayAttemptsPanel').innerHTML=`<div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3><span class="intraday-sort-hint">Most recent activity first</span></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?esc(z.qty)+'/'+esc(z.attemptEntryQty)+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR verified':'Pending IBKR sync'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button>${intradayHistoryButtons(p,true)}</div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}${undoneIntradayMarkup(m,true)}</div><p class="help-line">Undo / redo the last five manually recorded entry or exit actions per attempt. IBKR-verified executions are protected.</p>
  <section class="intraday-eod"><div><div class="overline">END OF DAY</div><h3>Reconcile IBKR executions</h3><p class="help-line">After your final trade, upload the complete session CSV to verify fills, prices, times and commissions. Matched executions update the existing attempt; ambiguous matches stay pending.</p></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import daily IBKR CSV</button></section>`;
@@ -413,7 +419,7 @@ function renderIntradayPanel(m){
  if(locked)f.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=true;});
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);renderIntradayPanel(analytics());});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
- mergeStoredLockouts();const current=analytics();if(isIntradayRiskLocked(current.account))throw Error('Risk locked. No new positions until the timer expires.');if(current.asOf!==today()||!isSession(today(),state.customClosed))throw Error('Choose today’s trading session.');
+ mergeStoredLockouts();const current=analytics();if(isIntradayRiskLocked(current.account))throw Error('Risk locked. No new positions until the timer expires.');if(current.account.id!==a.id||current.asOf!==m.asOf||current.asOf!==today()||!isSession(today(),state.customClosed))throw Error('Choose today’s trading session.');
  const d=values(),ticker=String(d.ticker).trim().toUpperCase();if(!/^[A-Z][A-Z0-9.-]{0,11}$/.test(ticker))throw Error('Enter the IBKR option root, e.g. QQQ or SPXW.');
  const strike=requireRange(d.strike,.01,1e6,'Strike'),q=requireRange(d.qty,1,99999,'Contracts'),price=requireRange(d.price,.0001,1e5,'Premium'),stress=requireRange(d.stressPct,0,100,'Stress %'),plan=d.plannedLossPct===''?null:Math.abs(requireRange(d.plannedLossPct,-100,100,'Planned loss %'));
  if(!Number.isInteger(q))throw Error('Contracts must be a whole number.');
@@ -434,6 +440,7 @@ function closeIntradayPosition(id){
  const a=account(),m=analytics(),p=findPosition(id),z=calculatePosition(p,a,m.asOf);
  if(z.qty<=0)return showToast('Position already closed.');
  const now=m.asOf;
+ if(!isSession(now,state.customClosed))return showToast('Select the actual trading date before recording an exit, or reconcile the IBKR CSV.');
  const f=dialog('Record 0DTE exit','PARTIAL OR FULL EXIT',`<form><div class="modal-grid">${field('CONTRACTS SOLD','qty','number',1,{min:1,max:z.qty,step:1,required:'required'})}${field('EXIT PREMIUM USD','price','number','',{min:0,step:.0001,required:'required'})}${field('TIME ET (auto if blank)','time','time','',{step:1})}${field('UNDERLYING EXIT (OPTIONAL)','underlyingAtExit','number','',{min:0,step:.01})}</div><label><span>NOTES (OPTIONAL)</span><textarea name="notes" rows="2"></textarea></label><div id="intradayExitEstimate" class="modal-summary"></div>${formEnd('Record exit')}</form>`,d=>{
  const q=requireRange(getText(d,'qty'),1,z.qty,'Quantity'),price=requireRange(getText(d,'price'),0,1e5,'Exit premium');
  if(!Number.isInteger(q))throw Error('Contracts must be whole.');
@@ -503,7 +510,7 @@ function renderOverview(m){
   $('budgetTrack').setAttribute('aria-label',`${cad(m.reserveCad)} reserved, ${cad(m.realizedLossCad)} net losing attempts, ${cad(m.availableCad)} available`);
   $('usedPct').textContent=`${Math.round(used)}%`;
   $('riskRing').style.background=`conic-gradient(#75dec0 0 ${openPercent}%,#fd9b93 ${openPercent}% ${openPercent+lossPercent}%,#35515b ${openPercent+lossPercent}% 100%)`;
-  $('windowLabel').textContent=intra?'Current session':`Rolling ${m.account.window}-session window`;
+  $('windowLabel').textContent=intra?'Daily reset (ET)': `Rolling ${m.account.window}-session window`;
   $('rangeLabel').textContent=intra?fmtDate(m.asOf,true):`${fmtDate(m.dates[0])} - ${fmtDate(m.asOf)}`;
   $('reservedMetric').innerHTML=cadWithUsd(m.reserveCad,fx);
   const oc=m.positions.filter(x=>x.metrics.qty>0).length;
@@ -516,6 +523,7 @@ function renderOverview(m){
   if(intra){
    $('heroSubtitle').textContent=isOver?`${cad(-m.availableCad)} over today's risk limit. No room to add.`:'Today only: realized losing attempts + open reserves. Winning separate attempts do not replenish the budget.';
    $('heroBadge').textContent=isOver?'OVER BUDGET':m.availableCad<=0?'NO NEW RISK':'DAILY RISK';
+   if(!isSession(m.asOf,state.customClosed)){$('heroBadge').textContent=isOver?'OVER BUDGET':'MARKET CLOSED';$('heroSubtitle').textContent='Market closed · daily loss allowance refreshed; prior losses remain in tracked equity and unresolved open reserves still count. New entries require a trading session.';}
    $('equityTracker').innerHTML=tplIntradayEquity(m);
    if(locked){$('heroBadge').className='pill pill-alert';$('heroBadge').textContent='LOCKED OUT';$('heroSubtitle').textContent='New risk locked until '+lockoutEndsLabel(lock)+'. Remaining budget shown for reference only. Manage or exit existing positions.';}
   }
@@ -2161,7 +2169,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');i
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
 $('accountSelect').addEventListener('change',e=>{activeAccountId=e.target.value;selectedPreviewId=null;expandedPlanId=null;tickerInputOrigins.clear();rememberAccount();render();});
-$('asOfDate').addEventListener('change',e=>{const d=e.target.value;if(parseDay(d)){asOfOverride=d;render();}else showToast('Enter a valid date.');});
+$('asOfDate').addEventListener('change',e=>{const d=e.target.value;if(parseDay(d)){asOfOverride=d===today()?null:d;render();}else showToast('Enter a valid date.');});
 // Browser tabs share the latest sizing ideas. A change in another tab is not a trade.
 if(typeof globalThis.addEventListener==='function')globalThis.addEventListener('storage',event=>{
  if(event.key===STORAGE_KEY&&event.newValue){try{const incoming=JSON.parse(event.newValue);let changed=false;for(const a of state.accounts){const other=incoming.accounts?.find(x=>x.id===a.id);if(other)changed=mergeIntradayLockouts(a,other)||changed;}if(changed)render();}catch{}return;}
@@ -2333,6 +2341,7 @@ render();
 const lockoutTicker=setInterval(updateRiskLockoutClock,1000);
 lockoutTicker?.unref?.(); // Browser timers are numeric; Node smoke tests can exit.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){mergeStoredLockouts();updateRiskLockoutClock();}});
+window.addEventListener('focus',updateRiskLockoutClock);
 cloudController=createCloudController({
  getState:()=>state,
  replaceState:replaceFromCloud,
