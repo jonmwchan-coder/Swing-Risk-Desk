@@ -10,6 +10,7 @@ data.positions[0].exits.push({id:'synthetic-sale',date:'2026-10-05',time:'12:00'
 const storage=new Map([['swing-risk-desk:data:v1',JSON.stringify(data)]]);
 globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v))};
 globalThis.location={protocol:'file:'};
+globalThis.window={addEventListener:()=>{}};
 Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});
 const controls={qty:'2',price:'1.5',fee:'1.5',stress:'70'};
 const el=new Map();
