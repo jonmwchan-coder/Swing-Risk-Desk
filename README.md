@@ -1,3 +1,9 @@
+## v3.51 — Directional TP ordering and visible release version (2026-12-08)
+
+- Analyze % target editors, daily projections, expiration-day and intraday matrices now display TPs in favorable-move order: calls ascending, puts descending. No stock move and Stop remain pinned; blank/invalid prices last. Labels are recalculated on display without changing target IDs, prices, pricing cells, saved history or risk calculations. Saved-idea target summaries use the same order.
+- The browser tab title starts with the release version (e.g. `v3.51 | Swing Risk Desk`); the footer, service-worker cache and private package version agree.
+- **Release convention:** increment the app release version for every production change and update the HTML title/footer, service-worker cache prefix, package version (add `.0` for the patch component if needed), and release note together. The release-version consistency test detects mismatches. Do not delete local trading data to refresh the app.
+
 ## v3.31 — Underlying-price chain marker and reliable premium refresh (2026-11-25)
 
 - Every successful nearby/all-strikes chain request now returns the underlying IEX snapshot price, source and timestamp, including when a strike is already selected. The header identifies underlying reference and selected option separately. An amber, nonselectable price marker is inserted between the appropriate ascending strike rows (or marked at/beyond the displayed range); the selected strike/side remains green with its own check mark. Both desktop and mobile ladders show the marker. If no underlying quote is available, show unavailable rather than guessing from the chosen or median strike. Nearby centering and liquidity rankings are unchanged. Underlying price is IEX, not consolidated; timestamps are visible and Refresh chain updates the reference.

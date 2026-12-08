@@ -30,11 +30,24 @@ test('daily, future-expiry and 0DTE projections retain every computed cell for c
   const contract={ticker:'NVDA',optionType,strike:147,expiry:'2026-11-27'};
   const r=projectOptionReturns({contract,preview:p,qty:2,entryPremium:2.2,asOf,includeExpiryDay:true});
   assert.equal(r.valid,true);
-  const sorted=sortScenarioRows(r.rows);
+  const sorted=sortScenarioRows(r.rows,optionType);
   assert.deepEqual(sorted.map(x=>x.name),['No stock move','Stop','TP1','TP2','TP3','TP4']);
-  assert.deepEqual(sorted.slice(2).map(x=>x.spotPrice),prices.map(Number).sort((a,b)=>a-b));
+  assert.deepEqual(sorted.slice(2).map(x=>x.spotPrice),prices.map(Number).sort((a,b)=>optionType==='Put'?b-a:a-b));
   const g=scenarioProjectionGroups(r,contract);
   for(const indices of [g.daily,g.expiry,g.intraday])for(const row of sorted)for(const i of indices)assert.equal(row.values[i],r.rows.find(x=>x.id===row.id).values[i]);
   assert.deepEqual(p.targets.slice(1).map(x=>x.price),prices);
  }
+});
+
+test('NVDA 125 put: descending TP prices, stop pinned, blanks and invalid prices last, ties stable',()=>{
+ const targets=[{id:'stop',name:'Stop',price:'132'},{id:'tp1',name:'TP1',price:'120'},{id:'tp2',name:'TP2',price:'125'},{id:'extra',name:'TP3',price:'127.3'},{id:'blank',price:''},{id:'invalid',price:'-1'},{id:'tie',price:'125'}];
+ const before=JSON.stringify(targets);
+ const expected=['stop','extra','tp2','tie','tp1','blank','invalid'];
+ const ranked=sortScenarioTargets(targets,'Put');
+ assert.deepEqual(ranked.map(t=>t.id),expected);
+ assert.deepEqual(ranked.map(t=>t.name),['Stop','TP1','TP2','TP3','TP4','TP5','TP6']);
+ const rows=[{id:'no-move',name:'No stock move',spotPrice:130},...targets.map(t=>({...t,spotPrice:Number(t.price)}))];
+ assert.deepEqual(sortScenarioRows(rows,'Put').map(t=>t.id),['no-move',...expected]);
+ assert.deepEqual(sortScenarioTargets(targets,'Call').map(t=>t.id),['stop','tp1','tp2','tie','extra','blank','invalid']);
+ assert.equal(JSON.stringify(targets),before);
 });

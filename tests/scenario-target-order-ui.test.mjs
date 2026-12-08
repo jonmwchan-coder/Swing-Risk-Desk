@@ -66,3 +66,53 @@ test('committed edits move the existing input nodes and relabel without changing
  assert.deepEqual(list.children.map(n=>n.dataset.targetId),['stop','tp1','tp2','extra4','extra3']);
  assert.deepEqual(list.children.map(n=>n.label.textContent),['Stop','TP1','TP2','TP3','TP4']);
 });
+
+test('NVDA 125 put renders decreasing prices in both editor views and daily, expiry and intraday matrices',()=>{
+ const contract={ticker:'NVDA',optionType:'Put',strike:125,expiry:'2026-12-11'};
+ const putTargets=[{id:'stop',name:'Stop',price:'132'},{id:'tp1',name:'TP1',price:'120'},{id:'tp2',name:'TP2',price:'125'},{id:'extra',name:'TP3',price:'127.3'},{id:'blank',name:'TP4',price:''}];
+ const preview={...emptyPreview('2026-12-08'),spot:'130',ivPct:'50',bid:'2',ask:'2.2',dates:['2026-12-08','2026-12-11'],targets:putTargets};
+ for(const changed of [false,true]){
+  if(changed)putTargets[0].price='131';
+  if(changed)putTargets[1].price='128';
+  const expected=changed?[128,127.3,125]:[127.3,125,120];
+  for(const position of [false,true]){
+   const rows=targetRows(scenarioTargetRowsMarkup(putTargets,{position,optionType:'Put'}));
+   assert.deepEqual(rows.map(r=>r[1]),['Stop','TP1','TP2','TP3','TP4']);
+   assert.deepEqual(rows.slice(1,4).map(r=>Number(r[2])),expected);
+   assert.equal(rows[4][0],'blank');
+  }
+  for(const asOf of ['2026-12-08T15:00:00Z','2026-12-11T15:00:00Z']){
+   const result=projectOptionReturns({contract,preview,qty:2,entryPremium:2.2,asOf,includeExpiryDay:true});
+   assert.equal(result.valid,true);
+   const groups=scenarioProjectionGroups(result,contract);
+   for(const kind of ['daily','expiry','intraday']){
+    if(!groups[kind].length)continue;
+    const markup=scenarioMatrixMarkup(result,contract,groups[kind],kind);
+    const found=[...markup.matchAll(/<tr><th>(TP\d+)<small>([^<]+)<\/small><\/th>(.*?)<\/tr>/g)];
+    assert.deepEqual(found.map(m=>m[1]),['TP1','TP2','TP3','TP4']);
+    assert.deepEqual(found.slice(0,3).map(m=>Number(m[2].replace(/[^0-9.]/g,''))),expected);
+    assert.equal(found[3][2],'Set target price');
+    for(const m of found.slice(0,3)){
+     const price=Number(m[2].replace(/[^0-9.]/g,'')),cell=result.rows.find(r=>r.spotPrice===price).values[groups[kind][0]];
+     assert.ok(m[3].includes((cell.returnPct>0?'+':'')+cell.returnPct.toFixed(1)+'%'));
+    }
+   }
+  }
+ }
+});
+test('commit put target edits moves original input nodes in descending order',()=>{
+ const t=[{id:'stop',name:'Stop',price:'132'},{id:'tp1',name:'TP1',price:'120'},{id:'tp2',name:'TP2',price:'125'},{id:'extra',name:'TP3',price:'127.3'},{id:'blank',name:'TP4',price:''}];
+ const nodes=t.map(x=>{const label={textContent:x.name};return {dataset:{targetId:x.id},label,querySelector:sel=>sel==='strong'?label:null};});
+ const list={children:[...nodes],querySelectorAll:()=>list.children,insertBefore:(el,before)=>{list.children.splice(list.children.indexOf(el),1);list.children.splice(before?list.children.indexOf(before):list.children.length,0,el);}};
+ const root={querySelector:()=>list};
+ syncScenarioTargetOrder(root,t,'Put');
+ assert.deepEqual(list.children.map(n=>n.dataset.targetId),['stop','extra','tp2','tp1','blank']);
+ assert.equal(list.children[1],nodes[3]);
+ t[1].price='128';syncScenarioTargetOrder(root,t,'Put');
+ assert.deepEqual(list.children.map(n=>n.dataset.targetId),['stop','tp1','extra','tp2','blank']);
+ assert.deepEqual(list.children.map(n=>n.label.textContent),['Stop','TP1','TP2','TP3','TP4']);
+});
+test('the actual editor and change handlers pass the selected contract side into both ordering paths',()=>{
+ const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ for(const expected of ["scenarioTargetRowsMarkup(p.targets,{optionType:idea.optionType})","scenarioTargetRowsMarkup(targets,{position:true,editable,optionType:contract?.optionType||p.optionType})","sortScenarioRows(result.rows,contract.optionType)","syncScenarioTargetOrder(root,session.working.targets,ctx.x.position.optionType)","syncScenarioTargetOrder($('optionPreview'),p.targets,idea.optionType)"])assert.ok(source.includes(expected),expected);
+});
