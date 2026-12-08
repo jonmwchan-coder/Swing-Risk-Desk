@@ -137,7 +137,7 @@ function saveIdeaForLater(id,closeRecordDialog=false){
 function savedIdeasMarkup(a){
  const list=plannerSavedIdeas[a.id]||[],active=(plannerDrafts[a.id]||[]).filter(i=>!isEmptyPlannerPlaceholder(i)),full=active.length>=MAX_PLAN_IDEAS;
  return `<p class="modal-intro">Saved for later · <strong>${esc(a.name)}</strong>. These ideas do not use active slots or hypothetical risk. Restore one to edit the strike/expiry and refresh pricing; underlying levels stay saved.</p><p class="help-line">${active.length} / ${MAX_PLAN_IDEAS} active slots · ${list.length} saved on this device.${full?' Save an active idea for later to make room.':''}</p><div class="saved-ideas-list">${list.length?list.map(idea=>{
-  const targets=(idea.preview?.targets||[]).filter(t=>String(t.price??'').trim()!==''),date=idea.savedForLaterAt?analysisTime(idea.savedForLaterAt):'';
+  const targets=sortScenarioTargets(idea.preview?.targets||[],idea.optionType).filter(t=>String(t.price??'').trim()!==''),date=idea.savedForLaterAt?analysisTime(idea.savedForLaterAt):'';
   const identity=[normalizeTicker(idea.ticker)||'Untitled',idea.name].filter(Boolean).join(' · ');
   return `<article class="saved-idea-row"><div class="saved-idea-content"><strong>${esc(identity)}</strong><small>${esc(idea.optionType||'Call')} · ${esc(idea.expiry||'No expiry')} · ${idea.strike?esc(usd(Number(idea.strike))):'No strike'}${date?' · Saved '+esc(date):''}</small><div class="saved-idea-levels">${targets.length?targets.map(t=>`<span>${esc(t.name)} <strong>${esc(usd(Number(t.price)))}</strong></span>`).join(''):'<small>No underlying targets entered yet</small>'}</div></div><div class="saved-idea-actions"><button type="button" class="btn btn-primary" data-action="restore-saved-idea" data-plan-id="${esc(idea.id)}" data-account-id="${esc(a.id)}" ${full?'disabled':''}>Restore</button><button type="button" class="draft-remove" data-action="delete-saved-idea" data-plan-id="${esc(idea.id)}" data-account-id="${esc(a.id)}" title="Permanently delete this saved idea" aria-label="Delete ${esc(identity)}">×</button></div></article>`;
  }).join(''):'<p class="preview-prompt">No saved ideas yet. Use Save for later on any active idea.</p>'}</div><div class="modal-actions"><button type="button" class="btn btn-outline" data-action="close-dialog">Done</button></div>`;
@@ -1168,8 +1168,8 @@ function rememberExpirySection(container){
  if(detail)expirySectionOpen.set(detail.dataset.expirySection,detail.open);
 }
 // Both editable target lists and every projection matrix use the same displayed TP ranks.
-export function scenarioTargetRowsMarkup(targets,{position=false,editable=true}={}){
- return sortScenarioTargets(targets).map(t=>{
+export function scenarioTargetRowsMarkup(targets,{position=false,editable=true,optionType='Call'}={}){
+ return sortScenarioTargets(targets,optionType).map(t=>{
   const i=targets.findIndex(r=>r.id===t.id),id=esc(t.id),label=esc(t.name);
   const removable=editable&&!['stop','tp1','tp2'].includes(t.id);
   const input=position?`<input type="number" name="pa-target" data-index="${i}" min="0.01" step=".01" value="${esc(t.price)}" placeholder="Underlying USD price" ${editable?'':'disabled'}>`:`<input type="number" name="target-price" inputmode="decimal" min="0.01" step="0.01" value="${esc(t.price)}" placeholder="Underlying USD price">`;
@@ -1179,10 +1179,10 @@ export function scenarioTargetRowsMarkup(targets,{position=false,editable=true}=
 }
 // Reorder only existing input elements on a committed edit, not while typing.
 // Draft and position input handlers keep using the original ID/index; no saved target is renamed.
-export function syncScenarioTargetOrder(root,targets){
+export function syncScenarioTargetOrder(root,targets,optionType='Call'){
  const list=root?.querySelector('.preview-targets');if(!list)return;
  const nodes=new Map([...list.querySelectorAll('.preview-target-row')].map(el=>[el.dataset.targetId,el]));
- for(const [i,t] of sortScenarioTargets(targets).entries()){
+ for(const [i,t] of sortScenarioTargets(targets,optionType).entries()){
   const el=nodes.get(t.id);if(!el)continue;
   const label=el.querySelector('strong');if(label)label.textContent=t.name;
   const button=el.querySelector('button');if(button)button.setAttribute('aria-label','Remove '+t.name);
@@ -1191,7 +1191,7 @@ export function syncScenarioTargetOrder(root,targets){
 }
 export function scenarioMatrixMarkup(result,contract,indexes,kind){
  const heading=scenarioColumnHeadings(result,contract,indexes,kind);
- const rows=sortScenarioRows(result.rows).map(r=>`<tr><th>${esc(r.name)}<small>${r.spotPrice>0?usd(r.spotPrice):'Set target price'}</small></th>${indexes.map(i=>{const x=r.values[i];return `<td class="${!x.valid?'preview-empty-cell':x.returnPct>=0?'preview-profit-cell':'preview-loss-cell'}">${percentCell(x)}</td>`;}).join('')}</tr>`).join('');
+ const rows=sortScenarioRows(result.rows,contract.optionType).map(r=>`<tr><th>${esc(r.name)}<small>${r.spotPrice>0?usd(r.spotPrice):'Set target price'}</small></th>${indexes.map(i=>{const x=r.values[i];return `<td class="${!x.valid?'preview-empty-cell':x.returnPct>=0?'preview-profit-cell':'preview-loss-cell'}">${percentCell(x)}</td>`;}).join('')}</tr>`).join('');
  const label=kind==='expiry'?'Expiration-day projections':kind==='intraday'?'0DTE intraday projections':'Daily projections';
  return `<div class="preview-matrix-scroll" role="region" aria-label="${label}" tabindex="0"><table class="preview-matrix"><thead><tr><th>Underlying target</th>${heading}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1358,7 +1358,7 @@ function renderOptionPreview(){
   </div>
   ${tickerLinkInfo(idea)}
   <div class="preview-grid-head"><strong><span class="preview-step-number">02</span> Underlying price targets (USD)</strong><button type="button" class="btn btn-outline preview-add-btn" data-action="preview-add-target" ${p.targets.length>=MAX_PREVIEW_TARGETS?'disabled':''}>+ TP</button></div>
-  <div class="preview-targets">${scenarioTargetRowsMarkup(p.targets)}</div>
+  <div class="preview-targets">${scenarioTargetRowsMarkup(p.targets,{optionType:idea.optionType})}</div>
   ${timing?intradayControlsMarkup(p,timing,'intraday-minutes'):`  <div class="preview-grid-head"><strong><span class="preview-step-number">03</span> Exit dates · session close</strong><button type="button" class="btn btn-outline preview-add-btn" data-action="preview-add-date" title="${esc(addExitDate.reason||'Add '+fmtDate(addExitDate.date,true))}" ${!canAddExitDate?'disabled':''}>+ Date</button></div>
   <p class="help-line">Choose dates for daily estimates. + Date adds the earliest unused trading session, including today before close. Expiration-day times are in a separate expandable section below.</p>
   ${!canAddExitDate?`<p class="help-line">${esc(addExitDate.reason)}</p>`:''}
@@ -1727,7 +1727,7 @@ function renderPositionAnalysis(){
   ${draftNote}
   ${textPlan.length&&editable?`<p class="help-line">${textPlan.map(esc).join('<br>')}</p>`:''}
   <div class="preview-grid-head"><strong><span class="preview-step-number">02</span> Underlying price targets (USD)</strong>${editable?`<button type="button" class="btn btn-outline preview-add-btn" data-pa-action="add-target" ${targets.length>=MAX_PREVIEW_TARGETS?'disabled':''}>+ TP</button>`:''}</div>
-  <div class="preview-targets">${scenarioTargetRowsMarkup(targets,{position:true,editable})}</div>
+  <div class="preview-targets">${scenarioTargetRowsMarkup(targets,{position:true,editable,optionType:contract?.optionType||p.optionType})}</div>
   ${timing?intradayControlsMarkup(v,timing,'pa-intraday-minutes',editable):`  <div class="preview-grid-head"><strong><span class="preview-step-number">03</span> Exit dates · session close</strong>${editable?`<div class="position-analysis-date-actions"><button type="button" class="btn btn-outline preview-add-btn" data-pa-action="reset-dates">Next sessions</button><button type="button" class="btn btn-outline preview-add-btn" data-pa-action="add-date" title="${esc(addDate.reason||'Add '+fmtDate(addDate.date,true))}" ${canAddDate?'':'disabled'}>+ Date</button></div>`:''}</div>
   <p class="help-line">Expiration-day times are in a separate expandable section below. + Date adds the earliest unused trading session, including today before close.</p>
   ${editable&&!canAddDate?`<p class="help-line">${esc(addDate.reason)}</p>`:''}
@@ -1822,7 +1822,8 @@ function initPositionAnalysis(){
    session.mode=e.target.value;renderPositionAnalysis();
    if(session.mode==='current'&&!session.working.spot&&!session.busy)void refreshPositionAnalysisQuote();
   }else if(e.target.name==='pa-target'&&session.mode==='current'){
-   syncScenarioTargetOrder(root,session.working.targets);updatePositionAnalysisResults();
+   const ctx=positionAnalysisContext(session);if(!ctx?.live||!ctx.basis)return;
+   syncScenarioTargetOrder(root,session.working.targets,ctx.x.position.optionType);updatePositionAnalysisResults();
   }else if(e.target.name==='pa-expiry-day-times'&&session.mode==='current'){
    const ctx=positionAnalysisContext(session);if(!ctx?.live||!ctx.basis)return;
    if(applyExpiryDayTimesInput(e.target,session.working,ctx.x.position)){markPositionAnalysisDirty(session);updatePositionAnalysisResults();}
@@ -2181,7 +2182,7 @@ if(typeof globalThis.addEventListener==='function')globalThis.addEventListener('
 });
 $('optionPreview').addEventListener('change',e=>{
  if(!['target-price','intraday-minutes','expiry-day-times','exit-date'].includes(e.target.name))return;const idea=currentPreviewIdea(),p=ensurePreview(idea);if(!p)return;
- if(e.target.name==='target-price'){syncScenarioTargetOrder($('optionPreview'),p.targets);updateOptionPreviewResults();return;}
+ if(e.target.name==='target-price'){syncScenarioTargetOrder($('optionPreview'),p.targets,idea.optionType);updateOptionPreviewResults();return;}
  if(e.target.name==='exit-date'){
   const index=Number(e.target.dataset.dateIndex),value=e.target.value;
   if(!Number.isInteger(index)||index<0||index>=p.dates.length||value===p.dates[index])return;
