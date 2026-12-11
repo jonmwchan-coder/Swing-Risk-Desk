@@ -54,7 +54,7 @@ declare code text; expiry timestamptz:=clock_timestamp()+interval '10 minutes';
 begin
  if not public.risk_bridge_enabled() then raise exception 'Risk bridge disabled'; end if;
  if p_desk_owner is null or not exists(select 1 from public.desk_snapshots d cross join lateral jsonb_array_elements(d.state->'accounts') a where d.user_id=p_desk_owner and a->>'id'=p_portfolio_id and a->>'portfolioType'='0dte') then raise exception 'Eligible portfolio not found'; end if;
- if exists(select 1 from app_private.risk_bridge_links l where l.desk_owner=p_desk_owner and l.portfolio_id=p_portfolio_id) then raise exception 'Portfolio already linked; review existing connection'; end if;
+ if exists(select 1 from app_private.risk_bridge_links l where l.desk_owner=p_desk_owner and l.portfolio_id=p_portfolio_id and l.enabled) then raise exception 'Portfolio already linked; review existing connection'; end if;
  code:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
  insert into app_private.risk_bridge_codes(code_hash,desk_owner,portfolio_id,expires_at) values(encode(sha256(convert_to(code,'UTF8')),'hex'),p_desk_owner,p_portfolio_id,expiry);
  return jsonb_build_object('code',code,'expiresAt',expiry);
@@ -71,7 +71,11 @@ begin
  if not exists(select 1 from public.desk_snapshots d cross join lateral jsonb_array_elements(d.state->'accounts') a where d.user_id=c.desk_owner and a->>'id'=c.portfolio_id and a->>'portfolioType'='0dte') then raise exception 'Eligible portfolio not found'; end if;
  select * into l from app_private.risk_bridge_links where market_owner=p_market_owner and market_account_key=p_market_account_key for update;
  if found then
-  if l.desk_owner<>c.desk_owner or l.portfolio_id<>c.portfolio_id or not l.enabled then raise exception 'Account already linked; review existing connection'; end if;
+  if l.desk_owner<>c.desk_owner or l.portfolio_id<>c.portfolio_id then raise exception 'Account already linked; review existing connection'; end if;
+  if not l.enabled then
+   if c.redeemed_at is not null then raise exception 'Generate a fresh pairing code'; end if;
+   update app_private.risk_bridge_links set enabled=true,version=version+1 where market_owner=l.market_owner and market_account_key=l.market_account_key returning * into l;
+  end if;
  else
   insert into app_private.risk_bridge_links(market_owner,market_account_key,desk_owner,portfolio_id) values(p_market_owner,p_market_account_key,c.desk_owner,c.portfolio_id) returning * into l;
  end if;
@@ -95,6 +99,8 @@ language sql security definer set search_path='' stable as $$
  'link',jsonb_build_object('marketOwnerId',l.market_owner,'marketAccountKey',l.market_account_key,'deskOwnerId',l.desk_owner,'portfolioId',l.portfolio_id,'enabled',l.enabled),
  'mappingVersion',l.version,'state',d.state,'revision',d.revision,
  'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id),
+ 'sourceReceipts',(select coalesce(jsonb_agg(jsonb_build_object('identity',r.identity,'signature',r.receipt->>'signature')),'[]'::jsonb) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.portfolio_id=l.portfolio_id and r.desk_owner=l.desk_owner),
+ 'importReceipts',(select coalesce(jsonb_agg(i.import_id),'[]'::jsonb) from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.desk_owner=l.desk_owner and i.portfolio_id=l.portfolio_id),
  'unresolvedReceipts',((select count(*) from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.verified_at is null)+(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null))))))
  from app_private.risk_bridge_links l join public.desk_snapshots d on d.user_id=l.desk_owner
  where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and public.risk_bridge_enabled()
@@ -289,6 +295,28 @@ begin
   update public.desk_snapshots set state=n,revision=d.revision+1,updated_at=clock_timestamp() where user_id=d.user_id and revision=d.revision;
   if not found then raise exception 'Concurrent ledger update';end if;
  end if;
+ -- Resolve reviews only against unique fully verified closed broker positions.
+  with matches as (
+   select r.identity, pos.v->>'id' as position_id
+   from app_private.risk_bridge_receipts r
+   cross join lateral (select (r.receipt->>'signature')::jsonb as sig) x
+   cross join lateral jsonb_array_elements(n->'positions') pos(v)
+   cross join lateral (select sum((ft.v->>'qty')::numeric) as quantity, sum((ft.v->>'qty')::numeric*(ft.v->>'price')::numeric)/nullif(sum((ft.v->>'qty')::numeric),0) as avg_price,min(ft.v->>'time') as first_time from jsonb_array_elements(pos.v->'fills') ft(v)) b
+   where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id
+     and r.receipt->>'status'='review'
+     and pos.v->>'accountId'=l.portfolio_id and pos.v->>'ticker'=x.sig->>'ticker' and pos.v->>'optionType'=x.sig->>'optionType'
+     and (pos.v->>'strike')::numeric=(x.sig->>'strike')::numeric and pos.v->>'expiry'=x.sig->>'expiry'
+     and jsonb_array_length(pos.v->'fills')>0 and jsonb_array_length(pos.v->'exits')>0
+     and b.quantity=(x.sig->>'qty')::numeric and abs(b.avg_price-(x.sig->>'price')::numeric)<=0.0100001
+     and abs(extract(epoch from (b.first_time::time-(x.sig->>'time')::time)))<=180
+     and b.quantity=(select sum((ex.v->>'qty')::numeric) from jsonb_array_elements(pos.v->'exits') ex(v))
+     and not exists(select 1 from jsonb_array_elements((pos.v->'fills')||(pos.v->'exits')) tx(v) where coalesce(tx.v->'broker'->>'sourceKey','')='' or coalesce(tx.v->'broker'->>'account','')<>broker or tx.v->>'date' is distinct from x.sig->>'date')
+     and not exists(select 1 from app_private.risk_bridge_receipts claimed where claimed.desk_owner=l.desk_owner and claimed.portfolio_id=l.portfolio_id and claimed.receipt->>'status'='accepted' and claimed.receipt->>'positionId'=pos.v->>'id')
+  ), unique_matches as (
+   select identity,position_id from (select *,count(*) over(partition by identity) as per_receipt,count(*) over(partition by position_id) as per_position from matches) m where per_receipt=1 and per_position=1
+  )
+  update app_private.risk_bridge_receipts rr set receipt=rr.receipt||jsonb_build_object('status','accepted','positionId',um.position_id,'reason','Reconciled against unique verified IBKR round trip','resolvedAt',clock_timestamp(),'originalReview',rr.receipt)
+  from unique_matches um where rr.identity=um.identity and rr.receipt->>'status'='review';
  insert into app_private.risk_bridge_imports(market_owner,import_id,market_account_key,desk_owner,portfolio_id,report,verified_at) values(l.market_owner,p_import_id,l.market_account_key,l.desk_owner,l.portfolio_id,report,case when report->>'status'='verified' then clock_timestamp() else null end)
  on conflict(market_owner,import_id) do update set report=excluded.report,verified_at=excluded.verified_at where risk_bridge_imports.verified_at is null;
  return jsonb_build_object('status','committed','report',report);
