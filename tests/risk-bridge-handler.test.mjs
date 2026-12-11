@@ -12,6 +12,7 @@ const fetcher=async(url,opts)=>{
  if(url===market+'/auth/v1/user')return reply({id:marketId,role:'authenticated',is_anonymous:false});
  if(url===desk+'/auth/v1/user')return reply({id:deskId,role:'authenticated',is_anonymous:false});
  if(url.startsWith(market+'/rest/v1/trade_lab_events?'))return reply(recorded?[{payload:{id:'record-1',status:'live',calendarDate:day,fields:{instrument:'0DTE',account:'IBKR 0DTE'},riskDeskEntry:foreign?{...raw,recordId:'other'}:raw}}]:[]);
+ if(url.endsWith('/risk_bridge_enabled'))return reply(true);
  if(url.endsWith('/risk_bridge_context'))return reply({...context,receipt:existing});
  if(url.endsWith('/risk_bridge_portfolios'))return reply([{id:'cash',name:'Cash'}]);
  if(url.endsWith('/risk_bridge_commit')){const body=JSON.parse(opts.body);assert.equal(Object.hasOwn(body,'p_state'),false);assert.equal(body.p_market_owner,marketId);assert.equal(body.p_portfolio_id,'cash');existing=body.p_receipt;return reply({status:'committed',receipt:existing});}
