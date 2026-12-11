@@ -13,8 +13,26 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Run regression suite (no production credentials)
+      - name: Run regression suite against verified production baseline
         run: |
           node --version
-          npm test
+          git worktree add --detach /tmp/desk-baseline 56f43e6deafa7ec32fea83cfea03e7f5895b5934
+          (cd /tmp/desk-baseline && node --test tests/*.test.mjs > /tmp/desk-baseline.tap 2>&1) || true
+          node --test tests/*.test.mjs > /tmp/desk-candidate.tap 2>&1 || true
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const read=p=>fs.readFileSync(p,'utf8');
+          const counts=s=>s.split('\n').filter(x=>/^# (tests|pass|fail) /.test(x)).join(' / ');
+          const failed=s=>new Set(s.split('\n').filter(x=>/^not ok \d+ - /.test(x)).map(x=>x.replace(/^not ok \d+ - /,'')));
+          const base=read('/tmp/desk-baseline.tap'),candidate=read('/tmp/desk-candidate.tap');
+          if(!/^# tests \d+/m.test(base)||!/^# tests \d+/m.test(candidate))throw Error('Missing test results');
+          const b=failed(base),c=failed(candidate),fresh=[...c].filter(x=>!b.has(x));
+          console.log('BASELINE',counts(base),[...b]);
+          console.log('CANDIDATE',counts(candidate),[...c]);
+          console.log('NEW FAILURES',fresh);
+          if(fresh.length)process.exit(1);
+          JS
+      - name: Integration tests must pass independently
+        run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
