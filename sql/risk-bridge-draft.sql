@@ -224,7 +224,7 @@ begin
   if k is distinct from ('ibkr-v1:'||broker||'|'||sym||'|'||side||'|'||day||'|'||et||'|'||q::bigint::text||'|'||trim_scale(round(px,5))::text||'|'||trim_scale(round(comm,5))::text||'|'||trim_scale(round(coalesce((t->'broker'->>'netCash')::numeric,0),5))::text||'|1') then raise exception 'Canonical execution key mismatch';end if;
   ids:=array_append(ids,k);if side='BUY' then buy_total:=buy_total+q;else sell_total:=sell_total+q;end if;
  end loop;
- if buy_total<>sell_total or exists(select 1 from (select sum(case when side='BUY' then (v->>'qty')::numeric else -(v->>'qty')::numeric end) over(order by v->>'date',v->>'time',side rows unbounded preceding) balance from (select value v,'BUY' side from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits')) z) w where balance<0) then raise exception 'Invalid flat-to-flat round trip';end if;
+ if buy_total<>sell_total or exists(select 1 from (select sum(case when z.side='BUY' then (z.v->>'qty')::numeric else -(z.v->>'qty')::numeric end) over(order by z.v->>'date',z.v->>'time',z.side rows unbounded preceding) balance from (select value v,'BUY' side from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits')) z) w where balance<0) then raise exception 'Invalid flat-to-flat round trip';end if;
  return ids;
 end $$;
 revoke all on function app_private.risk_bridge_validate_broker_position(jsonb,text,text[]) from public,anon,authenticated,service_role;
@@ -249,11 +249,11 @@ begin
  broker:=a->>'brokerAccountId';
  if coalesce(broker,'')='' then raise exception 'Linked broker account unavailable';end if;
  if jsonb_typeof(p_delta->'changes') is distinct from 'array' or jsonb_typeof(p_delta->'additions') is distinct from 'array' or jsonb_typeof(p_delta->'archives') is distinct from 'array' or jsonb_typeof(p_delta->'pending') is distinct from 'array' then raise exception 'Invalid import delta';end if;
- select coalesce(array_agg(k),array[]::text[]) into known from (
-  select t->'broker'->>'sourceKey' k from jsonb_array_elements(d.state->'positions') p cross join lateral jsonb_array_elements(p->'fills'||p->'exits') t
-  union select ar->'record'->'tx'->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'kind'='transaction'
-  union select t->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar cross join lateral jsonb_array_elements(coalesce(ar->'record'->'fills','[]'::jsonb)||coalesce(ar->'record'->'exits','[]'::jsonb)) t where ar->>'kind'='position'
- ) z where k is not null;
+ select coalesce(array_agg(z.k),array[]::text[]) into known from (
+  select tx.v->'broker'->>'sourceKey' k from jsonb_array_elements(d.state->'positions') po(v) cross join lateral jsonb_array_elements(po.v->'fills'||po.v->'exits') tx(v)
+  union select ac.v->'record'->'tx'->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ac(v) where ac.v->>'kind'='transaction'
+  union select tx.v->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ac(v) cross join lateral jsonb_array_elements(coalesce(ac.v->'record'->'fills','[]'::jsonb)||coalesce(ac.v->'record'->'exits','[]'::jsonb)) tx(v) where ac.v->>'kind'='position'
+ ) z where z.k is not null;
  n:=d.state;
  for ch in select value from jsonb_array_elements(p_delta->'changes') loop
   key:=ch->>'positionId';
