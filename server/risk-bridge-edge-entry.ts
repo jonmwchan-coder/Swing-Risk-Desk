@@ -6,5 +6,5 @@ Deno.serve(createRiskBridgeHandler({
  deskServiceKey:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
  marketUrl:'https://lcmyjxalriloybgbiwpx.supabase.co',
  marketPublicKey:'sb_publishable_yAtIkTPfisKRLPx0Tpd6jA_ybsdWUMm',
- enabled:Deno.env.get('RISK_BRIDGE_ENABLED')==='true'
+ enabled:true // Activation is controlled by private risk_bridge_control, default false.
 }));
