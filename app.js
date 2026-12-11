@@ -376,10 +376,11 @@ function undoneIntradayMarkup(m,onlyToday=false){
  return undone.map(p=>'<article class="intraday-trade intraday-undone"><div><strong>'+esc(p.ticker)+' '+esc(p.strike)+(p.optionType==='Put'?'P':'C')+'</strong><small>'+esc(p.expiry)+' · entry undone · excluded from risk and P/L</small></div><div></div><div>'+intradayHistoryButtons(p,true)+'</div></article>').join('');
 }
 function handleIntradayHistory(id,direction){
- const linked=state.positions.find(p=>p.id===id)||state.archive.find(x=>x.kind==='position'&&x.positionId===id)?.record;
- if(isMarketLinked(linked)&&(!linked.exits?.length||direction==='redo'))throw Error('Linked entries require the dedicated return/resubmit workflow. Existing risk and history retained.');
  if(!isIntraday(account())&&analytics().asOf!==onOrBeforeSession(today(),state.customClosed||[]))throw Error('Return to Today to correct executions.');
- const result=applyIntradayHistory(state,account().id,id,direction);
+ const linked=state.positions.find(p=>p.id===id)||state.archive.find(x=>x.kind==='position'&&x.positionId===id&&!x.restoredAt)?.record;
+ const isReturn=isMarketLinked(linked)&&direction==='undo'&&!linked.exits?.length;
+ if(isReturn&&!confirm('Return this entry only if it was recorded in error and no actual execution remains unaccounted for. The Market State journal and original Desk record are retained. Continue?'))return;
+ const result=applyIntradayHistory(state,account().id,id,direction,{confirmedErroneous:isReturn});
  const previous=state;state=result.next;
  if(!save()){state=previous;throw Error('Correction could not be saved.');}
  if(activeTab==='positions')positionFilter='all';
