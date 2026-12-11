@@ -1,0 +1,20 @@
+# Pending changes
+
+## Approved, unreleased — 2026-12-11
+
+### 0DTE exit notes layout
+- Implemented on this branch: move the optional notes label and textarea inside the existing modal grid as a full-width field. No calculation or persistence changes.
+- Pending: browser layout and regression tests, release/version consistency, explicit production release authorization.
+
+### Market State / Swing Risk Desk integration — approved scope; not implemented
+- Market State repository: jonmwchan-coder/k-market-state. Integration applies only to 0DTE; futures and swing workflows must remain unchanged.
+- Market State remains responsible for trade planning and recommended quantity. Submit an open position only when actual execution is confirmed. A plan, missed, cancelled, or unfilled record does not create risk. If a submitted record currently lacks actual premium, quantity, contract identity or execution time, collect those inputs once at confirmation; never substitute planned values or fabricate fills.
+- Send the stable source record/execution ID, explicitly mapped 0DTE portfolio, option root, expiry (same ET trading date), strike, call/put, actual quantity, execution premium in USD, actual or user-reported ET execution timestamp, planned/stressed risk assumptions and lotto flag. Keep planned entry distinct from actual fill. Preserve actual risk assumptions and account FX/fee provenance.
+- Swing Risk Desk remains the sole owner of the financial ledger, daily risk limits, opening equity, open risk, realized-loss accounting, manual partial/full exits and lockout state. Do not add an exit-entry workflow to Market State. Later IBKR import reconciles provisional entries/exits with verified executions while preserving annotations and audit history.
+- Market State Order Entry, only in 0DTE mode, shows live remaining daily capacity (CAD), allocation/used amounts, freshness and active lockout/countdown. Market State keeps its own sizing formula but limits new-trade quantity by authoritative remaining capacity and per-trade limits; account fees/FX and stress conventions must agree with the existing desk implementation. Lotto uses full premium loss exposure. Never present stale or unavailable capacity as spendable; maintain ability to record already-executed trades during a lockout, with a warning.
+- Keep separate Supabase projects and the existing Market State append-only event architecture and Swing Desk revision-guarded snapshot/merge architecture. Use a narrow authenticated bridge with explicit ownership and portfolio mapping, minimal read-only risk projection, idempotent entry ingestion, revision checks and a durable failure/retry receipt. Do not expose admin keys, allow arbitrary snapshot writes, or silently overwrite history. No cross-app account settings, exit, or historical trade updates.
+- Before implementation, inspect latest pending branches and deployments in both repositories, validate exact Market State fields (including pending Order Entry sizing changes), current authentication mapping, and desk ledger/IBKR matching semantics. Avoid automatic reconciliation where contract identity, account, or execution grouping is ambiguous; hold for review.
+- Tests: repeated submission/retry, stale sync and concurrent changes, account isolation, planned vs actual fills, partial exits/re-entry, broker deduplication, wrong call/put identity, immutable verified executions, fees/FX, daily ET reset, fixed opening equity, winning trades not replenishing budgets, exhausted allocation, lockout and offline status. Verify both desktop/mobile interfaces. No production merge/deploy without explicit authorization.
+
+### Reconciliation maintenance
+- A one-time, narrowly guarded live reconciliation was completed and independently verified on 2026-12-11 using the existing snapshot history and transaction archive conventions. No app deployment or schema change. The source contained a wrong provisional option type; future imports should surface such mismatches rather than duplicate economic trades. Do not store private brokerage records, balances, account identifiers or trading history in source control.
