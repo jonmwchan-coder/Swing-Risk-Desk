@@ -239,23 +239,17 @@ async function deskBridgeCall(action,data={}){
  const response=await fetch('https://qgfahvkcbdqfmjbpxgec.supabase.co/functions/v1/risk-bridge',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:'sb_publishable_W3B9JwUFJ8KvlzkN6YqUOA_EuRMtfk8',Authorization:'Bearer '+token},body:JSON.stringify({...data,action}),signal:AbortSignal.timeout(15000)});
  const out=await response.json();if(!response.ok)throw Error(out.error||'Market State connection unavailable');return out;
 }
-let deskPairPanel=null,deskPairAccount=null;
+let deskPairAccount=null;
 function renderRiskBridgeSettings(a){
- if(!deskPairPanel){
-  deskPairPanel=document.createElement('section');deskPairPanel.className='panel';deskPairPanel.style.cssText='margin-top:12px;padding:12px;border:1px solid #304b58;border-radius:10px';
-  $('settingsForm').after(deskPairPanel);
- }
- deskPairPanel.hidden=!isIntraday(a);
- if(!isIntraday(a))return;
- if(deskPairAccount===a.id)return;
+ const panel=$('riskBridgeSettings');if(!panel)return;
+ panel.hidden=!isIntraday(a);
+ if(!isIntraday(a)||deskPairAccount===a.id)return;
  deskPairAccount=a.id;
- const make=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
- const title=make('strong','Market State connection'),note=make('p','Generate a one-time code for this 0DTE portfolio. Paste it into the Options account in Market State Settings.'),button=make('button','Generate pairing code'),copy=make('button','Copy code'),disable=make('button','Disconnect'),value=make('input'),status=make('p');
- note.className='help-line';status.className='help-line';for(const b of [button,copy,disable])b.type='button';copy.hidden=true;value.hidden=true;value.readOnly=true;value.type='text';value.setAttribute('aria-label','One-time pairing code');
+ const button=$('riskBridgeIssue'),copy=$('riskBridgeCopy'),disable=$('riskBridgeDisable'),value=$('riskBridgeCode'),status=$('riskBridgeStatus');
+ value.value='';value.hidden=true;copy.hidden=true;status.textContent='';
  button.onclick=async()=>{button.disabled=true;try{const r=await deskBridgeCall('issue',{portfolioId:a.id});if(deskPairAccount!==a.id)return;value.value=r.code;value.hidden=false;copy.hidden=false;status.textContent='Code expires in 10 minutes.';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(value.value);status.textContent='Copied. Paste into Market State Settings.';}catch{value.focus();value.select();status.textContent='Select and copy the code.';}};
  disable.onclick=async()=>{if(!confirm('Disconnect this portfolio from Market State? Both apps retain all records and existing risk.'))return;disable.disabled=true;try{await deskBridgeCall('disable',{portfolioId:a.id});status.textContent='Disconnected. All records retained.';value.value='';value.hidden=true;copy.hidden=true;}catch(e){status.textContent=e.message;}finally{disable.disabled=false;}};
- deskPairPanel.replaceChildren(title,note,button,value,copy,disable,status);
 }
 function notifyLinkedReceipts(){
  const owner=cloudController?.ownerId;if(!owner)return;
