@@ -232,10 +232,47 @@ async function recoverFromIndexedDb(){try{const db=await openRecovery();const ba
  }catch(err){console.warn('Recovery check unavailable',err);}}
 let userEditedSinceStartup=false;
 let cloudController=null;
+
+const isMarketLinked=p=>String(p?.externalId||p?.id||'').startsWith('market-state:v1:');
+async function deskBridgeCall(action,data={}){
+ const token=await cloudController.bridgeToken();
+ const response=await fetch('https://qgfahvkcbdqfmjbpxgec.supabase.co/functions/v1/risk-bridge',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:'sb_publishable_W3B9JwUFJ8KvlzkN6YqUOA_EuRMtfk8',Authorization:'Bearer '+token},body:JSON.stringify({...data,action}),signal:AbortSignal.timeout(15000)});
+ const out=await response.json();if(!response.ok)throw Error(out.error||'Market State connection unavailable');return out;
+}
+let deskPairPanel=null,deskPairAccount=null;
+function renderRiskBridgeSettings(a){
+ if(!deskPairPanel){
+  deskPairPanel=document.createElement('section');deskPairPanel.className='panel';deskPairPanel.style.cssText='margin-top:12px;padding:12px;border:1px solid #304b58;border-radius:10px';
+  $('settingsForm').after(deskPairPanel);
+ }
+ deskPairPanel.hidden=!isIntraday(a);
+ if(!isIntraday(a))return;
+ if(deskPairAccount===a.id)return;
+ deskPairAccount=a.id;
+ const make=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+ const title=make('strong','Market State connection'),note=make('p','Generate a one-time code for this 0DTE portfolio. Paste it into the Options account in Market State Settings.'),button=make('button','Generate pairing code'),copy=make('button','Copy code'),disable=make('button','Disconnect'),value=make('input'),status=make('p');
+ note.className='help-line';status.className='help-line';for(const b of [button,copy,disable])b.type='button';copy.hidden=true;value.hidden=true;value.readOnly=true;value.type='text';value.setAttribute('aria-label','One-time pairing code');
+ button.onclick=async()=>{button.disabled=true;try{const r=await deskBridgeCall('issue',{portfolioId:a.id});if(deskPairAccount!==a.id)return;value.value=r.code;value.hidden=false;copy.hidden=false;status.textContent='Code expires in 10 minutes.';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(value.value);status.textContent='Copied. Paste into Market State Settings.';}catch{value.focus();value.select();status.textContent='Select and copy the code.';}};
+ disable.onclick=async()=>{if(!confirm('Disconnect this portfolio from Market State? Both apps retain all records and existing risk.'))return;disable.disabled=true;try{await deskBridgeCall('disable',{portfolioId:a.id});status.textContent='Disconnected. All records retained.';value.value='';value.hidden=true;copy.hidden=true;}catch(e){status.textContent=e.message;}finally{disable.disabled=false;}};
+ deskPairPanel.replaceChildren(title,note,button,value,copy,disable,status);
+}
+function notifyLinkedReceipts(){
+ const owner=cloudController?.ownerId;if(!owner)return;
+ const key='swing-risk-desk:linked-receipts:v1:'+owner;
+ let seen;try{seen=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch{seen=new Set();}
+ const received=state.positions.filter(p=>isMarketLinked(p)&&!seen.has(p.id));
+ if(!received.length)return;
+ for(const p of received)seen.add(p.id);
+ try{localStorage.setItem(key,JSON.stringify([...seen]));}catch{}
+ const last=received.at(-1),a=state.accounts.find(x=>x.id===last.accountId);
+ showToast(received.length>1?received.length+' trades received from Market State':('Trade received - '+last.ticker+' '+last.strike+' '+last.optionType+' - '+(a?.name||'0DTE')));
+}
+
 function replaceFromCloud(snapshot){
  state=normalize(snapshot);maxRevisionObserved=Math.max(maxRevisionObserved,Number(state.revision)||0);
  activeAccountId=state.accounts.some(a=>a.id===activeAccountId)?activeAccountId:preferredAccountId();rememberAccount();
- writeLocalWithoutRevision();render();
+ writeLocalWithoutRevision();render();notifyLinkedReceipts();
 }
 function updateCloudStatus({message,tone,user,configured,ready}){
  const el=$('cloudStatus');if(!el)return;
@@ -339,6 +376,8 @@ function undoneIntradayMarkup(m,onlyToday=false){
  return undone.map(p=>'<article class="intraday-trade intraday-undone"><div><strong>'+esc(p.ticker)+' '+esc(p.strike)+(p.optionType==='Put'?'P':'C')+'</strong><small>'+esc(p.expiry)+' · entry undone · excluded from risk and P/L</small></div><div></div><div>'+intradayHistoryButtons(p,true)+'</div></article>').join('');
 }
 function handleIntradayHistory(id,direction){
+ const linked=state.positions.find(p=>p.id===id)||state.archive.find(x=>x.kind==='position'&&x.positionId===id)?.record;
+ if(isMarketLinked(linked)&&(!linked.exits?.length||direction==='redo'))throw Error('Linked entries require the dedicated return/resubmit workflow. Existing risk and history retained.');
  if(!isIntraday(account())&&analytics().asOf!==onOrBeforeSession(today(),state.customClosed||[]))throw Error('Return to Today to correct executions.');
  const result=applyIntradayHistory(state,account().id,id,direction);
  const previous=state;state=result.next;
@@ -675,7 +714,7 @@ function renderSettings(a){const f=$('settingsForm');const tracked=calculateAcco
  updateModeSettings(f);
  $('fxDescriptor').textContent=`1 USD = ${Number(a.fx).toFixed(4)} CAD`;
  $('fxSource').textContent=a.fxSource?`${a.fxSource}${a.fxDate?` (as of ${a.fxDate})`:''}`:'Manually set';
- renderInbox();updateBackupBadge();
+ renderInbox();updateBackupBadge();renderRiskBridgeSettings(a);
   $('customClosedDays').innerHTML=(state.customClosed||[]).map(d=>`<span class="date-tag">${esc(fmtDate(d,true))}<button type="button" data-action="remove-closed-day" data-date="${esc(d)}" aria-label="Remove closure ${esc(d)}">x</button></span>`).join('')||'<span class="help-line">No extra closure dates.</span>';
 }
 
@@ -2026,7 +2065,7 @@ function archiveRecord(kind,label,record,positionId=''){
  state.archive??=[];
  state.archive.push({id:uid(),kind,label,positionId,date:new Date().toISOString(),record:structuredClone(record)});
 }
-function restoreArchive(id){const item=(state.archive||[]).find(x=>x.id===id);if(!item)return showToast('Archived item was not found.');if(item.restoredAt)return showToast('This record was already restored.');if(item.intradayUndo)return showToast('Use the position’s Undo / Redo controls; archived corrections remain for audit.');if(item.kind==='position-merge'||item.mergedIntoPositionId||item.reconciledIntoPositionId)return showToast('Merged originals are retained for audit. Restoring one would duplicate fills; use the pre-merge backup or reconcile manually.');const snapshot=structuredClone(state);
+function restoreArchive(id){const item=(state.archive||[]).find(x=>x.id===id);if(item?.kind==='position'&&isMarketLinked(item.record))return showToast('Linked records require the dedicated resubmit workflow.');if(!item)return showToast('Archived item was not found.');if(item.restoredAt)return showToast('This record was already restored.');if(item.intradayUndo)return showToast('Use the position’s Undo / Redo controls; archived corrections remain for audit.');if(item.kind==='position-merge'||item.mergedIntoPositionId||item.reconciledIntoPositionId)return showToast('Merged originals are retained for audit. Restoring one would duplicate fills; use the pre-merge backup or reconcile manually.');const snapshot=structuredClone(state);
  try{
   if(item.kind==='journal-entry'||item.kind==='plan-revision'){
     const p=state.positions.find(x=>x.id===item.positionId);if(!p)throw new Error('Restore the parent position first.');
@@ -2157,7 +2196,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'refresh-fx':refreshFx();break;
  case 'reset-data':if(confirm('Reset every locally stored account, position, note, transaction and all active/saved sizing ideas? A ledger safety backup will download first (it does not include sizing ideas). Proceed ONLY after saving that file securely.')){download(`swing-risk-desk-BEFORE-RESET-${today()}.json`,JSON.stringify(backupSnapshot(state),null,2));state=seed();activeAccountId='bdi';asOfOverride=null;plannerDrafts=Object.create(null);plannerSavedIdeas=Object.create(null);clearPlannerDraftStorage(globalThis.localStorage,globalThis.sessionStorage);plannerDraftSavedAt='';plannerStorageHealthy=true;try{globalThis.localStorage.removeItem(LAST_ACCOUNT_KEY);}catch{}save();render();showToast('Local data reset. Safety backup download was initiated.');}break;
  case 'delete-account':{const a=account();if(state.accounts.length<=1){showToast('At least one account must remain.');break;}if(state.positions.some(p=>p.accountId===a.id)||state.adjustments.some(x=>x.accountId===a.id)){showToast('This account contains records. Export and remove its records first.');break;}if(confirm(`Delete empty account ${a.name}? Its active and saved sizing ideas will also be deleted.`)){state.accounts=state.accounts.filter(x=>x.id!==a.id);delete plannerDrafts[a.id];delete plannerSavedIdeas[a.id];persistPlannerDrafts();activeAccountId=state.accounts[0].id;rememberAccount();save();render();}break;}
- case 'delete-position':{const p=findPosition(id);if(confirm(`Archive ${p.ticker} and all its executions? They will leave active calculations but remain in your full backup and can be restored.`)){discardIntradayRedo(state,p.id,'Position archived');archiveRecord('position',p.ticker,p);state.positions=state.positions.filter(x=>x.id!==id);save();render();showToast('Position archived; restorable in Rules & data.');}break;}
+ case 'delete-position':{const p=findPosition(id);if(isMarketLinked(p))throw Error('Linked entries cannot be archived to release risk. Use the dedicated return or reconciliation workflow.');if(confirm(`Archive ${p.ticker} and all its executions? They will leave active calculations but remain in your full backup and can be restored.`)){discardIntradayRedo(state,p.id,'Position archived');archiveRecord('position',p.ticker,p);state.positions=state.positions.filter(x=>x.id!==id);save();render();showToast('Position archived; restorable in Rules & data.');}break;}
  case 'delete-tx':deleteTransaction(id,el.dataset.tx,el.dataset.side);break;
  case 'restore-archive':restoreArchive(id);break;
  case 'delete-adjustment':{const item=state.adjustments.find(a=>a.id===id);if(item&&confirm(`Remove logged ${money(item.pnlCad)} ${item.note}?`)){archiveRecord('adjustment',item.note,item);state.adjustments=state.adjustments.filter(x=>x.id!==id);save();render();}break;}
