@@ -83,8 +83,8 @@ language sql security definer set search_path='' stable as $$
  select jsonb_build_object(
  'link',jsonb_build_object('marketOwnerId',l.market_owner,'marketAccountKey',l.market_account_key,'deskOwnerId',l.desk_owner,'portfolioId',l.portfolio_id,'enabled',l.enabled),
  'mappingVersion',l.version,'state',d.state,'revision',d.revision,
- 'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id),
- 'unresolvedReceipts',(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.receipt->>'status'='review'))
+ 'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id),
+ 'unresolvedReceipts',(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null)))))
  from app_private.risk_bridge_links l join public.desk_snapshots d on d.user_id=l.desk_owner
  where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and public.risk_bridge_enabled()
 $$;
@@ -157,3 +157,42 @@ begin
 end $$;
 revoke all on function public.risk_bridge_portfolios(uuid),public.risk_bridge_issue(uuid,text),public.risk_bridge_redeem(uuid,text,text),public.risk_bridge_context(uuid,text,text),public.risk_bridge_disable(uuid,text),public.risk_bridge_commit(uuid,text,text,bigint,bigint,jsonb,jsonb,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.risk_bridge_portfolios(uuid),public.risk_bridge_issue(uuid,text),public.risk_bridge_redeem(uuid,text,text),public.risk_bridge_context(uuid,text,text),public.risk_bridge_disable(uuid,text),public.risk_bridge_commit(uuid,text,text,bigint,bigint,jsonb,jsonb,jsonb) to service_role;
+
+-- Resubmit ONLY an explicitly returned, unchanged provisional position. An
+-- immutable return marker serves as the action identity; stale actions cannot
+-- recreate entries after a later return. No new position ID is allocated.
+create function public.risk_bridge_restore(p_market_owner uuid,p_market_account_key text,p_portfolio_id text,p_mapping_version bigint,p_expected_revision bigint,p_identity text,p_return_id text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare l app_private.risk_bridge_links%rowtype; d public.desk_snapshots%rowtype; r app_private.risk_bridge_receipts%rowtype; a jsonb; ar jsonb; pos jsonb; idx int; n jsonb; f jsonb;
+begin
+ if not exists(select 1 from app_private.risk_bridge_control where singleton and enabled for share) then return jsonb_build_object('status','retry'); end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_identity,0));
+ select * into l from app_private.risk_bridge_links where market_owner=p_market_owner and market_account_key=p_market_account_key for update;
+ if not found or not l.enabled or l.portfolio_id is distinct from p_portfolio_id or l.version is distinct from p_mapping_version then return jsonb_build_object('status','retry');end if;
+ select * into r from app_private.risk_bridge_receipts where identity=p_identity and market_owner=l.market_owner and market_account_key=l.market_account_key and desk_owner=l.desk_owner and portfolio_id=l.portfolio_id;
+ if not found or r.receipt->>'status' is distinct from 'accepted' or r.receipt->>'positionId' is distinct from p_identity then raise exception 'Original accepted identity required';end if;
+ select * into d from public.desk_snapshots where user_id=l.desk_owner for update;
+ if not found or d.revision is distinct from p_expected_revision then return jsonb_build_object('status','retry');end if;
+ select value into a from jsonb_array_elements(d.state->'accounts') where value->>'id'=l.portfolio_id and value->>'portfolioType'='0dte';
+ if a is null then raise exception 'Portfolio unavailable';end if;
+ if exists(select 1 from jsonb_array_elements(d.state->'positions') x where x->>'id'=p_identity or x->>'externalId'=p_identity) then return jsonb_build_object('status','retry');end if;
+ select value,(ordinality-1)::int into ar,idx from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) with ordinality where value->>'id'=p_return_id and value->>'positionId'=p_identity and value->>'kind'='position' and value->>'marketStateReturn'='true' and value->>'intradayUndo'='true' and value->>'restoredAt' is null and value->>'redoDiscardedAt' is null;
+ if ar is null then raise exception 'Return identity no longer current';end if;
+ pos:=ar->'record'; f:=pos->'fills'->0;
+ if pos->>'id' is distinct from p_identity or pos->>'accountId' is distinct from l.portfolio_id or jsonb_array_length(pos->'fills')<>1 or jsonb_array_length(pos->'exits')<>0 or f->'broker'->>'sourceKey' is not null then raise exception 'Only the unchanged provisional entry may be restored';end if;
+ if exists(select 1 from jsonb_array_elements(d.state->'archive') x where x->>'positionId'=p_identity and ((x->>'kind'='transaction' and x->'record'->>'side'='SELL') or (x->>'kind'='position' and jsonb_array_length(coalesce(x->'record'->'exits','[]'::jsonb))>0))) then raise exception 'Prior exit history must be reconciled';end if;
+ -- Conservative overlap rule: another matching contract/strike (including
+ -- a possible wrong option right) on that day is a review, never a duplicate.
+ if exists(select 1 from jsonb_array_elements(d.state->'positions') p cross join lateral jsonb_array_elements(p->'fills') t
+ where (p->>'accountId'=l.portfolio_id or (coalesce(a->>'brokerAccountId','')<>'' and exists(select 1 from jsonb_array_elements(d.state->'accounts') aa where aa->>'id'=p->>'accountId' and aa->>'brokerAccountId'=a->>'brokerAccountId')))
+ and (case when p->>'ticker'='SPX' then 'SPXW' else p->>'ticker' end)=(case when pos->>'ticker'='SPX' then 'SPXW' else pos->>'ticker' end)
+ and p->>'expiry'=pos->>'expiry' and (p->>'strike')::numeric=(pos->>'strike')::numeric and (t->>'date'=f->>'date' or t->>'id'=f->>'id')) then raise exception 'Possible overlapping execution; review instead of restoring';end if;
+ n:=jsonb_set(d.state,array['archive',idx::text,'restoredAt'],to_jsonb(clock_timestamp()),true);
+ n:=n||jsonb_build_object('positions',(n->'positions')||jsonb_build_array(pos),'revision',coalesce((d.state->>'revision')::bigint,0)+1,'lastSavedAt',clock_timestamp());
+ if not app_private.desk_preserves_history(d.state,n) then raise exception 'History protection rejected restore';end if;
+ update public.desk_snapshots set state=n,revision=d.revision+1,updated_at=clock_timestamp() where user_id=d.user_id and revision=d.revision;
+ if not found then raise exception 'Concurrent ledger update';end if;
+ return jsonb_build_object('status','committed');
+end $$;
+revoke all on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) to service_role;
