@@ -153,6 +153,18 @@
             <div class="fx-row"><div><strong id="fxDescriptor">1 USD = 1.4000 CAD</strong><p id="fxSource">Illustrative starting rate; replace with broker rate.</p></div><button class="btn btn-subtle" type="button" data-action="refresh-fx">Get Bank of Canada rate</button></div>
             <button type="submit" class="btn btn-primary btn-full">Save portfolio settings</button>
           </form>
+          <section id="riskBridgeSettings" class="panel" hidden style="margin-top:12px;padding:12px;border:1px solid #304b58;border-radius:10px">
+            <strong>Market State connection</strong>
+            <p class="help-line">Generate a one-time code for this 0DTE portfolio. Paste it into the Options account in Market State Settings.</p>
+            <div class="actions">
+              <button id="riskBridgeIssue" type="button">Generate pairing code</button>
+              <input id="riskBridgeCode" type="text" readonly hidden aria-label="One-time pairing code">
+              <button id="riskBridgeCopy" type="button" hidden>Copy code</button>
+              <button id="riskBridgeDisable" type="button">Disconnect</button>
+            </div>
+            <p id="riskBridgeStatus" class="help-line" role="status"></p>
+          </section>
+
         </section>
         <aside class="settings-aside">
           <div class="panel aside-card"><div class="overline">WHY TWO DIFFERENT NUMBERS?</div><h3>Stress reserve vs. maximum debit</h3><p>A $420 CAD option debit with a 70% stress assumption reserves roughly $300. Its purchased premium remains the actual maximum loss if it goes to zero. This app does not pretend an estimated exit is guaranteed.</p><p>Your own invalidation and time stop need to be decided separately, before entry.</p></div>
