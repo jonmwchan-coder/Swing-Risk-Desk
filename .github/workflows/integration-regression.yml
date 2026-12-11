@@ -1,0 +1,20 @@
+name: Integration regression checks
+on:
+  push:
+    branches:
+      - "feature/market-state-0dte-bridge-v3.53"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run regression suite (no production credentials)
+        run: |
+          node --version
+          npm test
