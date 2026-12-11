@@ -36,3 +36,6 @@ jobs:
           JS
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
+
+      - name: Actual Chromium smoke (no production network or credentials)
+        run: node tests/integration-browser-smoke.mjs
