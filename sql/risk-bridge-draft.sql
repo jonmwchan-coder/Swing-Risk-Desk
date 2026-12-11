@@ -78,13 +78,24 @@ begin
  if c.redeemed_at is null then update app_private.risk_bridge_codes set redeemed_at=clock_timestamp(),market_owner=p_market_owner,market_account_key=p_market_account_key where code_hash=c.code_hash; end if;
  return jsonb_build_object('marketAccountKey',l.market_account_key,'portfolioId',l.portfolio_id,'enabled',l.enabled,'mappingVersion',l.version);
 end $$;
+create table app_private.risk_bridge_imports(
+ market_owner uuid not null, import_id text not null, market_account_key text not null,
+ desk_owner uuid not null, portfolio_id text not null, report jsonb not null,
+ created_at timestamptz not null default now(), verified_at timestamptz,
+ primary key(market_owner,import_id),
+ foreign key(market_owner,market_account_key) references app_private.risk_bridge_links(market_owner,market_account_key) on delete restrict,
+ check(import_id ~ '^risk-bridge-import-[a-f0-9]{64}$'),
+ check(report->>'status' in ('verified','review'))
+);
+alter table app_private.risk_bridge_imports enable row level security;
+revoke all on app_private.risk_bridge_imports from public,anon,authenticated,service_role;
 create function public.risk_bridge_context(p_market_owner uuid,p_market_account_key text,p_record_id text default null) returns jsonb
 language sql security definer set search_path='' stable as $$
  select jsonb_build_object(
  'link',jsonb_build_object('marketOwnerId',l.market_owner,'marketAccountKey',l.market_account_key,'deskOwnerId',l.desk_owner,'portfolioId',l.portfolio_id,'enabled',l.enabled),
  'mappingVersion',l.version,'state',d.state,'revision',d.revision,
  'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id),
- 'unresolvedReceipts',(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null)))))
+ 'unresolvedReceipts',((select count(*) from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.verified_at is null)+(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null))))))
  from app_private.risk_bridge_links l join public.desk_snapshots d on d.user_id=l.desk_owner
  where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and public.risk_bridge_enabled()
 $$;
@@ -196,3 +207,91 @@ begin
 end $$;
 revoke all on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) to service_role;
+create function app_private.risk_bridge_validate_broker_position(p jsonb,broker text,known text[]) returns text[]
+language plpgsql set search_path='' as $$
+declare t jsonb; side text; k text; ids text[]:=array[]::text[]; q numeric; px numeric; comm numeric; raw jsonb; buy_total numeric:=0; sell_total numeric:=0; sym text; day text; et text;
+begin
+ if jsonb_typeof(p->'fills') is distinct from 'array' or jsonb_typeof(p->'exits') is distinct from 'array' or jsonb_array_length(p->'fills')<1 or jsonb_array_length(p->'exits')<1 or p->>'optionType' not in ('Call','Put') then raise exception 'Complete verified round trip required';end if;
+ for t,side in select value,'BUY' from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits') loop
+  k:=t->'broker'->>'sourceKey'; raw:=t->'broker'->'raw';
+  if k is null or t->>'id' is distinct from k or k=any(known) or k=any(ids) or t->'broker'->>'account' is distinct from broker or jsonb_typeof(raw) is distinct from 'object' or t->>'feeEstimated' is distinct from 'false' then raise exception 'Duplicate or unverified broker execution';end if;
+  q:=(t->>'qty')::numeric;px:=(t->>'price')::numeric;comm:=(t->'broker'->>'commissionRaw')::numeric;day:=t->>'date';et:=t->>'time';sym:=upper(btrim(raw->>'Symbol'));
+  if q is null or q<1 or q<>trunc(q) or px is null or px<0 or comm is null or (t->>'fee')::numeric is distinct from abs(comm) or coalesce((t->>'fx')::numeric,0)<=0 or day is distinct from p->>'expiry' or et !~ '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$' or upper(btrim(raw->>'ClientAccountID')) is distinct from broker or upper(btrim(raw->>'Buy/Sell')) is distinct from side or upper(btrim(raw->>'AssetClass')) is distinct from 'OPT' or upper(coalesce(nullif(btrim(raw->>'CurrencyPrimary'),''),'USD'))<>'USD' or abs(replace(raw->>'Quantity',',','')::numeric) is distinct from q or replace(raw->>'Price',',','')::numeric is distinct from px or replace(raw->>'Commission',',','')::numeric is distinct from comm or coalesce(replace(raw->>'NetCash',',','')::numeric,0) is distinct from coalesce((t->'broker'->>'netCash')::numeric,0) then raise exception 'Broker economics mismatch';end if;
+  if sym is null or t->'broker'->>'contract' is distinct from sym or regexp_replace(sym,'[[:space:]]','','g') is distinct from ((p->>'ticker')||substring(replace(day,'-','') from 3)||case when p->>'optionType'='Put' then 'P' else 'C' end||lpad(trunc((p->>'strike')::numeric*1000)::text,8,'0')) then raise exception 'Broker contract mismatch';end if;
+  if replace(btrim(raw->>'TradeDate'),'-','') is distinct from replace(day,'-','') or regexp_replace(btrim(raw->>'Date/Time'),'[[:space:]:]','','g') is distinct from replace(day,'-','')||';'||replace(et,':','') then raise exception 'Broker execution time mismatch';end if;
+  -- Canonical keys are checked using numeric normalization identical to the
+  -- parser, with occurrence one (indistinguishable rows are held).
+  if k is distinct from ('ibkr-v1:'||broker||'|'||sym||'|'||side||'|'||day||'|'||et||'|'||q::bigint::text||'|'||trim_scale(round(px,5))::text||'|'||trim_scale(round(comm,5))::text||'|'||trim_scale(round(coalesce((t->'broker'->>'netCash')::numeric,0),5))::text||'|1') then raise exception 'Canonical execution key mismatch';end if;
+  ids:=array_append(ids,k);if side='BUY' then buy_total:=buy_total+q;else sell_total:=sell_total+q;end if;
+ end loop;
+ if buy_total<>sell_total or exists(select 1 from (select sum(case when side='BUY' then (v->>'qty')::numeric else -(v->>'qty')::numeric end) over(order by v->>'date',v->>'time',side rows unbounded preceding) balance from (select value v,'BUY' side from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits')) z) w where balance<0) then raise exception 'Invalid flat-to-flat round trip';end if;
+ return ids;
+end $$;
+revoke all on function app_private.risk_bridge_validate_broker_position(jsonb,text,text[]) from public,anon,authenticated,service_role;
+create function public.risk_bridge_commit_import(p_market_owner uuid,p_market_account_key text,p_portfolio_id text,p_mapping_version bigint,p_expected_revision bigint,p_import_id text,p_delta jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare l app_private.risk_bridge_links%rowtype; d public.desk_snapshots%rowtype; prior app_private.risk_bridge_imports%rowtype;
+ a jsonb; n jsonb; p jsonb; ch jsonb; orig jsonb; t jsonb; ar jsonb; idx int; side text; key text; report jsonb:=p_delta->'report'; known text[]; incoming text[]; archive_ids text[]; expected_archives jsonb:='[]'::jsonb; affected text[]:=array[]::text[]; broker text; old_row jsonb;
+begin
+ if not exists(select 1 from app_private.risk_bridge_control where singleton and enabled for share) then return jsonb_build_object('status','retry');end if;
+ if p_import_id is null or p_import_id !~ '^risk-bridge-import-[a-f0-9]{64}$' or jsonb_typeof(report) is distinct from 'object' or coalesce(report->>'status','') not in ('verified','review') or pg_column_size(p_delta)>5000000 then raise exception 'Invalid broker receipt';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_market_owner::text||':'||p_import_id,0));
+ select * into l from app_private.risk_bridge_links where market_owner=p_market_owner and market_account_key=p_market_account_key for update;
+ if not found or not l.enabled or l.portfolio_id is distinct from p_portfolio_id or l.version is distinct from p_mapping_version then return jsonb_build_object('status','retry');end if;
+ select * into prior from app_private.risk_bridge_imports where market_owner=p_market_owner and import_id=p_import_id;
+ if found then
+  if prior.portfolio_id<>l.portfolio_id or prior.market_account_key<>l.market_account_key or prior.desk_owner<>l.desk_owner then raise exception 'Import scope conflict';end if;
+  if prior.verified_at is not null then return jsonb_build_object('status','replayed','report',prior.report);end if;
+ end if;
+ select * into d from public.desk_snapshots where user_id=l.desk_owner for update;
+ if not found or d.revision is distinct from p_expected_revision then return jsonb_build_object('status','retry');end if;
+ select value into a from jsonb_array_elements(d.state->'accounts') where value->>'id'=l.portfolio_id and value->>'portfolioType'='0dte';
+ broker:=a->>'brokerAccountId';
+ if coalesce(broker,'')='' then raise exception 'Linked broker account unavailable';end if;
+ if jsonb_typeof(p_delta->'changes') is distinct from 'array' or jsonb_typeof(p_delta->'additions') is distinct from 'array' or jsonb_typeof(p_delta->'archives') is distinct from 'array' or jsonb_typeof(p_delta->'pending') is distinct from 'array' then raise exception 'Invalid import delta';end if;
+ select coalesce(array_agg(k),array[]::text[]) into known from (
+  select t->'broker'->>'sourceKey' k from jsonb_array_elements(d.state->'positions') p cross join lateral jsonb_array_elements(p->'fills'||p->'exits') t
+  union select ar->'record'->'tx'->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'kind'='transaction'
+  union select t->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar cross join lateral jsonb_array_elements(coalesce(ar->'record'->'fills','[]'::jsonb)||coalesce(ar->'record'->'exits','[]'::jsonb)) t where ar->>'kind'='position'
+ ) z where k is not null;
+ n:=d.state;
+ for ch in select value from jsonb_array_elements(p_delta->'changes') loop
+  key:=ch->>'positionId';
+  if key is null or key=any(affected) then raise exception 'Repeated position delta';end if;affected:=array_append(affected,key);
+  select value,(ordinality-1)::int into orig,idx from jsonb_array_elements(n->'positions') with ordinality where value->>'id'=key and value->>'accountId'=l.portfolio_id;
+  if orig is null or exists(select 1 from jsonb_array_elements(orig->'fills'||orig->'exits') x where x->'broker'->>'sourceKey' is not null) then raise exception 'Cannot replace verified or unrelated position';end if;
+  p:=orig||jsonb_build_object('fills',ch->'fills','exits',ch->'exits');
+  incoming:=app_private.risk_bridge_validate_broker_position(p,broker,known);known:=known||incoming;
+  -- Every previous transaction is retained as an exact archive tombstone.
+  for t,side in select value,'BUY' from jsonb_array_elements(orig->'fills') union all select value,'SELL' from jsonb_array_elements(orig->'exits') loop
+   select value into ar from jsonb_array_elements(p_delta->'archives') where value->>'id'='0dte-reconciled:'||key||':'||(t->>'id') and value->>'positionId'=key and value->>'reconciledIntoPositionId'=key and value->>'kind'='transaction' and value->'record'=jsonb_build_object('side',side,'tx',t);
+   if ar is null or exists(select 1 from jsonb_array_elements(coalesce(n->'archive','[]'::jsonb)) x where x->>'id'=ar->>'id') then raise exception 'Required original execution archive missing or duplicated';end if;
+   expected_archives:=expected_archives||jsonb_build_array(ar);
+  end loop;
+  n:=jsonb_set(n,array['positions',idx::text],p,false);
+ end loop;
+ if jsonb_array_length(expected_archives)<>jsonb_array_length(p_delta->'archives') then raise exception 'Unexpected archive changes';end if;
+ for p in select value from jsonb_array_elements(p_delta->'additions') loop
+  key:=p->>'id';
+  if p->>'accountId' is distinct from l.portfolio_id or key is distinct from ('0dte:'||(p->'fills'->0->'broker'->>'sourceKey')) or key is null or key=any(affected) or exists(select 1 from jsonb_array_elements(n->'positions') x where x->>'id'=key) or exists(select 1 from jsonb_array_elements(coalesce(n->'archive','[]'::jsonb)) x where x->'record'->>'id'=key) then raise exception 'Invalid broker-only position identity';end if;
+  incoming:=app_private.risk_bridge_validate_broker_position(p,broker,known);known:=known||incoming;affected:=array_append(affected,key);
+  n:=jsonb_set(n,'{positions}',(n->'positions')||jsonb_build_array(p));
+ end loop;
+ n:=jsonb_set(n,'{archive}',coalesce(n->'archive','[]'::jsonb)||expected_archives,true);
+ -- Keep prior broker inbox rows, append new unresolved source rows only.
+ for t in select value from jsonb_array_elements(p_delta->'pending') loop
+  if t->>'id' is null or t->>'source' is distinct from 'IBKR Flex CSV / 0DTE' or t->>'reason' is null then raise exception 'Invalid pending execution';end if;
+  if not exists(select 1 from jsonb_array_elements(coalesce(n->'brokerInbox','[]'::jsonb)) x where x->>'id'=t->>'id') then n:=jsonb_set(n,'{brokerInbox}',coalesce(n->'brokerInbox','[]'::jsonb)||jsonb_build_array(t),true);end if;
+ end loop;
+ if n is distinct from d.state then
+  n:=n||jsonb_build_object('revision',coalesce((d.state->>'revision')::bigint,0)+1,'lastSavedAt',clock_timestamp());
+  if pg_column_size(n)>15000000 or not app_private.desk_preserves_history(d.state,n) then raise exception 'History protection rejected import';end if;
+  update public.desk_snapshots set state=n,revision=d.revision+1,updated_at=clock_timestamp() where user_id=d.user_id and revision=d.revision;
+  if not found then raise exception 'Concurrent ledger update';end if;
+ end if;
+ insert into app_private.risk_bridge_imports(market_owner,import_id,market_account_key,desk_owner,portfolio_id,report,verified_at) values(l.market_owner,p_import_id,l.market_account_key,l.desk_owner,l.portfolio_id,report,case when report->>'status'='verified' then clock_timestamp() else null end)
+ on conflict(market_owner,import_id) do update set report=excluded.report,verified_at=excluded.verified_at where risk_bridge_imports.verified_at is null;
+ return jsonb_build_object('status','committed','report',report);
+end $$;
+revoke all on function public.risk_bridge_commit_import(uuid,text,text,bigint,bigint,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.risk_bridge_commit_import(uuid,text,text,bigint,bigint,text,jsonb) to service_role;
