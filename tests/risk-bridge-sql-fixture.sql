@@ -1,11 +1,6 @@
 begin;
-
 create schema bridge_fixture_1211;
 create table bridge_fixture_1211.desk_snapshots(user_id uuid primary key,revision bigint not null,state jsonb not null,updated_at timestamptz not null default now());
-
-
-
-
 
 -- Disabled-by-default infrastructure. No changes to existing records.
 create table bridge_fixture_1211.risk_bridge_control (
@@ -62,7 +57,7 @@ declare code text; expiry timestamptz:=clock_timestamp()+interval '10 minutes';
 begin
  if not bridge_fixture_1211.risk_bridge_enabled() then raise exception 'Risk bridge disabled'; end if;
  if p_desk_owner is null or not exists(select 1 from bridge_fixture_1211.desk_snapshots d cross join lateral jsonb_array_elements(d.state->'accounts') a where d.user_id=p_desk_owner and a->>'id'=p_portfolio_id and a->>'portfolioType'='0dte') then raise exception 'Eligible portfolio not found'; end if;
- if exists(select 1 from bridge_fixture_1211.risk_bridge_links l where l.desk_owner=p_desk_owner and l.portfolio_id=p_portfolio_id) then raise exception 'Portfolio already linked; review existing connection'; end if;
+ if exists(select 1 from bridge_fixture_1211.risk_bridge_links l where l.desk_owner=p_desk_owner and l.portfolio_id=p_portfolio_id and l.enabled) then raise exception 'Portfolio already linked; review existing connection'; end if;
  code:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
  insert into bridge_fixture_1211.risk_bridge_codes(code_hash,desk_owner,portfolio_id,expires_at) values(encode(sha256(convert_to(code,'UTF8')),'hex'),p_desk_owner,p_portfolio_id,expiry);
  return jsonb_build_object('code',code,'expiresAt',expiry);
@@ -79,7 +74,11 @@ begin
  if not exists(select 1 from bridge_fixture_1211.desk_snapshots d cross join lateral jsonb_array_elements(d.state->'accounts') a where d.user_id=c.desk_owner and a->>'id'=c.portfolio_id and a->>'portfolioType'='0dte') then raise exception 'Eligible portfolio not found'; end if;
  select * into l from bridge_fixture_1211.risk_bridge_links where market_owner=p_market_owner and market_account_key=p_market_account_key for update;
  if found then
-  if l.desk_owner<>c.desk_owner or l.portfolio_id<>c.portfolio_id or not l.enabled then raise exception 'Account already linked; review existing connection'; end if;
+  if l.desk_owner<>c.desk_owner or l.portfolio_id<>c.portfolio_id then raise exception 'Account already linked; review existing connection'; end if;
+  if not l.enabled then
+   if c.redeemed_at is not null then raise exception 'Generate a fresh pairing code'; end if;
+   update bridge_fixture_1211.risk_bridge_links set enabled=true,version=version+1 where market_owner=l.market_owner and market_account_key=l.market_account_key returning * into l;
+  end if;
  else
   insert into bridge_fixture_1211.risk_bridge_links(market_owner,market_account_key,desk_owner,portfolio_id) values(p_market_owner,p_market_account_key,c.desk_owner,c.portfolio_id) returning * into l;
  end if;
@@ -103,6 +102,8 @@ language sql security definer set search_path='' stable as $$
  'link',jsonb_build_object('marketOwnerId',l.market_owner,'marketAccountKey',l.market_account_key,'deskOwnerId',l.desk_owner,'portfolioId',l.portfolio_id,'enabled',l.enabled),
  'mappingVersion',l.version,'state',d.state,'revision',d.revision,
  'receipt',(select r.receipt from bridge_fixture_1211.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id),
+ 'sourceReceipts',(select coalesce(jsonb_agg(jsonb_build_object('identity',r.identity,'signature',r.receipt->>'signature')),'[]'::jsonb) from bridge_fixture_1211.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.portfolio_id=l.portfolio_id and r.desk_owner=l.desk_owner),
+ 'importReceipts',(select coalesce(jsonb_agg(i.import_id),'[]'::jsonb) from bridge_fixture_1211.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.desk_owner=l.desk_owner and i.portfolio_id=l.portfolio_id),
  'unresolvedReceipts',((select count(*) from bridge_fixture_1211.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.verified_at is null)+(select count(*) from bridge_fixture_1211.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null))))))
  from bridge_fixture_1211.risk_bridge_links l join bridge_fixture_1211.desk_snapshots d on d.user_id=l.desk_owner
  where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and bridge_fixture_1211.risk_bridge_enabled()
@@ -297,6 +298,28 @@ begin
   update bridge_fixture_1211.desk_snapshots set state=n,revision=d.revision+1,updated_at=clock_timestamp() where user_id=d.user_id and revision=d.revision;
   if not found then raise exception 'Concurrent ledger update';end if;
  end if;
+ -- Resolve reviews only against unique fully verified closed broker positions.
+  with matches as (
+   select r.identity, pos.v->>'id' as position_id
+   from bridge_fixture_1211.risk_bridge_receipts r
+   cross join lateral (select (r.receipt->>'signature')::jsonb as sig) x
+   cross join lateral jsonb_array_elements(n->'positions') pos(v)
+   cross join lateral (select sum((ft.v->>'qty')::numeric) as quantity, sum((ft.v->>'qty')::numeric*(ft.v->>'price')::numeric)/nullif(sum((ft.v->>'qty')::numeric),0) as avg_price,min(ft.v->>'time') as first_time from jsonb_array_elements(pos.v->'fills') ft(v)) b
+   where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id
+     and r.receipt->>'status'='review'
+     and pos.v->>'accountId'=l.portfolio_id and pos.v->>'ticker'=x.sig->>'ticker' and pos.v->>'optionType'=x.sig->>'optionType'
+     and (pos.v->>'strike')::numeric=(x.sig->>'strike')::numeric and pos.v->>'expiry'=x.sig->>'expiry'
+     and jsonb_array_length(pos.v->'fills')>0 and jsonb_array_length(pos.v->'exits')>0
+     and b.quantity=(x.sig->>'qty')::numeric and abs(b.avg_price-(x.sig->>'price')::numeric)<=0.0100001
+     and abs(extract(epoch from (b.first_time::time-(x.sig->>'time')::time)))<=180
+     and b.quantity=(select sum((ex.v->>'qty')::numeric) from jsonb_array_elements(pos.v->'exits') ex(v))
+     and not exists(select 1 from jsonb_array_elements((pos.v->'fills')||(pos.v->'exits')) tx(v) where coalesce(tx.v->'broker'->>'sourceKey','')='' or coalesce(tx.v->'broker'->>'account','')<>broker or tx.v->>'date' is distinct from x.sig->>'date')
+     and not exists(select 1 from bridge_fixture_1211.risk_bridge_receipts claimed where claimed.desk_owner=l.desk_owner and claimed.portfolio_id=l.portfolio_id and claimed.receipt->>'status'='accepted' and claimed.receipt->>'positionId'=pos.v->>'id')
+  ), unique_matches as (
+   select identity,position_id from (select *,count(*) over(partition by identity) as per_receipt,count(*) over(partition by position_id) as per_position from matches) m where per_receipt=1 and per_position=1
+  )
+  update bridge_fixture_1211.risk_bridge_receipts rr set receipt=rr.receipt||jsonb_build_object('status','accepted','positionId',um.position_id,'reason','Reconciled against unique verified IBKR round trip','resolvedAt',clock_timestamp(),'originalReview',rr.receipt)
+  from unique_matches um where rr.identity=um.identity and rr.receipt->>'status'='review';
  insert into bridge_fixture_1211.risk_bridge_imports(market_owner,import_id,market_account_key,desk_owner,portfolio_id,report,verified_at) values(l.market_owner,p_import_id,l.market_account_key,l.desk_owner,l.portfolio_id,report,case when report->>'status'='verified' then clock_timestamp() else null end)
  on conflict(market_owner,import_id) do update set report=excluded.report,verified_at=excluded.verified_at where risk_bridge_imports.verified_at is null;
  return jsonb_build_object('status','committed','report',report);
@@ -353,6 +376,8 @@ begin
  if not bridge_fixture_1211.risk_bridge_disable(desk,'cash') then raise exception 'Disable failed';end if;
  if bridge_fixture_1211.risk_bridge_context(market,'IBKR 0DTE',null) is not null then raise exception 'Disabled link still readable';end if;
  if bridge_fixture_1211.risk_bridge_commit(market,'IBKR 0DTE','cash',1,13,receipt,null,null)->>'status'<>'retry' then raise exception 'Disabled link accepted';end if;
+ code:=bridge_fixture_1211.risk_bridge_issue(desk,'cash')->>'code';
+ if bridge_fixture_1211.risk_bridge_redeem(market,'IBKR 0DTE',code)->>'enabled'<>'true' then raise exception 'Re-enable failed';end if;
  if has_function_privilege('anon','bridge_fixture_1211.risk_bridge_context(uuid,text,text)','EXECUTE') or has_function_privilege('authenticated','bridge_fixture_1211.risk_bridge_commit(uuid,text,text,bigint,bigint,jsonb,jsonb,jsonb)','EXECUTE') or not has_function_privilege('service_role','bridge_fixture_1211.risk_bridge_context(uuid,text,text)','EXECUTE') then raise exception 'RPC ACL failure';end if;
  if has_table_privilege('service_role','bridge_fixture_1211.risk_bridge_receipts','DELETE') then raise exception 'Receipt deletion privilege';end if;
 end $test$;
@@ -368,6 +393,7 @@ begin
  p:=jsonb_build_object('id',pid,'externalId',pid,'accountId','cash','ticker','SPXW','optionType','Put','strike',7050,'expiry',day,'stressPct',40,'notes','original note','journalEntries','[]'::jsonb,'planHistory','[]'::jsonb,'fills',jsonb_build_array(oldtx),'exits','[]'::jsonb);
  insert into bridge_fixture_1211.desk_snapshots(user_id,revision,state) values(desk,20,jsonb_build_object('revision',20,'accounts',jsonb_build_array(jsonb_build_object('id','cash','portfolioType','0dte','brokerAccountId','FIXTURE','fx',1.4,'riskPct',4,'perTradeRiskPct',2,'intradaySessions','[]'::jsonb)), 'positions',jsonb_build_array(p),'archive','[]'::jsonb,'adjustments','[]'::jsonb,'brokerInbox','[]'::jsonb));
  code:=bridge_fixture_1211.risk_bridge_issue(desk,'cash')->>'code';perform bridge_fixture_1211.risk_bridge_redeem(market,'IBKR 0DTE',code);
+ insert into bridge_fixture_1211.risk_bridge_receipts(identity,market_owner,market_account_key,desk_owner,portfolio_id,receipt) values('market-state:v1:'||market::text||':review-1',market,'IBKR 0DTE',desk,'cash',jsonb_build_object('status','review','identity','market-state:v1:'||market::text||':review-1','signature',jsonb_build_object('ticker','SPXW','optionType','Put','strike',7050,'expiry',day,'date',day,'qty',1,'price',1.4,'time','00:00:00')::text,'reason','Existing attempt'));
  buy:=jsonb_build_object('id',bk,'date',day,'time','00:00:00','qty',1,'price',1.4,'fee',1.60528,'fx',1.4,'feeEstimated',false,'broker',jsonb_build_object('sourceKey',bk,'account','FIXTURE','contract',sym,'commissionRaw',-1.60528,'netCash',-141.60528,'raw',jsonb_build_object('Symbol',sym,'ClientAccountID','FIXTURE','Buy/Sell','BUY','Quantity','1','Price','1.40','Commission','-1.60528','NetCash','-141.60528','AssetClass','OPT','CurrencyPrimary','USD','TradeDate',replace(day,'-',''),'Date/Time',replace(day,'-','')||';000000')));
  sell:=jsonb_build_object('id',sk,'date',day,'time','00:01:00','qty',1,'price',2.05,'fee',1.60528,'fx',1.4,'feeEstimated',false,'broker',jsonb_build_object('sourceKey',sk,'account','FIXTURE','contract',sym,'commissionRaw',-1.60528,'netCash',203.39472,'raw',jsonb_build_object('Symbol',sym,'ClientAccountID','FIXTURE','Buy/Sell','SELL','Quantity','-1','Price','2.05','Commission','-1.60528','NetCash','203.39472','AssetClass','OPT','CurrencyPrimary','USD','TradeDate',replace(day,'-',''),'Date/Time',replace(day,'-','')||';000100')));
  ar:=jsonb_build_object('id','0dte-reconciled:'||pid||':'||(oldtx->>'id'),'positionId',pid,'reconciledIntoPositionId',pid,'kind','transaction','record',jsonb_build_object('side','BUY','tx',oldtx),'date',clock_timestamp());
@@ -376,6 +402,7 @@ begin
  rejected:=false;begin perform bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,20,iid,delta||jsonb_build_object('archives','[]'::jsonb));exception when others then rejected:=true;end;if not rejected then raise exception 'Missing history accepted';end if;
  result:=bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,20,iid,delta);
  if result->>'status'<>'committed' then raise exception 'Broker reconciliation failed';end if;
+ if bridge_fixture_1211.risk_bridge_context(market,'IBKR 0DTE','review-1')->'receipt'->>'status'<>'accepted' or bridge_fixture_1211.risk_bridge_context(market,'IBKR 0DTE','review-1')->'receipt'->'originalReview'->>'status'<>'review' then raise exception 'Verified review not resolved with history';end if;
  select state into after_state from bridge_fixture_1211.desk_snapshots where user_id=desk;
  if jsonb_array_length(after_state->'positions')<>1 or after_state->'positions'->0->>'notes'<>'original note' or after_state->'positions'->0->'fills'->0->>'id'<>bk or after_state->'positions'->0->'exits'->0->>'id'<>sk or after_state->'archive'->0->'record'->'tx' is distinct from oldtx then raise exception 'Broker reconciliation lost history';end if;
  if bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,21,iid,delta)->>'status'<>'replayed' then raise exception 'Verified import not idempotent';end if;
