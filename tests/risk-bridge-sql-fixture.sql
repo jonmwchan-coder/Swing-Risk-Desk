@@ -6,6 +6,7 @@ create table bridge_fixture_1211.desk_snapshots(user_id uuid primary key,revisio
 
 
 
+
 -- Disabled-by-default infrastructure. No changes to existing records.
 create table bridge_fixture_1211.risk_bridge_control (
  singleton boolean primary key default true check(singleton),
@@ -231,7 +232,7 @@ begin
   if k is distinct from ('ibkr-v1:'||broker||'|'||sym||'|'||side||'|'||day||'|'||et||'|'||q::bigint::text||'|'||trim_scale(round(px,5))::text||'|'||trim_scale(round(comm,5))::text||'|'||trim_scale(round(coalesce((t->'broker'->>'netCash')::numeric,0),5))::text||'|1') then raise exception 'Canonical execution key mismatch';end if;
   ids:=array_append(ids,k);if side='BUY' then buy_total:=buy_total+q;else sell_total:=sell_total+q;end if;
  end loop;
- if buy_total<>sell_total or exists(select 1 from (select sum(case when side='BUY' then (v->>'qty')::numeric else -(v->>'qty')::numeric end) over(order by v->>'date',v->>'time',side rows unbounded preceding) balance from (select value v,'BUY' side from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits')) z) w where balance<0) then raise exception 'Invalid flat-to-flat round trip';end if;
+ if buy_total<>sell_total or exists(select 1 from (select sum(case when z.side='BUY' then (z.v->>'qty')::numeric else -(z.v->>'qty')::numeric end) over(order by z.v->>'date',z.v->>'time',z.side rows unbounded preceding) balance from (select value v,'BUY' side from jsonb_array_elements(p->'fills') union all select value,'SELL' from jsonb_array_elements(p->'exits')) z) w where balance<0) then raise exception 'Invalid flat-to-flat round trip';end if;
  return ids;
 end $$;
 revoke all on function bridge_fixture_1211.risk_bridge_validate_broker_position(jsonb,text,text[]) from public,anon,authenticated,service_role;
@@ -256,11 +257,11 @@ begin
  broker:=a->>'brokerAccountId';
  if coalesce(broker,'')='' then raise exception 'Linked broker account unavailable';end if;
  if jsonb_typeof(p_delta->'changes') is distinct from 'array' or jsonb_typeof(p_delta->'additions') is distinct from 'array' or jsonb_typeof(p_delta->'archives') is distinct from 'array' or jsonb_typeof(p_delta->'pending') is distinct from 'array' then raise exception 'Invalid import delta';end if;
- select coalesce(array_agg(k),array[]::text[]) into known from (
-  select t->'broker'->>'sourceKey' k from jsonb_array_elements(d.state->'positions') p cross join lateral jsonb_array_elements(p->'fills'||p->'exits') t
-  union select ar->'record'->'tx'->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'kind'='transaction'
-  union select t->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar cross join lateral jsonb_array_elements(coalesce(ar->'record'->'fills','[]'::jsonb)||coalesce(ar->'record'->'exits','[]'::jsonb)) t where ar->>'kind'='position'
- ) z where k is not null;
+ select coalesce(array_agg(z.k),array[]::text[]) into known from (
+  select tx.v->'broker'->>'sourceKey' k from jsonb_array_elements(d.state->'positions') po(v) cross join lateral jsonb_array_elements(po.v->'fills'||po.v->'exits') tx(v)
+  union select ac.v->'record'->'tx'->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ac(v) where ac.v->>'kind'='transaction'
+  union select tx.v->'broker'->>'sourceKey' from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ac(v) cross join lateral jsonb_array_elements(coalesce(ac.v->'record'->'fills','[]'::jsonb)||coalesce(ac.v->'record'->'exits','[]'::jsonb)) tx(v) where ac.v->>'kind'='position'
+ ) z where z.k is not null;
  n:=d.state;
  for ch in select value from jsonb_array_elements(p_delta->'changes') loop
   key:=ch->>'positionId';
@@ -355,5 +356,31 @@ begin
  if has_function_privilege('anon','bridge_fixture_1211.risk_bridge_context(uuid,text,text)','EXECUTE') or has_function_privilege('authenticated','bridge_fixture_1211.risk_bridge_commit(uuid,text,text,bigint,bigint,jsonb,jsonb,jsonb)','EXECUTE') or not has_function_privilege('service_role','bridge_fixture_1211.risk_bridge_context(uuid,text,text)','EXECUTE') then raise exception 'RPC ACL failure';end if;
  if has_table_privilege('service_role','bridge_fixture_1211.risk_bridge_receipts','DELETE') then raise exception 'Receipt deletion privilege';end if;
 end $test$;
+
+
+do $broker$
+declare desk uuid:='dddddddd-dddd-4ddd-8ddd-dddddddddddd'; market uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'; day text:=((clock_timestamp() at time zone 'America/Toronto')::date)::text; pid text:='market-state:v1:'||market::text||':entry-1'; iid text:='risk-bridge-import-'||repeat('a',64); sym text; bk text; sk text; code text; p jsonb; buy jsonb; sell jsonb; delta jsonb; oldtx jsonb; ar jsonb; result jsonb; after_state jsonb; rejected boolean;
+begin
+ sym:='SPXW  '||substring(replace(day,'-','') from 3)||'P07050000';
+ bk:='ibkr-v1:FIXTURE|'||sym||'|BUY|'||day||'|00:00:00|1|1.4|-1.60528|-141.60528|1';
+ sk:='ibkr-v1:FIXTURE|'||sym||'|SELL|'||day||'|00:01:00|1|2.05|-1.60528|203.39472|1';
+ oldtx:=jsonb_build_object('id',pid||':fill','date',day,'time','00:00:00','qty',1,'price',1.4,'fee',1,'fx',1.4,'feeEstimated',true);
+ p:=jsonb_build_object('id',pid,'externalId',pid,'accountId','cash','ticker','SPXW','optionType','Put','strike',7050,'expiry',day,'stressPct',40,'notes','original note','journalEntries','[]'::jsonb,'planHistory','[]'::jsonb,'fills',jsonb_build_array(oldtx),'exits','[]'::jsonb);
+ insert into bridge_fixture_1211.desk_snapshots(user_id,revision,state) values(desk,20,jsonb_build_object('revision',20,'accounts',jsonb_build_array(jsonb_build_object('id','cash','portfolioType','0dte','brokerAccountId','FIXTURE','fx',1.4,'riskPct',4,'perTradeRiskPct',2,'intradaySessions','[]'::jsonb)), 'positions',jsonb_build_array(p),'archive','[]'::jsonb,'adjustments','[]'::jsonb,'brokerInbox','[]'::jsonb));
+ code:=bridge_fixture_1211.risk_bridge_issue(desk,'cash')->>'code';perform bridge_fixture_1211.risk_bridge_redeem(market,'IBKR 0DTE',code);
+ buy:=jsonb_build_object('id',bk,'date',day,'time','00:00:00','qty',1,'price',1.4,'fee',1.60528,'fx',1.4,'feeEstimated',false,'broker',jsonb_build_object('sourceKey',bk,'account','FIXTURE','contract',sym,'commissionRaw',-1.60528,'netCash',-141.60528,'raw',jsonb_build_object('Symbol',sym,'ClientAccountID','FIXTURE','Buy/Sell','BUY','Quantity','1','Price','1.40','Commission','-1.60528','NetCash','-141.60528','AssetClass','OPT','CurrencyPrimary','USD','TradeDate',replace(day,'-',''),'Date/Time',replace(day,'-','')||';000000')));
+ sell:=jsonb_build_object('id',sk,'date',day,'time','00:01:00','qty',1,'price',2.05,'fee',1.60528,'fx',1.4,'feeEstimated',false,'broker',jsonb_build_object('sourceKey',sk,'account','FIXTURE','contract',sym,'commissionRaw',-1.60528,'netCash',203.39472,'raw',jsonb_build_object('Symbol',sym,'ClientAccountID','FIXTURE','Buy/Sell','SELL','Quantity','-1','Price','2.05','Commission','-1.60528','NetCash','203.39472','AssetClass','OPT','CurrencyPrimary','USD','TradeDate',replace(day,'-',''),'Date/Time',replace(day,'-','')||';000100')));
+ ar:=jsonb_build_object('id','0dte-reconciled:'||pid||':'||(oldtx->>'id'),'positionId',pid,'reconciledIntoPositionId',pid,'kind','transaction','record',jsonb_build_object('side','BUY','tx',oldtx),'date',clock_timestamp());
+ delta:=jsonb_build_object('changes',jsonb_build_array(jsonb_build_object('positionId',pid,'fills',jsonb_build_array(buy),'exits',jsonb_build_array(sell))),'additions','[]'::jsonb,'archives',jsonb_build_array(ar),'pending','[]'::jsonb,'report',jsonb_build_object('status','verified','matched',2,'added',0,'duplicates',0,'pending',0,'reasons','[]'::jsonb));
+ if bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,19,iid,delta)->>'status'<>'retry' then raise exception 'Stale import accepted';end if;
+ rejected:=false;begin perform bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,20,iid,delta||jsonb_build_object('archives','[]'::jsonb));exception when others then rejected:=true;end;if not rejected then raise exception 'Missing history accepted';end if;
+ result:=bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,20,iid,delta);
+ if result->>'status'<>'committed' then raise exception 'Broker reconciliation failed';end if;
+ select state into after_state from bridge_fixture_1211.desk_snapshots where user_id=desk;
+ if jsonb_array_length(after_state->'positions')<>1 or after_state->'positions'->0->>'notes'<>'original note' or after_state->'positions'->0->'fills'->0->>'id'<>bk or after_state->'positions'->0->'exits'->0->>'id'<>sk or after_state->'archive'->0->'record'->'tx' is distinct from oldtx then raise exception 'Broker reconciliation lost history';end if;
+ if bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,21,iid,delta)->>'status'<>'replayed' then raise exception 'Verified import not idempotent';end if;
+ rejected:=false;begin perform bridge_fixture_1211.risk_bridge_commit_import(market,'IBKR 0DTE','cash',1,21,'risk-bridge-import-'||repeat('b',64),delta);exception when others then rejected:=true;end;if not rejected then raise exception 'Verified fills replaced by duplicate export';end if;
+ if (select state from bridge_fixture_1211.desk_snapshots where user_id=desk) is distinct from after_state then raise exception 'Retry changed reconciled ledger';end if;
+end $broker$;
 
 rollback;
