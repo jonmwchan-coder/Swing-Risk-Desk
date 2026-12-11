@@ -1,5 +1,18 @@
 
 -- Disabled-by-default infrastructure. No changes to existing records.
+create table app_private.risk_bridge_control (
+ singleton boolean primary key default true check(singleton),
+ enabled boolean not null default false
+);
+insert into app_private.risk_bridge_control(singleton,enabled) values(true,false);
+alter table app_private.risk_bridge_control enable row level security;
+revoke all on app_private.risk_bridge_control from public,anon,authenticated,service_role;
+create function public.risk_bridge_enabled() returns boolean
+language sql security definer set search_path='' stable as $$
+ select coalesce((select enabled from app_private.risk_bridge_control where singleton),false)
+$$;
+revoke all on function public.risk_bridge_enabled() from public,anon,authenticated,service_role;
+grant execute on function public.risk_bridge_enabled() to service_role;
 create table app_private.risk_bridge_links (
  market_owner uuid not null, market_account_key text not null,
  desk_owner uuid not null, portfolio_id text not null,
@@ -39,6 +52,7 @@ create function public.risk_bridge_issue(p_desk_owner uuid,p_portfolio_id text) 
 language plpgsql security definer set search_path='' as $$
 declare code text; expiry timestamptz:=clock_timestamp()+interval '10 minutes';
 begin
+ if not public.risk_bridge_enabled() then raise exception 'Risk bridge disabled'; end if;
  if p_desk_owner is null or not exists(select 1 from public.desk_snapshots d cross join lateral jsonb_array_elements(d.state->'accounts') a where d.user_id=p_desk_owner and a->>'id'=p_portfolio_id and a->>'portfolioType'='0dte') then raise exception 'Eligible portfolio not found'; end if;
  if exists(select 1 from app_private.risk_bridge_links l where l.desk_owner=p_desk_owner and l.portfolio_id=p_portfolio_id) then raise exception 'Portfolio already linked; review existing connection'; end if;
  code:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
@@ -49,6 +63,7 @@ create function public.risk_bridge_redeem(p_market_owner uuid,p_market_account_k
 language plpgsql security definer set search_path='' as $$
 declare c app_private.risk_bridge_codes%rowtype; l app_private.risk_bridge_links%rowtype;
 begin
+ if not public.risk_bridge_enabled() then raise exception 'Risk bridge disabled'; end if;
  if p_market_owner is null or p_market_account_key is null or length(p_market_account_key) not between 1 and 150 or p_market_account_key<>btrim(p_market_account_key) or p_code is null or p_code !~ '^[a-f0-9]{64}$' then raise exception 'Invalid pairing request'; end if;
  select * into c from app_private.risk_bridge_codes where code_hash=encode(sha256(convert_to(p_code,'UTF8')),'hex') for update;
  if not found or c.expires_at<clock_timestamp() then raise exception 'Pairing code invalid or expired'; end if;
@@ -71,7 +86,7 @@ language sql security definer set search_path='' stable as $$
  'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id),
  'unresolvedReceipts',(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.receipt->>'status'='review'))
  from app_private.risk_bridge_links l join public.desk_snapshots d on d.user_id=l.desk_owner
- where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled
+ where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and public.risk_bridge_enabled()
 $$;
 create function public.risk_bridge_disable(p_desk_owner uuid,p_portfolio_id text) returns boolean
 language plpgsql security definer set search_path='' as $$
@@ -85,6 +100,7 @@ declare l app_private.risk_bridge_links%rowtype; d public.desk_snapshots%rowtype
  ident text:=p_receipt->>'identity'; payload jsonb; a jsonb; idx int; old_session jsonb;
  expected_position jsonb; next_state jsonb; qty numeric; price numeric; fx numeric; fee numeric; stress numeric; fill_date date; fill_time time; kind text:=p_receipt->>'status';
 begin
+ if not exists(select 1 from app_private.risk_bridge_control where singleton and enabled for share) then return jsonb_build_object('status','retry'); end if;
  if p_market_owner is null or p_expected_revision is null or p_mapping_version is null or p_receipt is null or pg_column_size(p_receipt)>32000 or ident is null or ident !~ ('^market-state:v1:'||p_market_owner::text||':[A-Za-z0-9_-]{1,120}$') or kind is null or kind not in ('accepted','review') then raise exception 'Invalid entry identity'; end if;
  perform pg_advisory_xact_lock(hashtextextended(ident,0));
  select * into l from app_private.risk_bridge_links where market_owner=p_market_owner and market_account_key=p_market_account_key for update;
