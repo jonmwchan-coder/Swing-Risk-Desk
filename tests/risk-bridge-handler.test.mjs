@@ -4,13 +4,14 @@ const day='2026-12-11',now=()=>Date.parse(day+'T15:00:00-05:00'),deskId='aaaaaaa
 const desk='https://desk.test',market='https://market.test',marketOrigin='https://k-market-state.vercel.app',deskOrigin='https://swing-risk-desk-vercel-v11.vercel.app';
 const raw={instrument:'0DTE',status:'live',confirmedActualFill:true,accountKey:'IBKR 0DTE',recordId:'record-1',entry:{ticker:'SPXW',optionType:'Put',strike:7050,expiry:day,date:day,time:'14:59:00',qty:1,price:1.4,plannedPremiumUsd:1.55,stressPct:40,lotto:false}};
 const state={accounts:[{id:'cash',name:'Cash',portfolioType:'0dte',fx:1.4,mode:'stress',roundStep:0,stressPct:40,riskPct:4,perTradeRiskPct:2,equityCad:3000,intradaySessions:[]}],positions:[],adjustments:[],archive:[],customClosed:[]};
-const context={link:{enabled:true,marketOwnerId:marketId,deskOwnerId:deskId,marketAccountKey:'IBKR 0DTE',portfolioId:'cash'},mappingVersion:1,state,revision:5,receipt:null,unresolvedReceipts:0};
-const calls=[];let recorded=true,foreign=false,existing=null;
+const context={link:{enabled:true,marketOwnerId:marketId,deskOwnerId:deskId,marketAccountKey:'IBKR 0DTE',portfolioId:'cash'},mappingVersion:1,state,revision:5,receipt:null,unresolvedReceipts:0,sourceReceipts:[],importReceipts:[]};
+const calls=[];let recorded=true,foreign=false,existing=null,cloudPending=false;
 const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 const fetcher=async(url,opts)=>{
  calls.push({url,opts});
  if(url===market+'/auth/v1/user')return reply({id:marketId,role:'authenticated',is_anonymous:false});
  if(url===desk+'/auth/v1/user')return reply({id:deskId,role:'authenticated',is_anonymous:false});
+ if(url.startsWith(market+'/rest/v1/trade_lab_events?')&&new URL(url).searchParams.get('select')?.startsWith('source_id:'))return reply(cloudPending&&new URL(url).searchParams.get('kind')==='eq.record'?[{source_id:'record-1',entry:raw}]:[]);
  if(url.startsWith(market+'/rest/v1/trade_lab_events?'))return reply(recorded?[{payload:{id:'record-1',status:'live',calendarDate:day,fields:{instrument:'0DTE',account:'IBKR 0DTE'},riskDeskEntry:foreign?{...raw,recordId:'other'}:raw}}]:[]);
  if(url.endsWith('/risk_bridge_enabled'))return reply(true);
  if(url.endsWith('/risk_bridge_context'))return reply({...context,receipt:existing});
@@ -26,6 +27,7 @@ assert.equal((await handle(request({action:'risk',accountKey:raw.accountKey},mar
 assert.equal((await handle(request({action:'portfolios'},marketOrigin))).status,403);
 assert.equal((await handle(request({action:'portfolios'},deskOrigin))).status,200);
 const risk=await handle(request({action:'risk',accountKey:raw.accountKey}));assert.equal(risk.status,200);const rv=await risk.json();assert.equal(rv.remainingCad,120);assert.equal(Object.hasOwn(rv,'state'),false);
+cloudPending=true;const unack=await (await handle(request({action:'risk',accountKey:raw.accountKey}))).json();assert.equal(unack.spendableCad,0);assert.equal(unack.syncStatus,'review');cloudPending=false;
 recorded=false;assert.equal((await handle(request({action:'submit',accountKey:raw.accountKey,entry:raw}))).status,409);assert.equal(calls.filter(x=>x.url.endsWith('/risk_bridge_commit')).length,0);
 recorded=true;foreign=true;assert.equal((await handle(request({action:'submit',accountKey:raw.accountKey,entry:raw}))).status,409);assert.equal(calls.filter(x=>x.url.endsWith('/risk_bridge_commit')).length,0);
 foreign=false;const ok=await handle(request({action:'submit',accountKey:raw.accountKey,entry:raw}));assert.equal(ok.status,200);const accepted=await ok.json();assert.equal(accepted.status,'accepted');assert.equal(Object.hasOwn(accepted.receipt,'signature'),false);assert.equal(calls.filter(x=>x.url.endsWith('/risk_bridge_commit')).length,1);
