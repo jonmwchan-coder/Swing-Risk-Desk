@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {linkedDailyRisk} from '../lib/linked-daily-risk.mjs';
+import {calculateAccount} from '../lib/risk.mjs';
+const day='2026-12-11',now=Date.parse(day+'T15:00:00-05:00');
+const a={id:'cash-fixture',name:'Fixture cash',portfolioType:'0dte',fx:1,mode:'stress',roundStep:0,stressPct:40,riskPct:4,perTradeRiskPct:2,equityCad:1000,buyFeePerContractUsd:1,sellFeePerContractUsd:1,intradaySessions:[{date:day,equityCad:1000,riskPct:4,perTradeRiskPct:2}]};
+const tx=(id,price,qty=1,date=day,time='10:00:00')=>({id,price,qty,date,time,fee:qty,fx:1});
+const p=(id,entry,exit,accountId=a.id)=>({id,accountId,stressPct:40,fills:[entry],exits:exit?[exit]:[]});
+const state={accounts:[a,{...a,id:'swing',portfolioType:'swing'},{...a,id:'other'}],positions:[p('loss',tx('b1',.50),tx('s1',.40,1,day,'11:00:00')),p('win',tx('b2',.10),tx('s2',.70,1,day,'11:00:00')),p('open',tx('b3',.24,1,'2026-12-10'),null),p('oldloss',tx('b4',.50,1,'2026-12-10'),tx('s4',.20,1,'2026-12-10','11:00:00')),p('unrelated',tx('b5',10),null,'other')],adjustments:[],customClosed:[]};
+const before=JSON.stringify(state),v=linkedDailyRisk(state,a.id,42,now),m=calculateAccount(state,a.id,day);
+assert.equal(v.allocationCad,40);assert.equal(v.openingEquityCad,1000);assert.equal(v.realizedLossCad,12);assert.equal(v.reservedRiskCad,10);assert.equal(v.remainingCad,18);assert.equal(v.spendableCad,18);assert.equal(v.remainingCad,m.availableCad);assert.equal(v.perTradeCapCad,20);assert.equal(v.sourceRevision,42);assert.equal(v.sessionDateET,day);assert.equal(v.currency,'CAD');assert.equal(JSON.stringify(state),before);assert.equal(Object.hasOwn(v,'positions'),false);assert.equal(Object.hasOwn(v,'brokerAccountId'),false);
+assert.throws(()=>linkedDailyRisk(state,'swing',42,now));assert.throws(()=>linkedDailyRisk(state,'missing',42,now));assert.throws(()=>linkedDailyRisk(state,a.id,-1,now));
+const locked=structuredClone(state);locked.accounts[0].intradayLockouts=[{date:day,mode:'custom',startMs:now-1000,untilMs:now+60000}];const lv=linkedDailyRisk(locked,a.id,43,now);assert.equal(lv.locked,true);assert.equal(lv.spendableCad,0);assert.equal(lv.remainingCad,18);assert.equal(lv.lockoutUntilMs,now+60000);assert.equal(linkedDailyRisk(locked,a.id,43,now+60000).locked,false);
+const exceeded=structuredClone(state);exceeded.positions.push(p('bigloss',tx('b6',1),tx('s6',0,1,day,'11:00:00')));const ev=linkedDailyRisk(exceeded,a.id,44,now);assert.equal(ev.remainingCad,0);assert.equal(ev.spendableCad,0);assert.equal(ev.exceededCad,84);
+const next=linkedDailyRisk(state,a.id,42,Date.parse('2026-12-12T00:01:00-05:00'));assert.equal(next.sessionDateET,'2026-12-12');assert.equal(next.realizedLossCad,0);assert.equal(next.reservedRiskCad,10);assert.equal(next.sessionLocked,false);
+const partial=structuredClone(state);partial.positions.push(p('partial',tx('b7',.24,2),tx('s7',.24,1,day,'11:00:00')));const pv=linkedDailyRisk(partial,a.id,45,now);assert.equal(pv.realizedLossCad,14);assert.equal(pv.reservedRiskCad,20);assert.equal(pv.remainingCad,6);
+const corrupt=structuredClone(state);corrupt.positions.push(p('badexit',tx('b8',.24),tx('s8',.30,2,day,'11:00:00')));assert.throws(()=>linkedDailyRisk(corrupt,a.id,46,now));console.log('Linked daily risk projection assertions passed');
