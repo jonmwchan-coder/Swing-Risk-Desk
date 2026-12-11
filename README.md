@@ -1,3 +1,7 @@
+## v3.52 — 0DTE exit notes layout (2026-12-11)
+
+- Place the optional exit notes textarea within the existing responsive modal grid. No ledger, risk, sync or schema changes.
+
 ## v3.51 — Directional TP ordering and visible release version (2026-12-08)
 
 - Analyze % target editors, daily projections, expiration-day and intraday matrices now display TPs in favorable-move order: calls ascending, puts descending. No stock move and Stop remain pinned; blank/invalid prices last. Labels are recalculated on display without changing target IDs, prices, pricing cells, saved history or risk calculations. Saved-idea target summaries use the same order.
