@@ -4,6 +4,7 @@ on:
     branches:
       - "feature/market-state-0dte-bridge-v3.53"
       - "feature/v3-54-linked-trade-corrections"
+      - "feature/v3-55-safe-linked-return"
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +20,7 @@ jobs:
       - name: Run regression suite against verified production baseline
         run: |
           node --version
-          git worktree add --detach /tmp/desk-baseline 56f43e6deafa7ec32fea83cfea03e7f5895b5934
+          git worktree add --detach /tmp/desk-baseline 20bffb424cc2702085067fff82a0b93654ba02d3
           (cd /tmp/desk-baseline && node --test tests/*.test.mjs > /tmp/desk-baseline.tap 2>&1) || true
           node --test tests/*.test.mjs > /tmp/desk-candidate.tap 2>&1 || true
           node --input-type=module <<'JS'
@@ -33,7 +34,12 @@ jobs:
           console.log('BASELINE',counts(base),[...b]);
           console.log('CANDIDATE',counts(candidate),[...c]);
           console.log('NEW FAILURES',fresh);
-          if(fresh.length)process.exit(1);
+          if(fresh.length){
+            for(const block of candidate.split(/(?=^# Subtest: )/m)){
+              if(fresh.some(name=>block.split('\n').some(l=>l.replace(/^not ok \d+ - /,'')===name&&l.startsWith('not ok '))))console.log(block.slice(0,14000));
+            }
+            process.exit(1);
+          }
           JS
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
