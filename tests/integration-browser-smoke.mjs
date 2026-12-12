@@ -47,6 +47,39 @@ try{
  await daily('4');await budget('140.00');await dashboard();await allowance('140.00');
  assert.match(await evaluate('document.getElementById("heroSubtitle").textContent'),/Next session/);
  await mode('fixed');await allowance('52.50');
+ // Saturday manual close: dashboard stays Saturday, exit is recorded Friday.
+ const weekend=structuredClone(state);
+ weekend.revision=1500;
+ weekend.positions=[{id:'weekend-exit',accountId:'day-test',ticker:'QQQ',strike:500,optionType:'Call',expiry:day,stressPct:40,plannedLossPct:25,fills:[{id:'weekend-buy',date:day,time:'10:00:00',qty:2,price:1,fee:.8,fx:1.4}],exits:[]}];
+ await seed('2026-12-12T17:00:00Z',weekend);
+ await until('!!document.querySelector("[data-action=close-position][data-id=weekend-exit]")');
+ const openExit=()=>evaluate('document.querySelector("[data-action=close-position][data-id=weekend-exit]").click();true');
+ await openExit();
+ assert.equal(await evaluate('document.getElementById("editorDialog").open'),true);
+ assert.equal(await evaluate('document.querySelector("#dialogBody input[name=date]").value'),day);
+ assert.equal(await evaluate('document.getElementById("asOfDate").value'),'2026-12-12');
+ const exit=async(q,date,time,price)=>evaluate('(()=>{const f=document.querySelector("#dialogBody form");f.elements.qty.value='+JSON.stringify(String(q))+';f.elements.date.value='+JSON.stringify(date)+';f.elements.time.value='+JSON.stringify(time)+';f.elements.price.value='+JSON.stringify(String(price))+';f.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));return true})()');
+ const stored=()=>evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).positions.find(p=>p.id==="weekend-exit")');
+ await exit(1,'2026-12-12','11:00',.5);
+ assert.equal((await stored()).exits.length,0);
+ assert.match(await evaluate('document.querySelector("#dialogBody .modal-error").textContent'),/not a NYSE trading session/);
+ await exit(1,day,'09:59',.5);
+ assert.equal((await stored()).exits.length,0);
+ assert.match(await evaluate('document.querySelector("#dialogBody .modal-error").textContent'),/conflicts/);
+ await exit(1,day,'11:00',.5);
+ let recorded=await stored();
+ assert.equal(recorded.exits.length,1);assert.equal(recorded.exits[0].date,day);assert.equal(recorded.exits[0].qty,1);assert.equal(recorded.exits[0].feeEstimated,true);
+ assert.equal(await evaluate('document.getElementById("asOfDate").value'),'2026-12-12');
+ await openExit();await exit(1,day,'11:01',.5);
+ recorded=await stored();assert.equal(recorded.exits.length,2);assert.equal(recorded.exits.reduce((n,e)=>n+e.qty,0),2);
+ assert.equal(await evaluate('!!document.querySelector("[data-action=close-position][data-id=weekend-exit]")'),false);
+ // Same trade on its live session: use current ET time automatically.
+ weekend.revision=1600;
+ await seed('2026-12-11T16:30:00Z',weekend);
+ await openExit();
+ assert.equal(await evaluate('document.querySelector("#dialogBody input[name=date]").value'),day);
+ await exit(2,day,'',.5);
+ recorded=await stored();assert.equal(recorded.exits.length,1);assert.equal(recorded.exits[0].time,'11:30:00');assert.equal(recorded.exits[0].qty,2);
  // Monday live, no entry yet: saving a new risk limit must freeze old rules.
  state.revision=2000;
  await seed('2026-12-14T15:00:00Z',state);

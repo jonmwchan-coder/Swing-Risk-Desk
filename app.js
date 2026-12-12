@@ -541,21 +541,33 @@ function renderIntradayPanel(m,actual=m){
  }catch(e){err.textContent=e.message;}});
 }
 function closeIntradayPosition(id){
- const a=account(),m=analytics(),p=findPosition(id),z=calculatePosition(p,a,m.asOf);
+ const a=account(),p=findPosition(id),day=today(),z=calculatePosition(p,a,day);
  if(z.qty<=0)return showToast('Position already closed.');
- const now=m.asOf;
- if(!isSession(now,state.customClosed))return showToast('Select the actual trading date before recording an exit, or reconcile the IBKR CSV.');
- const f=dialog('Record 0DTE exit','PARTIAL OR FULL EXIT',`<form><div class="modal-grid">${field('CONTRACTS SOLD','qty','number',1,{min:1,max:z.qty,step:1,required:'required'})}${field('EXIT PREMIUM USD','price','number','',{min:0,step:.0001,required:'required'})}${field('TIME ET (auto if blank)','time','time','',{step:1})}${field('UNDERLYING EXIT (OPTIONAL)','underlyingAtExit','number','',{min:0,step:.01})}</div><div id="intradayExitEstimate" class="modal-summary"></div>${formEnd('Record exit')}</form>`,d=>{
- const q=requireRange(getText(d,'qty'),1,z.qty,'Quantity'),price=requireRange(getText(d,'price'),0,1e5,'Exit premium');
- if(!Number.isInteger(q))throw Error('Contracts must be whole.');
- const time=getText(d,'time')||(now===today()?easternClock():'');if(!time)throw Error('Enter historical exit time.');
- const tx={id:uid(),date:now,time,qty:q,price,fee:estimateOrderFee(a,'SELL',q),fx:a.fx,feeEstimated:true,underlyingAtExit:optional(getText(d,'underlyingAtExit'))};
- const trial=structuredClone(p);trial.exits.push(tx);if(calculatePosition(trial,a,'9999-12-31').issues.length)throw Error('Exit time or quantity conflicts with entry.');
- discardIntradayRedo(state,p.id);p.exits.push(tx);return true;
- });
- const preview=()=>{const d=new FormData(f),q=Number(d.get('qty')),price=optional(d.get('price')),box=$('intradayExitEstimate');if(!Number.isInteger(q)||q<1||q>z.qty||price===null||price<0){box.textContent='Enter actual exit premium to preview net P/L.';return;}
- try{const copy=structuredClone(state),x=copy.positions.find(x=>x.id===p.id);x.exits.push({id:'preview-only',date:now,time:String(d.get('time')||'23:59:59'),qty:q,price,fee:estimateOrderFee(a,'SELL',q),fx:a.fx});const after=calculateAccount(copy,a.id,now),sale=after.sales.find(x=>x.id==='preview-only');box.textContent=sale?'Net exit '+cad(sale.pnlCad)+' · daily capacity after exit '+cad(after.availableCad):'Exit sequence needs review.';}catch{box.textContent='Check exit fields.';}};
- f.addEventListener('input',preview);preview();
+ // The dashboard date is a view, never the execution date. For an expired
+ // 0DTE position default to its expiration session; never date a sale on a weekend.
+ const entryDates=p.fills.map(t=>t.date).filter(d=>parseDay(d)).sort();
+ const minDate=entryDates[0]||day,maxDate=parseDay(p.expiry)&&p.expiry<day?p.expiry:day;
+ const defaultDate=onOrBeforeSession(maxDate,state.customClosed||[]);
+ const f=dialog('Record 0DTE exit','PARTIAL OR FULL EXIT',`<form><div class="modal-grid">${field('CONTRACTS SOLD','qty','number',1,{min:1,max:z.qty,step:1,required:'required'})}${field('EXIT PREMIUM USD','price','number','',{min:0,step:.0001,required:'required'})}${field('EXIT DATE (ET)','date','date',defaultDate,{min:minDate,max:maxDate,required:'required'})}${field('TIME ET (auto for today)','time','time','',{step:1})}${field('UNDERLYING EXIT (OPTIONAL)','underlyingAtExit','number','',{min:0,step:.01})}</div><p class="help-line">Manual exit · provisional until IBKR reconciliation. Use the actual trading date and approximate execution time if necessary.</p><div id="intradayExitEstimate" class="modal-summary"></div>${formEnd('Record exit')}</form>`,d=>{
+  if(account().id!==a.id)throw Error('Portfolio changed. Reopen the exit dialog.');
+  const current=findPosition(id),currentAccount=account(),date=requireDate(getText(d,'date'),'exit date');
+  validateSession(date);
+  if(date>today()||(parseDay(current.expiry)&&date>current.expiry))throw Error('Exit date cannot be after today or contract expiry.');
+  const remaining=calculatePosition(current,currentAccount,today()).qty,at=calculatePosition(current,currentAccount,date).qty;
+  const q=requireRange(getText(d,'qty'),1,Math.min(remaining,at),'Quantity'),price=requireRange(getText(d,'price'),0,1e5,'Exit premium');
+  if(!Number.isInteger(q))throw Error('Contracts must be whole.');
+  const time=getText(d,'time')||(date===today()?easternClock():'');if(!time)throw Error('Enter the actual or approximate historical exit time (ET).');
+  const tx={id:uid(),date,time,qty:q,price,fee:estimateOrderFee(currentAccount,'SELL',q),fx:currentAccount.fx,feeEstimated:true,underlyingAtExit:optional(getText(d,'underlyingAtExit'))};
+  const trial=structuredClone(current);trial.exits.push(tx);if(calculatePosition(trial,currentAccount,'9999-12-31').issues.length)throw Error('Exit time or quantity conflicts with entry.');
+  discardIntradayRedo(state,current.id);current.exits.push(tx);return tx.id;
+ },exitId=>confirmRiskCloudSave('Exit recorded · pending IBKR sync',a.id,()=>state.positions.some(x=>x.id===id&&x.accountId===a.id&&x.exits.some(e=>e.id===exitId))));
+ const preview=()=>{const d=new FormData(f),date=String(d.get('date')||''),q=Number(d.get('qty')),price=optional(d.get('price')),box=$('intradayExitEstimate');
+  if(!isSession(date,state.customClosed||[])||date<minDate||date>maxDate){box.textContent='Choose the actual trading date within this position’s lifetime.';return;}
+  const at=calculatePosition(p,a,date).qty,limit=Math.min(z.qty,at);f.elements.qty.max=String(limit);
+  if(!Number.isInteger(q)||q<1||q>limit||price===null||price<0){box.textContent='Enter actual exit premium and quantity to preview net P/L.';return;}
+  const time=String(d.get('time')||(date===today()?easternClock():'23:59:59'));
+  try{const copy=structuredClone(state),x=copy.positions.find(x=>x.id===p.id);x.exits.push({id:'preview-only',date,time,qty:q,price,fee:estimateOrderFee(a,'SELL',q),fx:a.fx});if(calculatePosition(x,a,'9999-12-31').issues.length){box.textContent='Exit sequence needs review.';return;}const after=calculateAccount(copy,a.id,date),sale=after.sales.find(x=>x.id==='preview-only');box.textContent=sale?'Net exit '+cad(sale.pnlCad)+' · '+fmtDate(date,true)+' capacity after exit '+cad(after.availableCad):'Exit sequence needs review.';}catch{box.textContent='Check exit fields.';}};
+ f.addEventListener('input',preview);f.addEventListener('change',preview);preview();
 }
 function previewIntradayIBKR(raw,filename){
  const a=account(),parsed=parseIbkrTrades(raw),ids=[...new Set(parsed.trades.filter(t=>t.contract.expiry===t.tradeDate).map(t=>t.account))];
