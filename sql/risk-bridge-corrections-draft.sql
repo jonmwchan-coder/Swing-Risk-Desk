@@ -27,7 +27,7 @@ declare
  old_sig jsonb; payload jsonb; a jsonb; old_pos jsonb; f jsonb; ar jsonb; idx int;
  expected_position jsonb; n jsonb; new_archive jsonb; new_positions jsonb;
  qty numeric; price numeric; stress numeric; fx numeric; fee numeric; fill_date date; fill_time time;
- stamp text:=clock_timestamp()::text;
+ stamp text:=to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
 begin
  if not exists(select 1 from app_private.risk_bridge_control where singleton and enabled for share) then return jsonb_build_object('status','retry');end if;
  if p_market_owner is null or p_expected_revision is null or p_mapping_version is null or ident is null or ident !~ ('^market-state:v1:'||p_market_owner::text||':[A-Za-z0-9_-]{1,120}$') or rev is null or rev !~ '^[A-Za-z0-9_-]{1,120}$' or p_receipt->>'status' is distinct from 'accepted' or pg_column_size(p_receipt)>32000 then raise exception 'Invalid correction identity';end if;
@@ -144,3 +144,17 @@ begin
 end $$;
 revoke all on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.risk_bridge_restore(uuid,text,text,bigint,bigint,text,text) to service_role;
+
+-- Pending-source accounting compares revision identity as well as economics.
+create or replace function public.risk_bridge_context(p_market_owner uuid,p_market_account_key text,p_record_id text default null) returns jsonb
+language sql security definer set search_path='' stable as $$
+ select jsonb_build_object(
+ 'link',jsonb_build_object('marketOwnerId',l.market_owner,'marketAccountKey',l.market_account_key,'deskOwnerId',l.desk_owner,'portfolioId',l.portfolio_id,'enabled',l.enabled),
+ 'mappingVersion',l.version,'state',d.state,'revision',d.revision,
+ 'receipt',(select r.receipt from app_private.risk_bridge_receipts r where r.identity='market-state:v1:'||p_market_owner::text||':'||p_record_id and r.market_account_key=l.market_account_key and r.desk_owner=l.desk_owner and r.portfolio_id=l.portfolio_id),
+ 'sourceReceipts',(select coalesce(jsonb_agg(jsonb_build_object('identity',r.identity,'signature',r.receipt->>'signature','entryRevisionId',r.receipt->>'entryRevisionId')),'[]'::jsonb) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and r.portfolio_id=l.portfolio_id and r.desk_owner=l.desk_owner),
+ 'importReceipts',(select coalesce(jsonb_agg(i.import_id),'[]'::jsonb) from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.desk_owner=l.desk_owner and i.portfolio_id=l.portfolio_id),
+ 'unresolvedReceipts',((select count(*) from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.verified_at is null)+(select count(*) from app_private.risk_bridge_receipts r where r.market_owner=l.market_owner and r.market_account_key=l.market_account_key and (r.receipt->>'status'='review' or (r.receipt->>'status'='accepted' and not exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=r.receipt->>'positionId' and p->>'accountId'=l.portfolio_id) and not exists(select 1 from jsonb_array_elements(coalesce(d.state->'archive','[]'::jsonb)) ar where ar->>'positionId'=r.receipt->>'positionId' and ar->>'marketStateReturn'='true' and ar->>'restoredAt' is null and ar->>'redoDiscardedAt' is null))))))
+ from app_private.risk_bridge_links l join public.desk_snapshots d on d.user_id=l.desk_owner
+ where l.market_owner=p_market_owner and l.market_account_key=p_market_account_key and l.enabled and public.risk_bridge_enabled()
+$$;
