@@ -23,7 +23,7 @@ try{
  const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression);};
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
  await until('document.body.innerText.includes("Swing Risk Desk") || document.title.includes("Swing Risk Desk")');
- assert.equal(await evaluate('document.title.includes("3.54")'),true);
+ assert.equal(await evaluate('document.title.includes("3.55")'),true);
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   assert.equal(await evaluate('typeof document.getElementById("riskBridgeIssue").onclick === "function" || document.getElementById("riskBridgeSettings").hidden'),true);
