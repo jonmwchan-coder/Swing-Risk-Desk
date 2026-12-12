@@ -1,8 +1,10 @@
 # Pending changes
 
-## v3.59.1 — manual 0DTE exit date (approved)
+## Completed: v3.59.1 — manual 0DTE exit date
 
-Implement independent editable actual exit date with expiry/session-aware default; no dashboard date change required. Maintain provisional reconciliation and actual-day P/L, partial/full exits, account isolation, quantity/time guards and immediate guarded cloud save. Browser regression covers weekend partial/full closes, invalid session, pre-entry time and same-day automatic time. No backend, schema or Market State changes. Production baseline `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr` verified READY. Pending candidate test and release verification.
+Implement independent editable actual exit date with expiry/session-aware default; no dashboard date change required. Maintain provisional reconciliation and actual-day P/L, partial/full exits, account isolation, quantity/time guards and immediate guarded cloud save. Browser regression covers weekend partial/full closes, invalid session, pre-entry time and same-day automatic time. No backend, schema or Market State changes. Production baseline `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr` verified READY.
+
+**Verified production release:** Dec 12, 2026. Functional main commit `20047b6c27d66d0e5d749be7380d5a8d4acfb4c9` (PR #49), deployment `dpl_AeeFjJWwdNzyRikWXr7gHea6gPti` READY, production alias verified. Tested candidate `7b4d6e529f0bf7f46918cb4a37772c23f82453dd`, Actions run `49034591893`: 358/376 broad suite (18 unchanged baseline failures, zero new failures), 35/35 linked integration, actual Chromium desktop/mobile including weekend and same-day exits passed. No new runtime error/fatal logs in the initial 10-minute scan; no drains configured. Rollback: `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr`. No database, broker data, or Market State deployment performed in this release. Older v3.59 front-end hold notes below are historical; paired Edge/Market release status was not reverified here.
 
 ## v3.59 candidate — cross-app risk and receipt synchronization (not released)
 
