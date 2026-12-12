@@ -299,6 +299,19 @@ function updateBackupBadge(){const badge=$('backupStatus');const dirty=(state.re
  $('saveStatus').innerHTML=`<span class="saved-dot"></span>${dirty?'Backup needed':'Saved locally'}`;}
 function mergeStoredLockouts(){try{const persisted=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');for(const a of state.accounts){const other=persisted?.accounts?.find(x=>x.id===a.id);if(other)mergeIntradayLockouts(a,other);}}catch{}}
 function save(){mergeStoredLockouts();userEditedSinceStartup=true;state.revision=Math.max(Number(state.revision)||0,maxRevisionObserved)+1;maxRevisionObserved=state.revision;state.lastSavedAt=new Date().toISOString();const ok=writeLocalWithoutRevision();if(ok)cloudController?.changed();return ok;}
+// Local changes are immediate, but a second application sees them only after
+// the guarded cloud save. Do not imply acknowledgement on a local-only save.
+let riskSyncSequence=0;
+function confirmRiskCloudSave(label,accountId,check=()=>true){
+ const id=++riskSyncSequence;
+ showToast(label+' · syncing to cloud…');
+ void (async()=>{
+  let ok=false;try{ok=!!await cloudController?.flush();}catch{}
+  if(id!==riskSyncSequence||account().id!==accountId)return;
+  const a=state.accounts.find(x=>x.id===accountId);
+  showToast(ok&&a&&check(a)?label+' · cloud saved':ok?'Cloud history changed. Review the current settings or trade before acting.':label+' · local only; use Rules & data → Sync now if not synced.');
+ })();
+}
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
 function render(){const a=account();if(!a)return;
   $('accountSelect').innerHTML=state.accounts.map(x=>`<option value="${esc(x.id)}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('');
@@ -404,7 +417,10 @@ function handleIntradayHistory(id,direction,confirmation=null){
  const previous=state;state=result.next;
  if(!save()){state=previous;throw Error('Correction could not be saved.');}
  if(activeTab==='positions')positionFilter='all';
- render();showToast((direction==='undo'?'Undid ':'Redid ')+result.label+' · risk and P/L recalculated.');
+ render();const label=(direction==='undo'?'Undid ':'Redid ')+result.label+' · risk recalculated';
+ if(isReturn){const accountId=account().id;confirmRiskCloudSave(label,accountId,()=>!state.positions.some(p=>p.id===id&&p.accountId===accountId)&&state.archive.some(x=>x.positionId===id&&x.record?.accountId===accountId&&x.marketStateReturn&&!x.restoredAt&&!x.redoDiscardedAt));}
+ else if(isIntraday(account()))confirmRiskCloudSave(label,account().id);
+ else showToast(label+'.');
 }
 
 function intradayGoalMarkup(m,live){
@@ -474,7 +490,8 @@ function renderIntradayPanel(m,actual=m){
   Object.assign(a,patch);if(!save())return;if(changed&&!editClock.marketOpen)asOfOverride=null;render();
   const effective=calculateAccount(state,a.id,editClock.planningDay);
   const pending=intradayRiskPolicy(a,effective.session).pending;
-  showToast(pending?'Allocation saved; effective '+fmtDate(editClock.nextSession,true)+'. Current session cap unchanged.':'Risk allocation saved. Daily ceiling and existing risk unchanged.');
+  const label=pending?'Allocation saved; effective '+fmtDate(editClock.nextSession,true)+'. Current session cap unchanged.':'Risk allocation saved. Daily ceiling and existing risk unchanged.';
+  confirmRiskCloudSave(label,a.id,x=>Number(x.perTradeRiskPct)===patch.perTradeRiskPct&&Number(x.fixedPerTradeRiskPct)===patch.fixedPerTradeRiskPct);
  }catch(err){showToast(err.message);}});
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
@@ -1980,7 +1997,9 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  if(fx!==oldFx){a.fxSource='Manually entered (broker rate if supplied)';a.fxDate='';}
  if(!save())return;if(editClock&&riskRulesChanged&&!editClock.marketOpen)asOfOverride=null;render();const effective=isIntraday(a)?intradayPlanningMetrics(state,a.id):null;
  const deferred=effective&&intradayRiskPolicy(a,effective.session).pending;
- showToast(deferred?'Rules saved; effective '+fmtDate(editClock?.nextSession||nextSession(today(),state.customClosed),true)+'. Current session limits unchanged.':equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.');
+ const label=deferred?'Rules saved; effective '+fmtDate(editClock?.nextSession||nextSession(today(),state.customClosed),true)+'. Current session limits unchanged.':equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.';
+ if(isIntraday(a))confirmRiskCloudSave(label,a.id,x=>Number(x.riskPct)===riskPct&&Number(x.perTradeRiskPct)===tradePolicy.perTradeRiskPct);
+ else showToast(label);
  }catch(err){showToast(err.message);}
 }
 async function refreshFx(){const btn=document.querySelector('[data-action="refresh-fx"]');btn.disabled=true;btn.textContent='Checking reference rate...';

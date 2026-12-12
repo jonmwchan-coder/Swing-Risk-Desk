@@ -126,3 +126,18 @@ test('background revision check imports a newly accepted cloud position without 
   await c.syncNow(true);assert.equal(local.positions.some(p=>p.id===newPosition.id),true);assert.deepEqual(reads,['revision','revision,state,updated_at']);assert.equal(writes,0);
  }finally{if(oldLocalStorage===undefined)delete globalThis.localStorage;else globalThis.localStorage=oldLocalStorage;}
 });
+
+test('risk-sensitive flush sends confirmed local settings immediately without waiting for debounce or reload',async()=>{
+ const prior=globalThis.localStorage,mem=new Map(),localStart=fixture();
+ globalThis.localStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)};
+ let local=clone(localStart),cloud={revision:20,state:clone(local)},writes=0,fail=false;
+ mem.set('swing-risk-desk:cloud-marker:v1',JSON.stringify({userId:'fixture',cloudRevision:20,localRevision:local.revision}));
+ const client={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:clone(cloud),error:null})})})}),rpc:async(_,args)=>{writes++;if(fail)return {error:{code:'42501',message:'blocked'}};assert.equal(args.p_expected_revision,cloud.revision);cloud={revision:cloud.revision+1,state:clone(args.p_state)};return {data:cloud.revision,error:null};},auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:'fixture'}}}})}};
+ try{
+  const c=createCloudController({getState:()=>local,replaceState:s=>{local=s;},downloadBackup:()=>{},notify:()=>{},updateStatus:()=>{},clientOverride:client});
+  assert.equal(await c.flush(),false);await c.configure();local.accounts[0].riskPct=5;local.revision++;c.changed();
+  assert.equal(await c.flush(),true);assert.equal(cloud.state.accounts[0].riskPct,5);assert.equal(writes,1);
+  local.accounts[0].riskPct=6;local.revision++;c.changed();fail=true;assert.equal(await c.flush(),false);assert.equal(cloud.state.accounts[0].riskPct,5);assert.equal(local.accounts[0].riskPct,6);
+  const oldWrites=writes;assert.equal(await c.flush(),false);assert.equal(writes,oldWrites);
+ }finally{if(prior===undefined)delete globalThis.localStorage;else globalThis.localStorage=prior;}
+});

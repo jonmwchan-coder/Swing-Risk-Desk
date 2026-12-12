@@ -8,6 +8,7 @@ on:
       - "feature/v3-56-linked-undo-recovery"
       - "feature/v3-57-execution-ux"
       - "feature/v3-58-0dte-risk-allocation"
+      - "feature/v3-59-risk-sync"
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
       - name: Run regression suite against verified production baseline
         run: |
           node --version
-          git worktree add --detach /tmp/desk-baseline 365895cd2e6206b77d55b2fa0f82c08a0a789e9a
+          git worktree add --detach /tmp/desk-baseline 11edf8b804dc7d471a8756e8a580d78087c3a6e3
           (cd /tmp/desk-baseline && node --test tests/*.test.mjs > /tmp/desk-baseline.tap 2>&1) || true
           node --test tests/*.test.mjs > /tmp/desk-candidate.tap 2>&1 || true
           node --input-type=module <<'JS'

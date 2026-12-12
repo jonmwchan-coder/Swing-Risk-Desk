@@ -27,6 +27,14 @@ assert.equal((await handle(request({action:'risk',accountKey:raw.accountKey},mar
 assert.equal((await handle(request({action:'portfolios'},marketOrigin))).status,403);
 assert.equal((await handle(request({action:'portfolios'},deskOrigin))).status,200);
 const risk=await handle(request({action:'risk',accountKey:raw.accountKey}));assert.equal(risk.status,200);const rv=await risk.json();assert.equal(rv.remainingCad,120);assert.equal(Object.hasOwn(rv,'state'),false);
+const saturday=Date.parse('2026-12-12T12:00:00-05:00');
+const weekendHandle=createRiskBridgeHandler(config,{fetcher,now:()=>saturday});
+state.accounts[0].riskPct=5;state.accounts[0].intradaySessions=[{date:'2026-12-12',equityCad:3000,riskPct:4,perTradeRiskPct:2}];
+const oldWeek=await (await weekendHandle(request({action:'risk',accountKey:raw.accountKey}))).json();
+const newWeek=await (await weekendHandle(request({action:'risk',accountKey:raw.accountKey,planningPreview:true}))).json();
+assert.equal(oldWeek.allocationCad,120);assert.equal(newWeek.allocationCad,150);assert.equal(newWeek.riskDateET,'2026-12-14');assert.equal(newWeek.sessionDateET,'2026-12-12');assert.equal(newWeek.planningPreview,true);assert.equal(newWeek.spendableCad,0);
+cloudPending=true;const previewUnack=await (await weekendHandle(request({action:'risk',accountKey:raw.accountKey,planningPreview:true}))).json();assert.equal(previewUnack.syncStatus,'review');assert.equal(previewUnack.spendableCad,0);cloudPending=false;
+state.accounts[0].riskPct=4;state.accounts[0].intradaySessions=[];
 cloudPending=true;const unack=await (await handle(request({action:'risk',accountKey:raw.accountKey}))).json();assert.equal(unack.spendableCad,0);assert.equal(unack.syncStatus,'review');cloudPending=false;
 recorded=false;assert.equal((await handle(request({action:'submit',accountKey:raw.accountKey,entry:raw}))).status,409);assert.equal(calls.filter(x=>x.url.endsWith('/risk_bridge_commit')).length,0);
 recorded=true;foreign=true;assert.equal((await handle(request({action:'submit',accountKey:raw.accountKey,entry:raw}))).status,409);assert.equal(calls.filter(x=>x.url.endsWith('/risk_bridge_commit')).length,0);
