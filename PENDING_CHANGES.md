@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.59.1 — manual 0DTE exit date (approved)
+
+Implement independent editable actual exit date with expiry/session-aware default; no dashboard date change required. Maintain provisional reconciliation and actual-day P/L, partial/full exits, account isolation, quantity/time guards and immediate guarded cloud save. Browser regression covers weekend partial/full closes, invalid session, pre-entry time and same-day automatic time. No backend, schema or Market State changes. Production baseline `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr` verified READY. Pending candidate test and release verification.
+
 ## v3.59 candidate — cross-app risk and receipt synchronization (not released)
 
 Verification: exact tested code commit `531a7a93ac433a8c58ae315ff82d0a9c792181c2`, Actions 49004378652 SUCCESS: 358/376 broad suite (same 18 pre-existing failures, no new), 35/35 linked integration, Chromium desktop/mobile. Paired Market commit `22d1c228e9bd0468610b9606624d3ad9666a1a01`, Actions 49004480872 SUCCESS, 22/22 regression, 15/15 linked return checks, 4/4 paired integration and Chromium desktop/mobile. No production edits; coordinated release awaiting explicit authorization.

@@ -9,6 +9,7 @@ on:
       - "feature/v3-57-execution-ux"
       - "feature/v3-58-0dte-risk-allocation"
       - "feature/v3-59-risk-sync"
+      - "fix/v3-59-1-manual-exit-date"
   workflow_dispatch:
 permissions:
   contents: read
