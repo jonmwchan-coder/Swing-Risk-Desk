@@ -376,11 +376,20 @@ function undoneIntradayMarkup(m,onlyToday=false){
  const undone=undoneIntradayPositions(state,m.account.id,m.asOf).filter(p=>!onlyToday||p.expiry===m.asOf);
  return undone.map(p=>'<article class="intraday-trade intraday-undone"><div><strong>'+esc(p.ticker)+' '+esc(p.strike)+(p.optionType==='Put'?'P':'C')+'</strong><small>'+esc(p.expiry)+' · entry undone · excluded from risk and P/L</small></div><div></div><div>'+intradayHistoryButtons(p,true)+'</div></article>').join('');
 }
-function handleIntradayHistory(id,direction){
+function handleIntradayHistory(id,direction,confirmation=null){
  if(!isIntraday(account())&&analytics().asOf!==onOrBeforeSession(today(),state.customClosed||[]))throw Error('Return to Today to correct executions.');
  const linked=state.positions.find(p=>p.id===id)||state.archive.find(x=>x.kind==='position'&&x.positionId===id&&!x.restoredAt)?.record;
  const isReturn=isMarketLinked(linked)&&direction==='undo'&&!linked.exits?.length;
- if(isReturn&&!confirm('Return this entry only if it was recorded in error and no actual execution remains unaccounted for. The Market State journal and original Desk record are retained. Continue?'))return;
+ if(isReturn){
+  const accountId=account().id,fingerprint=JSON.stringify(linked);
+  if(!confirmation){
+   if($('editorDialog').open)return;
+   const f=dialog('Undo Desk submission?','ERRONEOUS PROVISIONAL ENTRY',`<p class="modal-intro"><strong>${esc(linked.ticker)} ${esc(linked.strike)}${linked.optionType==='Put'?'P':'C'}</strong></p><p class="modal-intro">Confirm only if this entry was recorded in error and no actual execution remains unaccounted for. This releases the eligible provisional reserve and retains the original Desk record and Market State journal.</p><form>${formEnd('Confirm undo')}</form>`);
+   f.addEventListener('submit',e=>{e.preventDefault();if(f.dataset.confirming==='true')return;f.dataset.confirming='true';const submit=f.querySelector('button[type="submit"]');submit.disabled=true;try{handleIntradayHistory(id,direction,{accountId,fingerprint});$('editorDialog').close();}catch(err){f.querySelector('.modal-error').textContent=err.message;f.dataset.confirming='false';submit.disabled=false;}});
+   return;
+  }
+  if(confirmation.accountId!==accountId||confirmation.fingerprint!==fingerprint)throw Error('The position or portfolio changed. Cancel and review the current trade.');
+ }else if(confirmation)throw Error('The entry changed. Cancel and review the current trade.');
  const result=applyIntradayHistory(state,account().id,id,direction,{confirmedErroneous:isReturn});
  const previous=state;state=result.next;
  if(!save()){state=previous;throw Error('Correction could not be saved.');}

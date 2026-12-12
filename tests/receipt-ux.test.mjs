@@ -20,3 +20,8 @@ test('receipt banner is fixed and independently dismissed at 3000 ms',()=>{
 test('planned loss rounds display only; stored percentage remains precise',()=>{
  assert.ok(app.includes('Math.round(z.plannedLossPct)'));assert.ok(app.includes('Math.round(r.plannedLossPct)'));assert.ok(app.includes('Math.round(existing.plannedLossPct)'));
 });
+
+ test('linked Undo uses existing themed editor, checks exact portfolio and position, and does not use window.confirm',()=>{
+ const src=app.slice(app.indexOf('function handleIntradayHistory('),app.indexOf('function intradayGoalMarkup('));
+ assert.match(src,/dialog\('Undo Desk submission\?'/);assert.ok(src.includes("formEnd('Confirm undo')"));assert.ok(src.includes("confirmation.accountId!==accountId||confirmation.fingerprint!==fingerprint"));assert.doesNotMatch(src,/\bconfirm\(/);assert.match(src,/applyIntradayHistory\(state,account\(\).id,id,direction,\{confirmedErroneous:isReturn\}\)/);
+ });
