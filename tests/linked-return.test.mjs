@@ -34,7 +34,7 @@ console.log('Linked return tests passed');
 
 import {legacyReturnCandidate,confirmLegacyReturn} from '../lib/linked-return.mjs';
 import {projectedReceipt,readLinkedDailyRisk} from '../lib/linked-bridge.mjs';
-import {reconcileArchivedLedger} from '../lib/ledger.mjs';
+import {mergeFullBackup} from '../lib/ledger.mjs';
 import {test} from 'node:test';
 test('legacy Desk undo stays review until explicit exact acknowledgement',async()=>{
  const original=go(),r=original.receipt,legacy=structuredClone(returned);delete legacy.archive.at(-1).marketStateReturn;delete legacy.archive.at(-1).returnReason;
@@ -51,5 +51,7 @@ test('legacy Desk undo stays review until explicit exact acknowledgement',async(
  for(const mutate of [x=>x.archive[0].record.fills[0].broker={sourceKey:'test'},x=>x.archive[0].record.exits.push({id:'exit'}),x=>x.archive[0].record.strike+=1,x=>x.archive.push({...x.archive[0],id:'duplicate'}),x=>x.positions.push(x.archive[0].record),x=>x.archive[0].intradayUndo=false,x=>x.archive[0].redoDiscardedAt='later']){
   const bad=structuredClone(legacy);mutate(bad);assert.equal(legacyReturnCandidate({...ctx,state:bad}),null);
  }
- const stale=structuredClone(accepted);stale.archive=structuredClone(legacy.archive);reconcileArchivedLedger(stale);assert.equal(stale.positions.length,1);assert.ok(stale.archive[0].restoredAt);
+ const stale=mergeFullBackup(accepted,legacy).next;assert.equal(stale.positions.length,1);assert.ok(stale.archive[0].restoredAt);
+ // A cloud legacy tombstone already exists: an old active tab must not restore it.
+ const remoteLegacy=mergeFullBackup(legacy,accepted).next;assert.equal(remoteLegacy.positions.length,0);assert.deepEqual(remoteLegacy.archive,legacy.archive);
 });

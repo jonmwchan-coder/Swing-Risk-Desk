@@ -29,6 +29,7 @@ begin
  if d.revision is distinct from p_expected_revision then return jsonb_build_object('status','retry');end if;
  if exists(select 1 from app_private.risk_bridge_imports i where i.market_owner=l.market_owner and i.market_account_key=l.market_account_key and i.desk_owner=l.desk_owner and i.portfolio_id=l.portfolio_id and i.verified_at is null)
  or exists(select 1 from app_private.risk_bridge_receipts rr where rr.market_owner=l.market_owner and rr.market_account_key=l.market_account_key and rr.receipt->>'status'='review') then raise exception 'Unresolved broker or entry review';end if;
+ if (public.risk_bridge_context(p_market_owner,p_market_account_key)->>'unresolvedReceipts')::int is distinct from 1 then raise exception 'Other unresolved receipts require reconciliation';end if;
  if (select count(*) from jsonb_array_elements(d.state->'accounts') x where x->>'id'=l.portfolio_id and x->>'portfolioType'='0dte')<>1 then raise exception 'Linked portfolio unavailable';end if;
  select value into a from jsonb_array_elements(d.state->'accounts') where value->>'id'=l.portfolio_id;
  if exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'=p_identity or starts_with(p->>'id',p_identity||':rev:') or p->>'externalId'=p_identity or starts_with(p->>'externalId',p_identity||':rev:')) then raise exception 'Active lineage requires reconciliation';end if;
