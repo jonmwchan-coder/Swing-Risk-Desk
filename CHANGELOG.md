@@ -1,5 +1,11 @@
 # Swing Risk Desk — production release history
 
+## v3.58 — candidate, not released
+
+- 0DTE Quick Entry and portfolio settings expose Fixed per-trade cap / Flexible daily pool. The fixed percentage is remembered; flexible mode uses the existing nonbinding 100%-of-opening-equity per-trade cap, always constrained by remaining daily risk.
+- Dashboard and settings disclose effective dated daily/per-trade rules and future saved defaults when a session is frozen. No change to ledger, lockouts, opening-equity snapshot, loss accounting, or linked execution behavior. Pending tests/release approval.
+
+
 ## Verified coordinated production release — December 12, 2026
 
 **IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** Supersedes earlier V29.2.5/v3.57 pending/hold descriptions; all authorized UX changes in this scope are live.

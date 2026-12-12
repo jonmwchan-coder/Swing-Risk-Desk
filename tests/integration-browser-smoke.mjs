@@ -23,12 +23,36 @@ try{
  const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression);};
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
  await until('document.body.innerText.includes("Swing Risk Desk") || document.title.includes("Swing Risk Desk")');
- assert.equal(await evaluate('document.title.includes("3.57")'),true);
+ assert.equal(await evaluate('document.title.includes("3.58")'),true);
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   assert.equal(await evaluate('typeof document.getElementById("riskBridgeIssue").onclick === "function" || document.getElementById("riskBridgeSettings").hidden'),true);
  }
  assert.equal(await evaluate('!!document.getElementById("linkedReceiptBanner")&&getComputedStyle(document.getElementById("linkedReceiptBanner")).position==="fixed"'),true);
+ // Seed a separate, synthetic 0DTE portfolio. No real account or network writes.
+ const day=await evaluate('new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())');
+ const state={accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};
+ await evaluate('localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(state))+');localStorage.setItem("swing-risk-desk:last-portfolio:v1","day-test");true');
+ await send('Page.reload',{ignoreCache:true});
+ await until('!!document.getElementById("intradayCapForm")');
+ assert.match(await evaluate('document.getElementById("availableBig").textContent'),/105\.00/);
+ assert.match(await evaluate('document.querySelector(".intraday-trade-allowance strong").textContent'),/52\.50/);
+ await evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value="pool";f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
+ await until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes("105.00")');
+ assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).accounts[0].fixedPerTradeRiskPct'),1.5);
+ await evaluate('(()=>{document.querySelector("[data-tab=settings]").click();const f=document.getElementById("settingsForm");f.elements.riskPct.value="4";f.requestSubmit();return true})()');
+ await until('document.getElementById("availableBig")?.textContent.includes("140.00")');
+ assert.match(await evaluate('document.querySelector(".intraday-trade-allowance strong").textContent'),/140\.00/);
+ await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
+ await evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value="fixed";f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
+ await until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes("52.50")');
+ // Frozen snapshot must still win, and the UI must disclose saved future rules.
+ state.accounts[0].intradaySessions=[{date:day,equityCad:3500,riskPct:3,perTradeRiskPct:1.5}];state.accounts[0].riskPct=4;
+ await evaluate('localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(state))+');true');
+ await send('Page.reload',{ignoreCache:true});
+ await until('document.getElementById("intradayHeroRules")?.textContent.includes("Saved for future sessions")');
+ assert.match(await evaluate('document.getElementById("availableBig").textContent'),/105\.00/);
+ for(const width of [1280,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});assert.equal(await evaluate('document.getElementById("intradayCapForm").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);}
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
 }finally{ws?.close();chrome.kill();server.kill();await wait(300);await rm(profile,{recursive:true,force:true});}

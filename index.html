@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="Swing Risk Desk">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3-57-return-ux">
-  <title>v3.57 | Swing Risk Desk</title>
+  <link rel="stylesheet" href="./styles.css?v=3-58-0dte-allocation">
+  <title>v3.58 | Swing Risk Desk</title>
 </head>
 <body>
 <div class="app-shell" id="app">
@@ -44,6 +44,7 @@
           <div class="overline">AVAILABLE FOR NEW RISK <span id="heroBadge" class="pill pill-good">WITHIN PLAN</span></div>
           <div class="hero-number" id="availableBig"><span class="hero-available-cad">CAD $600.00</span> <span class="hero-ceiling-cad">of CAD $600.00</span></div>
           <p class="hero-sub" id="heroSubtitle">Available after open risk and rolling realized losses.</p>
+           <p class="hero-sub intraday-hero-rules" id="intradayHeroRules" aria-live="polite" hidden></p>
           <div class="budget-track" id="budgetTrack" role="img" aria-label="Risk usage"><div class="track-open" id="trackOpen" style="width:0"></div><div class="track-loss" id="trackLoss"></div></div>
           <div class="track-legend"><span><i class="legend-dot dot-open"></i> Open reserve</span><span><i class="legend-dot dot-loss"></i> Realized losses</span><span><i class="legend-dot dot-free"></i> Available</span></div>
         </div>
@@ -134,7 +135,8 @@
               <label><span>IBKR ACCOUNT ID (OPTIONAL)</span><input name="brokerAccountId" type="text" maxlength="40" placeholder="e.g. UXXXXXXXX"></label>
               <label><span>TRACKED CURRENT EQUITY (CAD)</span><input name="equityCad" type="number" min="0" max="100000000" step="0.01" required></label>
               <label><span>PORTFOLIO TYPE</span><select name="portfolioType"><option value="swing">Swing</option><option value="0dte">0DTE / intraday</option></select></label>
-              <label id="perTradeRiskField" hidden><span>MAX RISK PER TRADE (%)</span><input name="perTradeRiskPct" type="number" min="0" max="100" step="0.1" value="1.5"></label>
+              <label id="intradayCapModeField" hidden><span>0DTE RISK ALLOCATION</span><select name="intradayCapMode"><option value="fixed">Fixed per-trade cap</option><option value="pool">Flexible daily pool</option></select></label>
+              <label id="perTradeRiskField" hidden><span>MAX RISK PER TRADE (% OF OPENING EQUITY)</span><input name="perTradeRiskPct" type="number" min="0" max="99.9" step="0.1" value="1.5" required></label>
               <label><span id="portfolioRiskLabel">FIVE-SESSION RISK (%)</span><input name="riskPct" type="number" min="0" max="100" step="0.1" required></label>
               <label id="dailyGoalField" hidden><span>DAILY PROFIT GOAL (%)</span><input name="dailyGoalPct" type="number" min="0" max="100" step="0.01" placeholder="e.g. 2"><small>Optional; 0 or blank disables. Net realized P/L vs. starting equity.</small></label>
               <label id="swingWindowField"><span>WINDOW (TRADING SESSIONS)</span><input name="window" type="number" min="1" max="30" step="1" required></label>
@@ -147,6 +149,7 @@
               <label id="swingIdeaPolicyField"><span>IDEA RISK POLICY</span><select name="ideaCapMode"><option value="fixed">Fixed per-idea guide</option><option value="pool">Flexible rolling pool</option></select></label>
               <label id="swingIdeaCapField"><span>OPTIONAL FIXED CAP PER IDEA (CAD)</span><input name="ideaCapCad" type="number" min="0" step="1" placeholder="e.g. 200"></label>
             </div>
+            <p class="help-line" id="intradayRulesStatus" aria-live="polite" hidden></p>
             <p class="help-line" id="swingPolicyHelp"><strong>Idea risk policy:</strong> Fixed mode flags planned or open ideas above the CAD per-idea guide; it is advisory, not a trade-entry block. Flexible mode removes that optional guide and lets one or several ideas use the available rolling risk pool. <strong>Neither setting changes the portfolio's five-session risk ceiling, the actual risk reserves, or existing trade records.</strong></p>
             <p class="help-line"><strong>Commission estimates, not broker facts:</strong> New entries, exits, and size-planner drafts use these per-contract USD defaults to prefill each order's <em>total</em> fees. Change the amount on any trade. IBKR CSV imports supply actual execution commissions and replace matched estimated fees; they never use these defaults as actual broker records. Buy default is illustrative; the sell estimate is provisional and actual broker fees vary by execution.</p>
             <p class="help-line equity-settings-info" id="equitySettingsInfo">The 3% limit uses tracked realized equity. Change this amount only to reconcile realized equity (excluding unrealized option P/L) or account transfers; past results stay logged.</p>
@@ -198,7 +201,7 @@
       <div class="bottom-danger"><button type="button" class="text-link text-delete" data-action="reset-data">Reset all locally saved data</button><small>Does not change anything in Google Sheets or IBKR.</small></div>
     </section>
   </main>
-  <footer><span>SWING RISK DESK / v3.57</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.58</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="positionAnalysisDialog" class="editor-dialog position-analysis-dialog" aria-labelledby="positionAnalysisTitle"><div class="dialog-content"><div class="dialog-header"><div><div class="overline">POSITION SCENARIO STUDIO</div><h2 id="positionAnalysisTitle">Analyze %</h2></div><button type="button" class="icon-button" data-pa-action="close" aria-label="Close position analysis">&#10005;</button></div><div id="positionAnalysisBody" class="position-analysis-body"></div></div></dialog>
@@ -206,6 +209,6 @@
 <input id="ibkrFile" type="file" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="linkedReceiptBanner" class="linked-receipt-banner" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=3-57-return-ux"></script>
+<script type="module" src="./app.js?v=3-58-0dte-allocation"></script>
 </body>
 </html>

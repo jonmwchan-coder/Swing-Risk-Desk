@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.58 candidate — 0DTE risk settings clarity and allocation control (not released)
+
+User reported that saving the daily loss percentage did not change the dashboard and the per-trade risk selector was missing. Confirmed v3.57 freezes daily and per-trade percentages on the first recorded entry. Candidate adds effective-versus-saved rule disclosure to the dashboard and settings, and explicit fixed-per-trade/flexible-daily-pool controls in both. Pre-entry changes recalculate immediately; frozen sessions retain the original limits; changes are saved for future sessions. An intentional current-session override would change an existing discipline rule and requires separate approval. No production deployment or record mutation authorized. New tests cover the existing bridge, frozen/next-session limits, safe cloud persistence, and Chromium UI; verification pending CI.
+
+
 ## Verified coordinated production release — December 12, 2026
 
 **IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** Supersedes earlier V29.2.5/v3.57 pending/hold descriptions; all authorized UX changes in this scope are live.

@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## v3.58 candidate — risk settings visibility (not released)
+
+Expose effective dated 0DTE daily and per-trade limits separately from saved future settings. Never claim that changing defaults recalculates a frozen session. Flexible daily pool removes the extra per-trade constraint, never the daily ceiling or lockout. No silent intraday increase or rewriting past sessions; any override requires explicit policy authorization. Preserve linked bridge numeric compatibility, account isolation, and remembered fixed cap.
+
+
 ## Verified coordinated production release — December 12, 2026
 
 **IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** Supersedes earlier V29.2.5/v3.57 pending/hold descriptions; all authorized UX changes in this scope are live.

@@ -1,5 +1,10 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.58 candidate — 0DTE allocation UI (not released)
+
+The UI represents flexible daily pool through the existing `perTradeRiskPct=100` setting, nonbinding against a daily percentage at most 100. `fixedPerTradeRiskPct` is optional remembered UI preference, included in safe cloud account-setting reconciliation; older clients and the deployed bridge continue using the established numeric cap. `calculateAccount` and session snapshot format remain unchanged. Quick Entry reads the effective snapshot or saved defaults, never an independent budget. Current-session snapshot remains immutable.
+
+
 ## Verified coordinated production release — December 12, 2026
 
 **IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** Supersedes earlier V29.2.5/v3.57 pending/hold descriptions; all authorized UX changes in this scope are live.

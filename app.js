@@ -4,6 +4,7 @@ import {SCHEMA,normalizeLedger,importIbkrTrades,mergeFullBackup,makeJournalEntry
 import {isIbkrCsv,parseIbkrTrades} from './lib/ibkr.mjs';
 import {isIntraday,entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,isIntradayRiskLocked,lockIntradayRisk,mergeIntradayLockouts,activeIntradayLockout,intradayLockoutEnd,lockoutCountdown} from './lib/intraday.mjs';
 import {createCloudController} from './lib/cloud.mjs';
+import {intradayRiskPolicy,intradayPolicyPatch} from './lib/intraday-risk-policy.mjs';
 import {calculatePlanBasket,defaultPlanIdea,parsePlannedContract,MAX_PLAN_IDEAS,activeIdeaCapCad,openContractMatches,remainingDraftQuantity} from './lib/planner.mjs';
 import {PLANNER_LOCAL_KEY,loadPlannerDrafts,savePlannerDrafts,clearPlannerDraftStorage} from './lib/planner-storage.mjs';
 import {DEFAULT_BUY_FEE_USD,DEFAULT_SELL_FEE_USD,estimateOrderFee,ratePerContract} from './lib/fees.mjs';
@@ -317,7 +318,11 @@ function easternClock(){return new Intl.DateTimeFormat('en-GB',{timeZone:'Americ
 function updateModeSettings(f){
  const intra=f.elements.namedItem('portfolioType')?.value==='0dte';
  for(const id of ['swingWindowField','swingIdeaPolicyField','swingIdeaCapField','swingPolicyHelp'])$(id).hidden=intra;
- $('perTradeRiskField').hidden=!intra;$('dailyGoalField').hidden=!intra;$('portfolioRiskLabel').textContent=intra?'DAILY LOSS LIMIT (%)':'FIVE-SESSION RISK (%)';
+ $('intradayCapModeField').hidden=!intra;$('intradayRulesStatus').hidden=!intra;
+ const fixed=f.elements.namedItem('intradayCapMode')?.value!=='pool';
+ $('perTradeRiskField').hidden=!intra||!fixed;
+ const input=f.elements.namedItem('perTradeRiskPct');if(input)input.disabled=!intra||!fixed;
+ $('dailyGoalField').hidden=!intra;$('portfolioRiskLabel').textContent=intra?'DAILY LOSS LIMIT (%)':'FIVE-SESSION RISK (%)';
 }
 function tplIntradayEquity(m){
  return `<strong>TRACKED ACCOUNT EQUITY</strong> <span class="equity-tracker-value">${cad(m.currentEquityCad)}</span> <span class="equity-tracker-detail">Opening equity: ${cad(m.startEquityCad)} · Today net P/L: ${cad(m.dayPnlCad)} · Daily limits based on opening equity</span>`;
@@ -411,6 +416,12 @@ function intradayGoalMarkup(m,live){
  return '<section class="intraday-goal'+(achieved?' goal-achieved':'')+'" aria-label="Daily profit goal" aria-live="polite"><div class="intraday-goal-art">'+art+'</div><div class="intraday-goal-copy"><div class="overline">'+(achieved?'✦ TARGET ACHIEVED':'DAILY PROFIT TARGET')+'</div><h2>'+esc(title)+'</h2><p>'+esc(msg)+'</p></div><div class="intraday-goal-value"><strong class="'+(g.pnlCad<0?'neg':'pos')+'">'+(g.pnlCad>0?'+':'')+cad(g.pnlCad)+' <small>/ '+cad(g.targetCad)+'</small></strong><span>'+((g.returnPct>=0?'+':'')+g.returnPct.toFixed(2))+'% / '+Number(g.goalPct).toFixed(2).replace(/\.?0+$/,'')+'% goal</span><div class="intraday-goal-track" role="progressbar" aria-label="Daily profit goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(g.progressPct)+'"><span style="width:'+g.progressPct+'%"></span></div><small class="intraday-goal-basis">'+'Opening equity · Net realized P/L after fees</small></div></section>';
 }
 
+function intradayPolicyStatus(m){
+ const p=intradayRiskPolicy(m.account,m.session),policy=p.effectiveMode==='pool'?'Flexible daily pool':('Fixed '+p.effectiveTradePct+'% per trade');
+ const effective='Effective '+fmtDate(m.asOf)+': '+p.effectiveDailyPct+'% daily ('+cad(m.budgetCad)+') · '+policy+(p.effectiveMode==='fixed'?' ('+cad(m.perTradeCapCad)+')':'');
+ const saved=p.mode==='pool'?'Flexible daily pool':('Fixed '+p.fixedPct+'% per trade');
+ return effective+(m.session?' · Limits frozen for this date.':' · Uses saved portfolio rules.')+(p.pending?' Saved for future sessions: '+p.savedDailyPct+'% daily · '+saved+'. Existing losses, reserves and lockouts stay intact.':'');
+}
 function renderIntradayPanel(m){
  const a=m.account,root=$('intradayPanel'),key=a.id+'|'+m.asOf;
  const live=m.asOf===today()&&isSession(today(),state.customClosed);
@@ -419,11 +430,18 @@ function renderIntradayPanel(m){
  const prior=m.positions.some(x=>x.metrics.qty>0&&x.position.expiry<m.asOf);
  const displayAvailable=m.availableCad;
  const capacity=Math.max(0,Math.min(displayAvailable,m.perTradeCapCad||0));
+ const policy=intradayRiskPolicy(a,m.session);
  const lock=activeIntradayLockout(a),locked=!!lock;
  const canRecord=live&&!locked&&(!!m.session||m.startEquityCad>0);
  root.innerHTML=`<div class="section-head section-head-compact"><div><div class="overline">0DTE · ${esc(fmtDate(m.asOf,true))}</div><h2>Quick entry & daily risk</h2></div><div class="intraday-trade-allowance${locked?' risk-allowance-locked':''}"><small>Available Risk for This Trade</small><strong class="${capacity<=0?'neg':''}">${locked?'LOCKED · <span>'+cad(capacity)+'</span>':cad(capacity)}</strong></div></div>
  ${prior?'<p class="neg">An expired position has not been reconciled. Resolve before taking new risk; recording actual fills is still allowed.</p>':''}
   ${locked?'<div class="intraday-lock-notice" role="status"><strong>SESSION LOCKED — NO NEW ENTRIES</strong><span>Manage existing positions only. New risk reopens automatically at '+esc(lockoutEndsLabel(lock))+'.</span></div>':''}
+ <form id="intradayCapForm" class="planner-cap-policy intraday-cap-policy" aria-label="0DTE risk allocation">
+ <label>Risk allocation <select name="allocation" aria-label="0DTE risk allocation policy"><option value="fixed" ${policy.mode==='fixed'?'selected':''}>Fixed per-trade cap</option><option value="pool" ${policy.mode==='pool'?'selected':''}>Flexible daily pool</option></select></label>
+ <label class="intraday-fixed-risk" ${policy.mode==='pool'?'hidden':''}>Fixed % of opening equity <input name="fixedRisk" type="number" min="0" max="99.9" step="0.1" value="${esc(policy.fixedPct)}" ${policy.mode==='pool'?'disabled':''} required></label>
+ <button type="submit" class="btn btn-outline">Save allocation</button>
+ <span class="planner-cap-policy-help" id="intradayAllocationStatus" aria-live="polite">${esc(intradayPolicyStatus(m))}${m.asOf!==today()?' · Editing portfolio defaults, not this historical date.':''}</span>
+ </form>
  <form id="intradayEntryForm" class="intraday-entry-form${locked?' entry-locked':''}"><div class="form-grid intraday-fields">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
  ${selectField('CALL / PUT','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
@@ -440,6 +458,15 @@ function renderIntradayPanel(m){
  $('intradayAttemptsPanel').innerHTML=`<div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3><span class="intraday-sort-hint">Most recent activity first</span></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?esc(z.qty)+'/'+esc(z.attemptEntryQty)+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR verified':'Pending IBKR sync'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button>${intradayHistoryButtons(p,true)}</div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}${undoneIntradayMarkup(m,true)}</div><p class="help-line">Undo / redo the last five manually recorded entry or exit actions per attempt. IBKR-verified executions are protected.</p>
  <section class="intraday-eod"><div><div class="overline">END OF DAY</div><h3>Reconcile IBKR executions</h3><p class="help-line">After your final trade, upload the complete session CSV to verify fills, prices, times and commissions. Matched executions update the existing attempt; ambiguous matches stay pending.</p></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import daily IBKR CSV</button></section>`;
+ const capForm=root.querySelector('#intradayCapForm'),capSelect=capForm.elements.namedItem('allocation'),fixedInput=capForm.elements.namedItem('fixedRisk');
+ capSelect.addEventListener('change',()=>{const flexible=capSelect.value==='pool';fixedInput.disabled=flexible;fixedInput.closest('label').hidden=flexible;});
+ capForm.addEventListener('submit',event=>{event.preventDefault();try{
+  if(account().id!==a.id||!isIntraday(account()))throw Error('Portfolio changed. Reopen the allocation control.');
+  const patch=intradayPolicyPatch(capSelect.value,fixedInput.value),current=calculateAccount(state,a.id,today());
+  const pending=!!current.session&&Number(current.session.perTradeRiskPct??a.perTradeRiskPct??1.5)!==patch.perTradeRiskPct;
+  Object.assign(a,patch);if(!save())return;render();
+  showToast(pending?'Allocation saved for future sessions; today’s frozen trade cap is unchanged.':'Risk allocation saved. Daily ceiling and existing risk unchanged.');
+ }catch(err){showToast(err.message);}});
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
  const preview=()=>{const d=values();intradayDrafts.set(key,d);const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
@@ -526,6 +553,8 @@ function renderOverview(m){
   const intra=m.intraday;
   $('intradayWorkstation').classList.toggle('intraday-mode',intra);
   $('intradayPanel').hidden=!intra;
+  $('intradayHeroRules').hidden=!intra;
+  $('intradayHeroRules').textContent=intra?intradayPolicyStatus(m):'';
   $('intradayAttemptsPanel').hidden=!intra;
   const goalTop=$('intradayGoalTop');
   const goalHtml=intra?intradayGoalMarkup(m,m.asOf===today()&&isSession(today(),state.customClosed)):'';
@@ -721,10 +750,11 @@ function renderHistory(m){
   return `<tr><td data-label="DATE"><time datetime="${esc(r.date)}" title="${esc(fmtDate(r.date,true))}">${esc(historyDate(r.date))}</time><div class="history-subnote">${esc(r.time||'')}</div></td><td data-label="OPTION / SIDE"><strong>${name}</strong><div class="history-side">${esc(r.action)} ${r.hasOverride?'· broker P/L':''}</div></td><td data-label="QTY">${esc(r.qty)}</td><td data-label="PREMIUM USD">${r.priceUsd===null?'--':money(r.priceUsd,2)}</td><td data-label="TP" class="history-level-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(p?.targetLevels||'')}">${p?mark(p.targetLevels):'--'}</div></td><td data-label="INVALIDATION" class="history-level-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(p?.underlyingInvalidation||'')}">${p?mark(p.underlyingInvalidation):'--'}</div></td><td data-label="THESIS / CATALYST" class="history-thesis-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(memo)}">${p?mark(memo,'Add thesis using Edit plan'):'--'}</div></td><td data-label="EXIT / REASON"><div class="history-cell-scroll" tabindex="0">${exitInfo}</div></td><td data-label="REALIZED CAD" class="${r.pnlCad===null?'':r.pnlCad>0?'pnl-pos':r.pnlCad<0?'pnl-neg':'pnl-zero'}">${r.pnlCad===null?'----':money(r.pnlCad)}</td><td data-label="RETURN %" title="Net realized P/L divided by allocated purchase cost of the contracts sold (fees included)" class="${r.returnPct===null||r.returnPct===undefined?'':r.returnPct>0?'pnl-pos':r.returnPct<0?'pnl-neg':'pnl-zero'}">${formattedReturn(r.returnPct)}</td><td data-label="REVIEW">${p?`<div class="history-actions"><button class="tiny-btn" type="button" data-action="edit-position" data-id="${esc(p.id)}">Edit plan</button><button class="tiny-btn" type="button" data-action="view-position" data-id="${esc(p.id)}">Details</button><button class="tiny-btn" type="button" data-action="export-trade" data-id="${esc(p.id)}" title="Download this one trade as JSON for GPT review">Export</button>${isIntraday(account())?'':`<button class="tiny-btn" type="button" data-action="add-note" data-id="${esc(p.id)}">+ Note</button>`}${r.action==='SELL'?`<button class="tiny-btn" type="button" data-action="edit-exit" data-id="${esc(p.id)}" data-tx="${esc(r.id)}">Exit details</button>`:''}</div>`:`<button class="tiny-btn" type="button" data-action="delete-adjustment" data-id="${esc(r.id)}">Archive</button>`}</td></tr>`;
  }).join('')}</tbody></table>`:'<div class="empty-inline">No executions yet. Import IBKR trades, add a position, or enter a historical result.</div>';
 }
-function renderSettings(a){const f=$('settingsForm');const tracked=calculateAccount(state,a.id,today());const fields={portfolioType:isIntraday(a)?'0dte':'swing',perTradeRiskPct:a.perTradeRiskPct??1.5,dailyGoalPct:a.dailyGoalPct||'',name:a.name,brokerAccountId:a.brokerAccountId||'',equityCad:tracked.currentEquityCad,riskPct:a.riskPct,window:a.window,stressPct:a.stressPct,roundStep:a.roundStep,mode:a.mode,fx:a.fx,ideaCapCad:a.ideaCapCad??'',ideaCapMode:a.ideaCapMode==='pool'?'pool':'fixed',buyFeePerContractUsd:ratePerContract(a,'BUY'),sellFeePerContractUsd:ratePerContract(a,'SELL')};
+function renderSettings(a){const f=$('settingsForm');const tracked=calculateAccount(state,a.id,today());const policy=intradayRiskPolicy(a,tracked.session);const fields={portfolioType:isIntraday(a)?'0dte':'swing',intradayCapMode:policy.mode,perTradeRiskPct:policy.fixedPct,dailyGoalPct:a.dailyGoalPct||'',name:a.name,brokerAccountId:a.brokerAccountId||'',equityCad:tracked.currentEquityCad,riskPct:a.riskPct,window:a.window,stressPct:a.stressPct,roundStep:a.roundStep,mode:a.mode,fx:a.fx,ideaCapCad:a.ideaCapCad??'',ideaCapMode:a.ideaCapMode==='pool'?'pool':'fixed',buyFeePerContractUsd:ratePerContract(a,'BUY'),sellFeePerContractUsd:ratePerContract(a,'SELL')};
  for(const [k,v] of Object.entries(fields)){const field=f.elements.namedItem(k);if(field)field.value=v;}
  $('equitySettingsInfo').textContent=`Calculated: ${cad(tracked.equityCheckpointCad)} checkpoint ${tracked.equityChangeCad>=0?'+':''}${money(tracked.equityChangeCad)} net realized P/L = ${cad(tracked.currentEquityCad)} now. Editing this figure creates a new dated checkpoint without resetting rolling losses. Exclude unrealized P/L from open positions when reconciling, or you may count it again when they close.`;
  updateModeSettings(f);
+ $('intradayRulesStatus').textContent=isIntraday(a)?intradayPolicyStatus(tracked)+' The first recorded entry freezes opening equity and both limits.':'Choose the 0DTE risk allocation and daily limit.';
  $('fxDescriptor').textContent=`1 USD = ${Number(a.fx).toFixed(4)} CAD`;
  $('fxSource').textContent=a.fxSource?`${a.fxSource}${a.fxDate?` (as of ${a.fxDate})`:''}`:'Manually set';
  renderInbox();updateBackupBadge();renderRiskBridgeSettings(a);
@@ -1915,7 +1945,7 @@ function addAccount(){const body=`<p class="modal-intro">Each portfolio gets its
  const type=form.elements.namedItem('portfolioType');const change=()=>{const intra=type.value==='0dte';form.elements.namedItem('stress').value=intra?40:70;form.elements.namedItem('perTradeRiskPct').closest('label').hidden=!intra;};type.addEventListener('change',change);change();
 }
 function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormData(f),a=account();try{
- const portfolioType=getText(d,'portfolioType')==='0dte'?'0dte':'swing';const perTradeRiskPct=requireRange(getText(d,'perTradeRiskPct')||'1.5',0,100,'Per trade risk');const dailyGoalPct=portfolioType==='0dte'?requireRange(getText(d,'dailyGoalPct')||'0',0,100,'Daily profit goal'):0;
+ const portfolioType=getText(d,'portfolioType')==='0dte'?'0dte':'swing';const tradePolicy=portfolioType==='0dte'?intradayPolicyPatch(getText(d,'intradayCapMode'),f.elements.namedItem('perTradeRiskPct').value):{perTradeRiskPct:a.perTradeRiskPct??1.5};const dailyGoalPct=portfolioType==='0dte'?requireRange(getText(d,'dailyGoalPct')||'0',0,100,'Daily profit goal'):0;
  if(isIntraday(a)!==(portfolioType==='0dte')&&(state.positions.some(p=>p.accountId===a.id)||a.intradaySessions?.length))throw Error('Create a new portfolio instead of changing the type of a portfolio with trading history.');
  const equityCad=requireRange(getText(d,'equityCad'),0,1e9,'Equity'),riskPct=requireRange(getText(d,'riskPct'),0,100,'Risk percentage'),window=Math.floor(requireRange(getText(d,'window'),1,30,'Window')),stressPct=requireRange(getText(d,'stressPct'),0,100,'Stress percentage'),fx=requireRange(getText(d,'fx'),.01,100,'FX');const step=requireRange(getText(d,'roundStep'),0,100,'Rounding');
  const name=getText(d,'name');if(!name)throw new Error('Account name is required.');const brokerAccountId=getText(d,'brokerAccountId').toUpperCase();if(brokerAccountId&&state.accounts.some(x=>x.id!==a.id&&x.brokerAccountId===brokerAccountId&&isIntraday(x)===(portfolioType==='0dte')))throw new Error('That IBKR account number is already mapped to another portfolio.');const buyFeePerContractUsd=requireRange(getText(d,'buyFeePerContractUsd'),0,1000,'Estimated buy fee per contract'),sellFeePerContractUsd=requireRange(getText(d,'sellFeePerContractUsd'),0,1000,'Estimated sell fee per contract');const oldFx=a.fx;
@@ -1931,10 +1961,12 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  const capValue=optional(getText(d,'ideaCapCad')),ideaCapMode=portfolioType==='0dte'||getText(d,'ideaCapMode')==='pool'?'pool':'fixed';
  if(capValue!==null&&(!Number.isFinite(capValue)||capValue<0||capValue>1e9))throw new Error('Set a valid optional per-idea cap in CAD.');
  if(ideaCapMode==='fixed'&&!(capValue>0))throw new Error('Enter a positive per-idea cap, or choose Flexible rolling pool.');
- Object.assign(a,{name,portfolioType,perTradeRiskPct,brokerAccountId,riskPct,window:portfolioType==='0dte'?1:window,stressPct,fx,roundStep:step,mode:getText(d,'mode')==='strict'?'strict':'stress',ideaCapCad:capValue,ideaCapMode,buyFeePerContractUsd,sellFeePerContractUsd});
+ Object.assign(a,{name,portfolioType,...tradePolicy,brokerAccountId,riskPct,window:portfolioType==='0dte'?1:window,stressPct,fx,roundStep:step,mode:getText(d,'mode')==='strict'?'strict':'stress',ideaCapCad:capValue,ideaCapMode,buyFeePerContractUsd,sellFeePerContractUsd});
  if(portfolioType==='0dte')a.dailyGoalPct=dailyGoalPct;
  if(fx!==oldFx){a.fxSource='Manually entered (broker rate if supplied)';a.fxDate='';}
- save();render();showToast(equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.');
+ if(!save())return;render();const effective=calculateAccount(state,a.id,today());
+ const deferred=isIntraday(a)&&intradayRiskPolicy(a,effective.session).pending;
+ showToast(deferred?'Rules saved for future sessions; today’s frozen risk limits remain in force.':equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.');
  }catch(err){showToast(err.message);}
 }
 async function refreshFx(){const btn=document.querySelector('[data-action="refresh-fx"]');btn.disabled=true;btn.textContent='Checking reference rate...';
@@ -2382,6 +2414,7 @@ $('planSortSelect')?.addEventListener('change',e=>{
 });
 $('settingsForm').addEventListener('submit',saveSettings);
 $('settingsForm').elements.namedItem('portfolioType')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
+ $('settingsForm').elements.namedItem('intradayCapMode')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
 $('cloudSignInForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('cloudSignIn');btn.disabled=true;
  try{await cloudController.signIn($('cloudEmail').value.trim());showToast('Check your email for the cloud sign-in link.');}
  catch(err){showToast(err.message||'Sign-in failed');}finally{btn.disabled=false;}});
