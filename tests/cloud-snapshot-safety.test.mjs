@@ -131,6 +131,7 @@ test('risk-sensitive flush sends confirmed local settings immediately without wa
  const prior=globalThis.localStorage,mem=new Map(),localStart=fixture();
  globalThis.localStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)};
  let local=clone(localStart),cloud={revision:20,state:clone(local)},writes=0,fail=false;
+ mem.set('swing-risk-desk:cloud-marker:v1',JSON.stringify({userId:'fixture',cloudRevision:20,localRevision:local.revision}));
  const client={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:clone(cloud),error:null})})})}),rpc:async(_,args)=>{writes++;if(fail)return {error:{code:'42501',message:'blocked'}};assert.equal(args.p_expected_revision,cloud.revision);cloud={revision:cloud.revision+1,state:clone(args.p_state)};return {data:cloud.revision,error:null};},auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:'fixture'}}}})}};
  try{
   const c=createCloudController({getState:()=>local,replaceState:s=>{local=s;},downloadBackup:()=>{},notify:()=>{},updateStatus:()=>{},clientOverride:client});
