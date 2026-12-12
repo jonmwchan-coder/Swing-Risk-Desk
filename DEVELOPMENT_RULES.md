@@ -1,5 +1,12 @@
 # Swing Risk Desk development rules
 
+## Pending v3.57 — themed linked Undo — Dec 12, 2026
+- Use the existing themed editor dialog for linked erroneous provisional Undo confirmation (not native browser confirm). Preserve explicit acknowledgement, current portfolio and exact position fingerprint recheck before invoking original applyIntradayHistory/save/rollback path; cancel or stale selection does not change accounting. Original archive, sync, duplicate and broker protection rules unchanged. Preserve prior pending receipt banner, donut thresholds and percent display. No production deployment or backend mutation authorized for these newly requested changes. Test and preview before release.
+
+## v3.57 — coordinated UX candidate, 2026-12-12
+- Capacity donut uses mint below 60%, yellow from 60% through 100%, red above 100% or a true over-budget zero-capacity condition. Existing open/loss track and financial calculations unchanged. Linked receipt uses independent fixed top banner with a 3-second auto-dismiss; existing per-owner receipt deduplication retained. Calculated planned loss display rounds to whole percent without changing stored precision or math.
+- Branch `feature/v3-57-execution-ux` based on 376c2d8c54f092a2bd6af866d473e4045cd6e623. Frontend only; no schema, integration backend or execution mutation. Manual provisional exits/synchronization require separate reviewed design and tests; existing history protections retained. Separate regression-audit branch remains unmerged. CI and preview verification required before authorized production release.
+
 ## Latest verified release — December 12, 2026 (America/Toronto)
 
 **IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** This checkpoint supersedes all older live/pending/blocked descriptions for the coordinated undo/Order Entry/Journal/Replay scope. No deployment hold or approved pending item from that scope remains.
