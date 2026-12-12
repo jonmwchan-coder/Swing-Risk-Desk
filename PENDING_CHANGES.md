@@ -1,7 +1,29 @@
 # Pending changes
 
-## Pending v3.56 — legacy linked undo recovery (Dec 12, 2026)
-Production remains v3.55. User reported repeated Desk Undo / edit / resubmit and a stranded review receipt; live read-only diagnosis found a legacy intradayUndo archive missing marketStateReturn, with original execution and account link retained. Add explicit, current-receipt recovery, not automatic risk release; protect stale archive merges and SQL saves. Companion Market State V29.2.1 pending. Added four-second visible-browser revision-only polling and full safe merge on change; no force reload. Protect a cloud-existing legacy tombstone from stale active tabs, without marking it returned automatically. User authorized coordinated release including new UI changes; release gates remain required. No private record data included. SQL migration and full Edge bundle must be tested and released together after explicit authorization, fresh backups, and paired QA. Do not repair live records by hand. Preserve all existing safeguards and risk calculations.
+## Latest verified release — December 12, 2026 (America/Toronto)
+
+**IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** This checkpoint supersedes all older live/pending/blocked descriptions for the coordinated undo/Order Entry/Journal/Replay scope. No deployment hold or approved pending item from that scope remains.
+
+| App | Functional main commit | Production deployment |
+| --- | --- | --- |
+| Market State **V29.2.1** | `7b3238cfe29c77189c38592ad16faa3c98517cea` (PR #24) | READY `dpl_DG6v2x3eZUyDdXFsHosNnzRQMhbZ`, https://k-market-state.vercel.app |
+| Swing Risk Desk **v3.56** | `1d88cbbfecc34ae92cc2b9d1c00993de8b65f6a6` (PR #44) | READY `dpl_7ZXamRcQtfvX7FhhLJqmiHokCdgC`, https://swing-risk-desk-vercel-v11.vercel.app |
+
+Both production aliases matched intended commits, HTTP 200 and correct version titles; six changed production assets/service workers matched Git source byte-for-byte. Final preview READY for exact reviewed candidates; merge trees identical to candidates. Immediate error/fatal runtime logs empty. Docs-only follow-up can change the deployed commit without a public version bump.
+
+- Market: stay in Order Entry after save, smooth scroll, remember live instrument per owner, prefer latest saved journal strike over old provisional receipt (verified broker evidence still wins); zero risk red donut with centered risk exceeded warning; hide redundant synchronizing copy while preserving unavailable/review protections.
+- Past-trade date/time and current-state override share one modal, save on Done/backdrop/Escape, no No Trade selector or separate past-state phase; retain historical provenance and live state/timers. Journal Notes directly archive historical records, dedicated entry/exit row and Replay/Edit/Archive; broker-linked archive is journal-only, with a three-second delayed confirmation. Raw imported broker executions stay available. Replay layout fits viewport; each host resizes on rotation/resize/tab restoration, preserving zoom behavior.
+- Desk: visible-browser revision-only poll every four seconds; pull/merge only when revision changes or local dirty state warrants. Explicit legacy return acknowledgement repairs an exact eligible missing marker without altering fill history; archived journals may explicitly undo eligible erroneous provisional submissions. Old unmarked undo and stale merges cannot silently release risk. Real broker fills/exits and risk math preserved.
+
+Backend migration `risk_bridge_v356_legacy_undo_recovery` applied; Edge `risk-bridge` ACTIVE version 4, all 16 files checked; RPC service_role only, anon/authenticated denied. Bridge enabled and one account mapping retained. Isolated SQL fixture passed (stale receipt, verified fill, exit, duplicate lineage, broker collision and other unresolved cases rejected; valid recovery preserves execution, and fixture rolled back). Desk source snapshot and all 3 receipts exact to pre-upgrade backup; Market's 3,773 pre-upgrade events and 793 candle chunks all preserved. No production test trade or historical record edited by release.
+
+QA: Market CI 48953103459 (18/18 regression, 11/11 linked-return, 2/2 paired, Chromium desktop/mobile including historical archive and tablet viewport). Desk CI 48951782059 (33/33 integration, 342/360 broad suite vs 341/359 prior baseline: same 18 pre-existing failures, zero new; PR general test reports those same 18). No physical iPad/Fold or authenticated end-to-end real trade mutation performed. Browser chart geometry was simulated in Chromium; verify physical iPad rotation and chart behavior in normal use.
+
+Recovery: private fresh database recovery schema `release_backup_20261212_v356` in each project, source/backup exact-match manifest; Desk 7 copied tables, prior 16 Edge source files and prior guard definition; Market 3 copied tables. These are in-database recovery copies, not fresh independent offsite exports. Previous independent release backups retained. Previous frontend rollback pins: Market `8a0f703a0b3f88c83062cf591e7c2544fca2ea3a` / `dpl_EeMkYC18X5tst8m62U8srcxrmZ1b`; Desk `dd902e1b1ae51ba5bda1648227c873f3042a6e08` / `dpl_DSct62nTSUNz6XMvz459uUcGGGRs`. Roll back code/backend without replacing newer trading data. Do not clear browser storage.
+
+Remaining operational check: previously archived 3900C Trade A was already returned before upgrade. The historical 6988C receipt lacking a return marker still requires explicit user confirmation of erroneous entry in the archived journal's Review / undo Desk submission action; never auto-release or edit real trade history. No new development authorization implied; ordinary future work remains commit-and-hold.
+
+## Prior release history (historical only)
 
 ## Authoritative completion checkpoint — December 12, 2026 (America/Toronto)
 
@@ -111,3 +133,4 @@ Production rollout authorized for the two implemented fixes (Max Loss USD wheel 
 - This establishes compatibility of the tested candidates, not deployment of the live service. No real trading data changed. Cross-project concurrency is not an absolute proof; fail closed on unknown evidence.
 - Complete backend bundle: retain current index.ts entrypoint (internal JWT verification; verify_jwt=false), and use exact Desk candidate lib/ files for ALL 15 reachable modules: risk-bridge-handler.mjs, linked-bridge.mjs, linked-revisions.mjs, linked-return.mjs, linked-entry.mjs, linked-broker.mjs, linked-daily-risk.mjs, intraday.mjs, linked-correction.mjs, risk.mjs, fees.mjs, planner-contract.mjs, calendar.mjs, ibkr.mjs, option-preview.mjs. Verified full dependency graph: no missing candidate imports. Live Edge differs in handler, intraday and daily-risk; linked-return is new. No live backend updates yet.
 - Remaining gates: fresh private verified backups of both apps (including local-only records), verified rollback pins and complete rollback assets, coordinated migrations/Edge/frontend release and live smoke. Do not ship partial dependency bundles or release before backup gate.
+
