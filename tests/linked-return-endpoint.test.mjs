@@ -81,12 +81,17 @@ test('mapping history and exit evidence are protected',()=>{
 });
 test('HTTP endpoint authenticates, verifies source and pending imports, and calls scoped return RPC',async()=>{
  const f=fixture(),desk='https://desk.test',market='https://market.test',origin='https://k-market-state.vercel.app';
- let brokerEvidence=false,pendingImport=false,returnCalls=0;
+ let brokerEvidence=false,pendingImport=false,rawImport=false,rawUnavailable=false,returnCalls=0;
  const reply=(v,status=200)=>({ok:status===200,status,json:async()=>v});
  const fetcher=async(url,opts)=>{
   if(url===market+'/auth/v1/user')return reply({id:marketId,role:'authenticated',is_anonymous:false});
   if(url.startsWith(market+'/rest/v1/trade_lab_events?')){
    const q=new URL(url).searchParams;assert.equal(opts.headers.apikey,'market-public');
+   if(q.get('select')?.includes('items:payload->items')){
+    assert.equal(q.get('payload->>broker'),'eq.IBKR');
+    if(rawUnavailable)return reply({},503);
+    return reply(rawImport?[{source_id:'raw-csv-only',account_label:'renamed account',items:[{account:'fixture',option:{underlying:'SPX',expiry:day,right:'C',strike:7050}}]}]:[]);
+   }
    if(q.get('select')?.startsWith('source_id:'))return reply(q.get('kind')==='eq.broker_import'&&pendingImport?[{source_id:'unacknowledged-import'}]:q.get('kind')==='eq.record'?[{source_id:record.id,entry:raw,notes:[]}]:[]);
    return reply([{payload:brokerEvidence?{...record,brokerMatch:{trade:{id:'real'}}}:record}]);
   }
@@ -105,6 +110,8 @@ test('HTTP endpoint authenticates, verifies source and pending imports, and call
  assert.equal((await handle(req(data,''))).status,401);
  brokerEvidence=true;assert.equal((await handle(req(data))).status,409);brokerEvidence=false;
  pendingImport=true;assert.equal((await handle(req(data))).status,409);pendingImport=false;
+ rawImport=true;assert.equal((await handle(req(data))).status,409);rawImport=false;
+ rawUnavailable=true;assert.equal((await handle(req(data))).status,503);rawUnavailable=false;
  assert.equal(returnCalls,0);
  const receipt=await (await handle(req({action:'receipt',accountKey:raw.accountKey,recordId:record.id}))).json();assert.equal(receipt.receipt.returnEligible,true);assert.equal(receipt.receipt.ledgerRevision,9);
  const response=await handle(req(data));assert.equal(response.status,200);const out=await response.json();assert.equal(out.receipt.status,'returned');assert.equal(out.receipt.returnId,'return-fixture');assert.equal(Object.hasOwn(out.receipt,'signature'),false);
