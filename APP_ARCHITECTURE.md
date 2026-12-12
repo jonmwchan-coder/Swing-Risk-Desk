@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.60 private cloud authentication (candidate)
+
+Existing Supabase user UUID remains the only ledger owner; email and Google are alternate identities. /api/cloud-config continues exposing only public client configuration, adding optional DESK_PRIVATE_OWNER_ID and DESK_GOOGLE_LOGIN_ENABLED. Google is disabled unless explicitly gated and UUID valid; when enabled Supabase JS uses PKCE and validates the existing owner with auth.getUser before reading or writing cloud data. Private mode refuses missing snapshots and wrong/unverified identities; auth epoch prevents stale callbacks and sync responses after account changes. Server RLS/owner-scoped RPCs remain the actual authorization boundary. Email OTP disallows signup and retains fallback; PKCE email link needs same browser/device. Preview is local-only. No database changes, local data encryption, or new data transfer. Template and manual setup runbook under supabase/auth-templates/.
+
 ## Regression infrastructure (maintenance candidate)
 
 The full Node suite exercises the ledger, risk, planning and reconciliation modules; linked integration runs independently and Chromium verifies actual desktop/mobile UI workflows with synthetic local state and no production network writes. Regression maintenance moves version assertions to a current-release invariant, freezes historical mock-browser fixture dates and adds missing browser globals/API mocks. Strict GitHub Actions checks run on all branch pushes and pull requests; the former historical failure-name allowance is removed. No live application architecture, database or calculation changes.

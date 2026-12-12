@@ -34,6 +34,17 @@ try{
   assert.equal(await evaluate('typeof document.getElementById("riskBridgeIssue").onclick === "function" || document.getElementById("riskBridgeSettings").hidden'),true);
  }
  assert.equal(await evaluate('!!document.getElementById("linkedReceiptBanner")&&getComputedStyle(document.getElementById("linkedReceiptBanner")).position==="fixed"'),true);
+ // Preview/offline cannot initiate OAuth or send email, but both choices remain readable.
+ await evaluate('document.querySelector("[data-tab=settings]").click();true');
+ await until('!document.getElementById("view-settings").hidden');
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  assert.equal(await evaluate('document.getElementById("cloudGoogleSignIn").textContent.trim()'), 'Continue with Google');
+  assert.equal(await evaluate('document.getElementById("cloudGoogleSignIn").disabled'),true);
+  assert.equal(await evaluate('document.getElementById("cloudSignIn").disabled'),true);
+  assert.equal(await evaluate('document.getElementById("cloudAuthChoices").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);
+ }
+ await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
  // All data and times below are synthetic, local-only.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const NativeDate=Date;class TestDate extends NativeDate{constructor(...a){super(...(a.length?a:[TestDate.now()]))}static now(){return Number(localStorage.getItem("qa-clock"))||NativeDate.now()}};window.Date=TestDate})()'});
  const day='2026-12-11',state={revision:1000,accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};

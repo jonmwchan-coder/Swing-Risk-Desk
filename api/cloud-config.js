@@ -8,5 +8,11 @@ export default function handler(req,res){
   const anonKey=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||'';
   if(req.method!=='GET'){res.status(405).json({error:'GET only'});return;}
   if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url)||!anonKey){res.status(503).json({error:'Supabase is not configured'});return;}
-  res.status(200).json({url,anonKey});
+  // Google is opt-in only and tied to the original Supabase owner UUID.
+  // UUID is an identifier, not an authorization secret. RLS/RPCs still enforce access.
+  const owner=(process.env.DESK_PRIVATE_OWNER_ID||'').trim();
+  const privateOwnerId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(owner)?owner.toLowerCase():null;
+  if(owner&&!privateOwnerId){res.status(503).json({error:'Private owner configuration is invalid'});return;}
+  const googleEnabled=process.env.DESK_GOOGLE_LOGIN_ENABLED==='true'&&!!privateOwnerId;
+  res.status(200).json({url,anonKey,privateOwnerId,googleEnabled});
 }
