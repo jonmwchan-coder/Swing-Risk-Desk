@@ -470,7 +470,8 @@ function renderIntradayPanel(m,actual=m){
  capForm.addEventListener('submit',event=>{event.preventDefault();try{
   if(account().id!==a.id||!isIntraday(account()))throw Error('Portfolio changed. Reopen the allocation control.');
   const patch=intradayPolicyPatch(capSelect.value,fixedInput.value),editClock=freezeBeforeIntradayRuleEdit(state,a.id,patch);
-  Object.assign(a,patch);if(!save())return;if(asOfOverride===editClock.day&&editClock.planningDay!==editClock.day)asOfOverride=null;render();
+  const changed=Number(a.perTradeRiskPct??1.5)!==patch.perTradeRiskPct;
+  Object.assign(a,patch);if(!save())return;if(changed&&!editClock.marketOpen)asOfOverride=null;render();
   const effective=calculateAccount(state,a.id,editClock.planningDay);
   const pending=intradayRiskPolicy(a,effective.session).pending;
   showToast(pending?'Allocation saved; effective '+fmtDate(editClock.nextSession,true)+'. Current session cap unchanged.':'Risk allocation saved. Daily ceiling and existing risk unchanged.');
@@ -1966,6 +1967,7 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  const capValue=optional(getText(d,'ideaCapCad')),ideaCapMode=portfolioType==='0dte'||getText(d,'ideaCapMode')==='pool'?'pool':'fixed';
  if(capValue!==null&&(!Number.isFinite(capValue)||capValue<0||capValue>1e9))throw new Error('Set a valid optional per-idea cap in CAD.');
  if(ideaCapMode==='fixed'&&!(capValue>0))throw new Error('Enter a positive per-idea cap, or choose Flexible rolling pool.');
+ const riskRulesChanged=Number(a.riskPct??3)!==riskPct||Number(a.perTradeRiskPct??1.5)!==tradePolicy.perTradeRiskPct;
  const editClock=portfolioType==='0dte'&&isIntraday(a)?freezeBeforeIntradayRuleEdit(state,a.id,{riskPct,...tradePolicy}):null;
  if(equityRebased){
    a.equityCheckpoints??=[];
@@ -1976,7 +1978,7 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  Object.assign(a,{name,portfolioType,...tradePolicy,brokerAccountId,riskPct,window:portfolioType==='0dte'?1:window,stressPct,fx,roundStep:step,mode:getText(d,'mode')==='strict'?'strict':'stress',ideaCapCad:capValue,ideaCapMode,buyFeePerContractUsd,sellFeePerContractUsd});
  if(portfolioType==='0dte')a.dailyGoalPct=dailyGoalPct;
  if(fx!==oldFx){a.fxSource='Manually entered (broker rate if supplied)';a.fxDate='';}
- if(!save())return;if(editClock&&asOfOverride===editClock.day&&editClock.planningDay!==editClock.day)asOfOverride=null;render();const effective=isIntraday(a)?intradayPlanningMetrics(state,a.id):null;
+ if(!save())return;if(editClock&&riskRulesChanged&&!editClock.marketOpen)asOfOverride=null;render();const effective=isIntraday(a)?intradayPlanningMetrics(state,a.id):null;
  const deferred=effective&&intradayRiskPolicy(a,effective.session).pending;
  showToast(deferred?'Rules saved; effective '+fmtDate(editClock?.nextSession||nextSession(today(),state.customClosed),true)+'. Current session limits unchanged.':equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.');
  }catch(err){showToast(err.message);}

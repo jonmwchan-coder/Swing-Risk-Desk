@@ -43,7 +43,9 @@ try{
  await budget('105.00');await allowance('52.50');
  await mode('pool');await allowance('105.00');
  assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).accounts[0].fixedPerTradeRiskPct'),1.5);
+ await evaluate('(()=>{const d=document.getElementById("asOfDate");d.value="2026-12-11";d.dispatchEvent(new Event("change"));return true})()');
  await daily('4');await budget('140.00');await dashboard();await allowance('140.00');
+ assert.match(await evaluate('document.getElementById("heroSubtitle").textContent'),/Next session/);
  await mode('fixed');await allowance('52.50');
  // Monday live, no entry yet: saving a new risk limit must freeze old rules.
  state.revision=2000;
