@@ -5,6 +5,7 @@ on:
       - "feature/market-state-0dte-bridge-v3.53"
       - "feature/v3-54-linked-trade-corrections"
       - "feature/v3-55-safe-linked-return"
+      - "feature/v3-56-linked-undo-recovery"
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +21,7 @@ jobs:
       - name: Run regression suite against verified production baseline
         run: |
           node --version
-          git worktree add --detach /tmp/desk-baseline 20bffb424cc2702085067fff82a0b93654ba02d3
+          git worktree add --detach /tmp/desk-baseline dd902e1b1ae51ba5bda1648227c873f3042a6e08
           (cd /tmp/desk-baseline && node --test tests/*.test.mjs > /tmp/desk-baseline.tap 2>&1) || true
           node --test tests/*.test.mjs > /tmp/desk-candidate.tap 2>&1 || true
           node --input-type=module <<'JS'

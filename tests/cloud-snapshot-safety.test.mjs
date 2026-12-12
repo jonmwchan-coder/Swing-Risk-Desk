@@ -111,3 +111,18 @@ test('newer exit annotation edits sync without altering fills or allowing stale 
  assert.equal(staleDesktop.next.positions[0].exits[0].notes,'Updated on mobile');
  assert.equal(staleDesktop.changed,false);
 });
+
+test('background revision check imports a newly accepted cloud position without a manual browser reload',async()=>{
+ const oldLocalStorage=globalThis.localStorage,mem=new Map();
+ let local=fixture(),cloud={revision:14,state:fixture()},reads=[],writes=0;
+ mem.set('swing-risk-desk:cloud-marker:v1',JSON.stringify({userId:'fixture',cloudRevision:14,localRevision:local.revision}));
+ globalThis.localStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)};
+ const client={from:()=>({select:fields=>({eq:()=>({maybeSingle:async()=>{reads.push(fields);return {data:fields==='revision'?{revision:cloud.revision}:clone(cloud),error:null};}})})}),rpc:async()=>{writes++;throw Error('Read-only check must not write');},auth:{onAuthStateChange:()=>{},getSession:async()=>({data:{session:{user:{id:'fixture'}}}})}};
+ try{
+  const c=createCloudController({getState:()=>local,replaceState:s=>{local=s;},downloadBackup:()=>{},notify:()=>{},updateStatus:()=>{},clientOverride:client});
+  await c.configure();reads=[];await c.syncNow(true);assert.deepEqual(reads,['revision']);
+  const newPosition=clone(cloud.state.positions[0]);newPosition.id='new-market-position';newPosition.ticker='QQQ';newPosition.externalId='market-state:v1:fixture:trade-a';newPosition.source='Market State 0DTE provisional';newPosition.fills=[{...newPosition.fills[0],id:'new-fill'}];newPosition.exits=[];newPosition.journalEntries=[];newPosition.planHistory=[];
+  cloud.state.positions.push(newPosition);cloud.state.revision++;cloud.revision++;reads=[];
+  await c.syncNow(true);assert.equal(local.positions.some(p=>p.id===newPosition.id),true);assert.deepEqual(reads,['revision','revision,state,updated_at']);assert.equal(writes,0);
+ }finally{if(oldLocalStorage===undefined)delete globalThis.localStorage;else globalThis.localStorage=oldLocalStorage;}
+});
