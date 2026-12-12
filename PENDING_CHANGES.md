@@ -1,11 +1,27 @@
 # Pending changes
 
-## Pending v3.57 — themed linked Undo — Dec 12, 2026
-- Use the existing themed editor dialog for linked erroneous provisional Undo confirmation (not native browser confirm). Preserve explicit acknowledgement, current portfolio and exact position fingerprint recheck before invoking original applyIntradayHistory/save/rollback path; cancel or stale selection does not change accounting. Original archive, sync, duplicate and broker protection rules unchanged. Preserve prior pending receipt banner, donut thresholds and percent display. No production deployment or backend mutation authorized for these newly requested changes. Test and preview before release.
+## Verified coordinated production release — December 12, 2026
 
-## v3.57 — coordinated UX candidate, 2026-12-12
-- Capacity donut uses mint below 60%, yellow from 60% through 100%, red above 100% or a true over-budget zero-capacity condition. Existing open/loss track and financial calculations unchanged. Linked receipt uses independent fixed top banner with a 3-second auto-dismiss; existing per-owner receipt deduplication retained. Calculated planned loss display rounds to whole percent without changing stored precision or math.
-- Branch `feature/v3-57-execution-ux` based on 376c2d8c54f092a2bd6af866d473e4045cd6e623. Frontend only; no schema, integration backend or execution mutation. Manual provisional exits/synchronization require separate reviewed design and tests; existing history protections retained. Separate regression-audit branch remains unmerged. CI and preview verification required before authorized production release.
+**IMPLEMENTED, COMMITTED, VERIFIED AND DEPLOYED.** Supersedes earlier V29.2.5/v3.57 pending/hold descriptions; all authorized UX changes in this scope are live.
+
+| Application | Functional main commit | Production deployment |
+| --- | --- | --- |
+| Market State V29.2.5 | `e0c2b37bb161d23623898a4f8ecc14eea6bcd2dc` (PR #32) | READY `dpl_CkUFeQPRY9yAJgn5cMYPZUgx3Jrv` — https://k-market-state.vercel.app |
+| Swing Risk Desk v3.57 | `5560d7b211d439e0f70ab1428a70d0b2ca471378` (PR #46) | READY `dpl_9Ty9vtmXbgQoTEbgCQa1BxgVD44q` — https://swing-risk-desk-vercel-v11.vercel.app |
+
+- Market: explicit Anticipatory 2B defaults Entry basis to Anticipatory entry; Confirmed 2B defaults to Qualified retest and retains existing Leg reversal thesis. Manual override remains possible. Legacy 2B, deselect/manual override, direction changes, historical loading and immutable records preserved; no automatic inference of verified triggers.
+- Single centered QTY wheel, default three integer digits (larger existing quantities retained), outside dismissal saves; extra-next-contract USD beside quantity; red read-only stress USD; centered CAD overage is advisory only with existing fee/FX/reserve and binding daily/per-trade limit. Locked/unverified stays nonnumeric. Auto reset and sizing-edit rules unchanged. Mobile swipe fills purple while dragging and springs back on release; complete swipe confirms/enables explicit submit; incomplete or canceled swipe does not. Editing execution details resets confirmation; desktop checkbox retained; no forced keyboard.
+- Immediate risk fetch on 0DTE/account/Order Entry entry and Cloud authentication-ready, fresh Desk-reported amount displayed during receipt verification as explicitly unverified, not spendable. Retain owner/account scope, stale/offline/unknown protections and advisory-only calculation. Accepted/closed record shows disabled Submitted to Swing Desk; returned receipt enables Resubmit. Acknowledged returned record allows Archive returned journal, no second risk release. Active eligible record may archive + undo; protected or unavailable record is journal-only, Desk unchanged. Recheck receipts before submitting/archiving; preserve broker verification and legacy recovery restrictions.
+- Desk: capacity donut mint below 60%, yellow 60–100% inclusive, red above 100% or true zero-capacity overrun; financial calculation and open/loss track unchanged. Sticky receipt confirmation dismisses after three seconds with per-owner deduplication; rounded planned-loss display only. Themed linked Undo confirms and rechecks current portfolio/exact position fingerprint before original applyIntradayHistory/save/rollback; cancel or stale selection cannot change accounting.
+- QA: Market Actions 49001230954 (19/19 regression, 12/12 linked-trade, 4/4 paired integration, desktop/mobile Chromium); Desk 49000516503 (33/33 integration, 346/364 broad suite vs 342/360 baseline, same 18 pre-existing failures, zero new; desktop/mobile Chromium). Both domains matched intended merge commits and READY; HTML, service workers and all nine changed JS/CSS assets returned HTTP 200 and byte-for-byte Git matches. Immediate production error/fatal scans returned no entries.
+- No schema/backend or production record mutation; financial math unchanged. Prior backups retained, no new database backup taken for frontend-only release. Physical iPad/Fold and authenticated real trades not tested; verify during normal use. Roll back frontend code without replacing current data.
+
+## Outstanding separate work — not released
+
+- Provisional manual exit / two-way reconciliation remains design-only. Desk owns exit accounting; match provisional exits to broker evidence without duplicates; protect partial exits, losses, lockouts, conflicts, and audit lineage. No permission to weaken verified execution or history protections.
+- Separate Desk regression-audit branch remains unmerged pending separate approval; 18 baseline failures remain. No other authorized pending changes identified within this release scope.
+
+Functional rollback commit for this repository: `376c2d8c54f092a2bd6af866d473e4045cd6e623`. Documentation-only follow-up may change deployment SHA without public version change.
 
 ## Latest verified release — December 12, 2026 (America/Toronto)
 
