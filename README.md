@@ -1,3 +1,9 @@
+## v3.54 — Linked execution corrections and 0DTE journal ownership (release candidate)
+
+- Market State retains the original trade and journal; corrections use an immutable revision, with the erroneous provisional desk position superseded and archived. Verified fills and prior exits are protected. Same linked portfolio and ET session only; account/session changes require reconciliation. Unchanged returns restore the current revision. 
+- 0DTE notes belong to Market State; remove note-writing controls from Desk intraday views without deleting old annotations. Swing notes remain editable.
+- Pending release: coordinated SQL/Edge and both UI releases, fresh verified backups and regression tests required. See PENDING_CHANGES.md.
+
 ## v3.52 — 0DTE exit notes layout (2026-12-11)
 
 - Place the optional exit notes textarea within the existing responsive modal grid. No ledger, risk, sync or schema changes.

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - "feature/market-state-0dte-bridge-v3.53"
+      - "feature/v3-54-linked-trade-corrections"
   workflow_dispatch:
 permissions:
   contents: read
