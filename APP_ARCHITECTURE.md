@@ -2,7 +2,7 @@
 
 ## Current release state — December 12, 2026
 
-Verified live **v3.54**: Git `20bffb424cc2702085067fff82a0b93654ba02d3`, READY `dpl_FZ4y2Tvq6sKof7wHBbyZVqyfxHUM`, https://swing-risk-desk-vercel-v11.vercel.app. Pending **v3.55**: branch `feature/v3-55-safe-linked-return`, candidate `3d84a5d36e9b59544894d94998bcbe14ac1736e9`, READY preview `dpl_3gtN7qisDHiKGgubTdcmfiieELL6`. See PENDING_CHANGES.md for the coordinated Market State V29.2 release and exact next step; no production upgrade is claimed at this checkpoint.
+Verified live **v3.55**: main `efd6d4001f89a153ca2e93ca9165c40c0a0ae656` (PR #42), READY production `dpl_GjU7noqgKLgSLbWYusQFDCYEwu2i`, https://swing-risk-desk-vercel-v11.vercel.app; alias and HTTP 200/v3.55 title verified. Coordinated Market State **V29.2** is live at `fe5b804757a2fceafefb826dace4a3d31d5d81b4` / `dpl_5HAw4xhSJPJSrNTAKEDqV3j1RH8b`. The full scope is released; PENDING_CHANGES.md holds evidence and limitations. These are functional-release pins; later docs-only commits can change current main/deployment with no public version bump.
 
 ## Runtime and responsibilities
 
@@ -21,7 +21,7 @@ Static HTML/CSS and JavaScript modules, with Vercel read-only market/config endp
 | `server/risk-bridge-edge-entry.ts` | Existing Edge entrypoint configuration; server-side credentials only, internal JWT verification |
 | `sql/risk-bridge-*.sql`, `supabase/*.sql` | Versioned narrow RPC/schema/history protections and snapshot synchronization contracts |
 | `api/*.js` | Existing option/FX data and public cloud-configuration endpoints; provider/admin secrets stay server-side |
-| `sw.js`, `manifest.webmanifest` | Existing offline shell/PWA update behavior; candidate cache identifies v3.55 |
+| `sw.js`, `manifest.webmanifest` | Existing offline shell/PWA update behavior; released cache identifies v3.55 |
 
 ## Calculation invariants
 
@@ -41,13 +41,13 @@ Swing risk uses the configured trading-session window (default five), including 
 
 ## Complete Edge deployment closure
 
-Deploy the preserved `index.ts` plus all 15 candidate `lib/` modules: `risk-bridge-handler.mjs`, `linked-bridge.mjs`, `linked-revisions.mjs`, `linked-return.mjs`, `linked-entry.mjs`, `linked-broker.mjs`, `linked-daily-risk.mjs`, `intraday.mjs`, `linked-correction.mjs`, `risk.mjs`, `fees.mjs`, `planner-contract.mjs`, `calendar.mjs`, `ibkr.mjs`, `option-preview.mjs`. Retain the existing internal JWT validation and platform `verify_jwt=false` setting. Verify deployed file contents against the exact reviewed bundle. Candidate migrations are the return RPC and execution-history guard; preserve existing data and service-only RPC permissions. Never apply a partial module upgrade.
+Deployed Edge `risk-bridge` is ACTIVE version 3: preserved `index.ts` plus all 15 reviewed `lib/` modules: `risk-bridge-handler.mjs`, `linked-bridge.mjs`, `linked-revisions.mjs`, `linked-return.mjs`, `linked-entry.mjs`, `linked-broker.mjs`, `linked-daily-risk.mjs`, `intraday.mjs`, `linked-correction.mjs`, `risk.mjs`, `fees.mjs`, `planner-contract.mjs`, `calendar.mjs`, `ibkr.mjs`, `option-preview.mjs`. Retain the existing internal JWT validation and platform `verify_jwt=false` setting. All 16 deployed files match the reviewed bundle byte-for-byte. Migration `risk_bridge_v355_safe_return_execution_protection` applied the return RPC and execution-history guard; SQL function source hashes match the candidate and return RPC is service-role-only. Existing data/permissions are preserved. Never apply a partial module upgrade.
 
 ## Backup, rollout and rollback
 
-PENDING_CHANGES.md holds the paired frontend rollback pins and required execution order. Earlier private schema `release_backup_20261212_v355` contains previous Edge files (15 including its entrypoint), 13 SQL definitions/ACLs, and protected server snapshots; same-project copies supplement independent export backups. Fresh independent cloud backups and browser-local exports are being verified before this release. Do not publish backup contents, secrets or private record identifiers in source control.
+PENDING_CHANGES.md holds the paired frontend rollback pins and required execution order. Earlier private schema `release_backup_20261212_v355` contains previous Edge files (15 including its entrypoint), 13 SQL definitions/ACLs, and protected server snapshots; same-project copies supplement independent export backups. Independent private cloud archive read-back/SHA-256 checks passed; browser full-backup downloads completed from both Desk tabs/current Market and a verified Market checkpoint. Browser file paths were not exposed, so host-side inspection/checksums of those files are not claimed. Do not publish backup contents, secrets or private record identifiers in source control.
 
-Disable bridge during backend change, apply reviewed additive SQL, deploy/verify the full Edge closure, release both frontends, verify exact production aliases and read-only behavior, then restore intended activation after account-mapping checks. If recovery is required, disable bridge and roll back code first. Never overwrite newer executions, notes, reserves, realized losses or lockouts with an old backup; reconcile later activity first. Browser storage must remain intact.
+The release disabled the bridge, applied reviewed SQL/full Edge closure, verified both frontend releases and account/data invariants, then restored original enabled=true. Desk snapshot rows/revisions and earlier Market events/candles remain preserved. Future upgrades must follow the same coordinated order. If recovery is required, disable bridge and roll back code first. Never overwrite newer executions, notes, reserves, realized losses or lockouts with an old backup; reconcile later activity first. Browser storage must remain intact.
 
 ## Verification boundaries
 
