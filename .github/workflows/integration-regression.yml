@@ -34,7 +34,12 @@ jobs:
           console.log('BASELINE',counts(base),[...b]);
           console.log('CANDIDATE',counts(candidate),[...c]);
           console.log('NEW FAILURES',fresh);
-          if(fresh.length)process.exit(1);
+          if(fresh.length){
+            for(const block of candidate.split(/(?=^# Subtest: )/m)){
+              if(fresh.some(name=>block.split('\n').some(l=>l.replace(/^not ok \d+ - /,'')===name&&l.startsWith('not ok '))))console.log(block.slice(0,14000));
+            }
+            process.exit(1);
+          }
           JS
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
