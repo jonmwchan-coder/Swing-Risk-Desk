@@ -1,9 +1,8 @@
 # Pending changes
 
-## v3.58 candidate — 0DTE risk settings clarity and allocation control (not released)
+## v3.58 — approved for deployment, verification pending
 
-User reported that saving the daily loss percentage did not change the dashboard and the per-trade risk selector was missing. Confirmed v3.57 freezes daily and per-trade percentages on the first recorded entry. Candidate adds effective-versus-saved rule disclosure to the dashboard and settings, and explicit fixed-per-trade/flexible-daily-pool controls in both. Pre-entry changes recalculate immediately; frozen sessions retain the original limits; changes are saved for future sessions. An intentional current-session override would change an existing discipline rule and requires separate approval. No production deployment or record mutation authorized. New tests cover the existing bridge, frozen/next-session limits, safe cloud persistence, and Chromium UI; verification pending CI.
-
+User explicitly approved deployment and clarified that daily loss limit edits during regular market hours take effect next trading day; outside hours they update the upcoming-session preview immediately. Desk follows its established Eastern cash-session calendar (9:30–16:00, scheduled early close, holidays/custom closures). Fixed per-trade/flexible daily pool is a dropdown, with the fixed percentage remembered. Both limit edits during trading hours preserve the current session: when no trade has started it, capture the original session equity/limits before updating defaults, using the existing additive CAS sync. No retroactive change to locked sessions, existing risk, positions, fees, IBKR verification or lockouts. After close/weekends the dashboard and quick size estimate show clearly labeled upcoming-session risk; completed session history and open exposure remain accessible, and actual entry recording requires the current session view. Existing linked bridge continues to read the same numeric account settings and session snapshots; no backend migration needed. After-hours linked API remains calendar-date scoped; the Desk preview is not a spendable live quote. Candidate verification pending.
 
 ## Verified coordinated production release — December 12, 2026
 

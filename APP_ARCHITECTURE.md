@@ -1,9 +1,8 @@
 # Swing Risk Desk — architecture and data-safety map
 
-## v3.58 candidate — 0DTE allocation UI (not released)
+## v3.58 — market-hours risk rule scheduling
 
-The UI represents flexible daily pool through the existing `perTradeRiskPct=100` setting, nonbinding against a daily percentage at most 100. `fixedPerTradeRiskPct` is optional remembered UI preference, included in safe cloud account-setting reconciliation; older clients and the deployed bridge continue using the established numeric cap. `calculateAccount` and session snapshot format remain unchanged. Quick Entry reads the effective snapshot or saved defaults, never an independent budget. Current-session snapshot remains immutable.
-
+User explicitly approved deployment and clarified that daily loss limit edits during regular market hours take effect next trading day; outside hours they update the upcoming-session preview immediately. Desk follows its established Eastern cash-session calendar (9:30–16:00, scheduled early close, holidays/custom closures). Fixed per-trade/flexible daily pool is a dropdown, with the fixed percentage remembered. Both limit edits during trading hours preserve the current session: when no trade has started it, capture the original session equity/limits before updating defaults, using the existing additive CAS sync. No retroactive change to locked sessions, existing risk, positions, fees, IBKR verification or lockouts. After close/weekends the dashboard and quick size estimate show clearly labeled upcoming-session risk; completed session history and open exposure remain accessible, and actual entry recording requires the current session view. Existing linked bridge continues to read the same numeric account settings and session snapshots; no backend migration needed. After-hours linked API remains calendar-date scoped; the Desk preview is not a spendable live quote. Candidate verification pending.
 
 ## Verified coordinated production release — December 12, 2026
 

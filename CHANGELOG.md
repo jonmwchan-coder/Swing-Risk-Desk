@@ -1,10 +1,8 @@
 # Swing Risk Desk — production release history
 
-## v3.58 — candidate, not released
+## v3.58 — market-hours 0DTE risk settings and allocation dropdown
 
-- 0DTE Quick Entry and portfolio settings expose Fixed per-trade cap / Flexible daily pool. The fixed percentage is remembered; flexible mode uses the existing nonbinding 100%-of-opening-equity per-trade cap, always constrained by remaining daily risk.
-- Dashboard and settings disclose effective dated daily/per-trade rules and future saved defaults when a session is frozen. No change to ledger, lockouts, opening-equity snapshot, loss accounting, or linked execution behavior. Pending tests/release approval.
-
+User explicitly approved deployment and clarified that daily loss limit edits during regular market hours take effect next trading day; outside hours they update the upcoming-session preview immediately. Desk follows its established Eastern cash-session calendar (9:30–16:00, scheduled early close, holidays/custom closures). Fixed per-trade/flexible daily pool is a dropdown, with the fixed percentage remembered. Both limit edits during trading hours preserve the current session: when no trade has started it, capture the original session equity/limits before updating defaults, using the existing additive CAS sync. No retroactive change to locked sessions, existing risk, positions, fees, IBKR verification or lockouts. After close/weekends the dashboard and quick size estimate show clearly labeled upcoming-session risk; completed session history and open exposure remain accessible, and actual entry recording requires the current session view. Existing linked bridge continues to read the same numeric account settings and session snapshots; no backend migration needed. After-hours linked API remains calendar-date scoped; the Desk preview is not a spendable live quote. Candidate verification pending.
 
 ## Verified coordinated production release — December 12, 2026
 

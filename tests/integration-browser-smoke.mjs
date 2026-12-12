@@ -16,7 +16,7 @@ try{
  ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
  await new Promise((ok,bad)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',bad,{once:true});});
  ws.addEventListener('message',e=>{const x=JSON.parse(e.data);if(x.id&&jobs.has(x.id)){const {ok,bad}=jobs.get(x.id);jobs.delete(x.id);x.error?bad(Error(x.error.message)):ok(x.result);}if(x.method==='Runtime.exceptionThrown')exceptions.push(x.params.exceptionDetails?.exception?.description||x.params.exceptionDetails?.text||'Unhandled browser exception');});
- const send=(method,params={})=>new Promise((ok,bad)=>{const id=++seq;jobs.set(id,{ok,bad});ws.send(JSON.stringify({id,method,params}));});
+ const send=(method,params={})=>new Promise((ok,bad)=>{const id=++seq;const timeout=setTimeout(()=>{jobs.delete(id);bad(Error('CDP timeout: '+method));},10000);jobs.set(id,{ok:v=>{clearTimeout(timeout);ok(v)},bad:e=>{clearTimeout(timeout);bad(e)}});ws.send(JSON.stringify({id,method,params}));});
  await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setBlockedURLs',{urls:['https://*','http://*.com/*','http://*.co/*']});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  await send('Page.navigate',{url:'http://127.0.0.1:8765/'});
@@ -29,29 +29,35 @@ try{
   assert.equal(await evaluate('typeof document.getElementById("riskBridgeIssue").onclick === "function" || document.getElementById("riskBridgeSettings").hidden'),true);
  }
  assert.equal(await evaluate('!!document.getElementById("linkedReceiptBanner")&&getComputedStyle(document.getElementById("linkedReceiptBanner")).position==="fixed"'),true);
- // Seed a separate, synthetic 0DTE portfolio. No real account or network writes.
- const day=await evaluate('new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())');
- const state={accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};
- await evaluate('localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(state))+');localStorage.setItem("swing-risk-desk:last-portfolio:v1","day-test");true');
- await send('Page.reload',{ignoreCache:true});
- await until('!!document.getElementById("intradayCapForm")');
- assert.match(await evaluate('document.getElementById("availableBig").textContent'),/105\.00/);
- assert.match(await evaluate('document.querySelector(".intraday-trade-allowance strong").textContent'),/52\.50/);
- await evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value="pool";f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
- await until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes("105.00")');
+ // All data and times below are synthetic, local-only.
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const NativeDate=Date;class TestDate extends NativeDate{constructor(...a){super(...(a.length?a:[TestDate.now()]))}static now(){return Number(localStorage.getItem("qa-clock"))||NativeDate.now()}};window.Date=TestDate})()'});
+ const day='2026-12-11',state={revision:1000,accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};
+ const seed=async(stamp,fixture)=>{await evaluate('localStorage.setItem("qa-clock",'+JSON.stringify(String(Date.parse(stamp)))+');localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(fixture))+');localStorage.setItem("swing-risk-desk:last-portfolio:v1","day-test");true');await send('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayCapForm")');};
+ const mode=async value=>evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value='+JSON.stringify(value)+';f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
+ const daily=async value=>evaluate('(()=>{document.querySelector("[data-tab=settings]").click();const f=document.getElementById("settingsForm");f.elements.riskPct.value='+JSON.stringify(value)+';f.requestSubmit();return true})()');
+ const dashboard=()=>evaluate('document.querySelector("[data-tab=dashboard]").click();true');
+ const budget=async value=>until('document.getElementById("availableBig")?.textContent.includes('+JSON.stringify(value)+')');
+ const allowance=async value=>until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes('+JSON.stringify(value)+')');
+ // Saturday: preview Monday, dropdown and daily limit update immediately.
+ await seed('2026-12-12T17:00:00Z',state);
+ await budget('105.00');await allowance('52.50');
+ await mode('pool');await allowance('105.00');
  assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).accounts[0].fixedPerTradeRiskPct'),1.5);
- await evaluate('(()=>{document.querySelector("[data-tab=settings]").click();const f=document.getElementById("settingsForm");f.elements.riskPct.value="4";f.requestSubmit();return true})()');
- await until('document.getElementById("availableBig")?.textContent.includes("140.00")');
- assert.match(await evaluate('document.querySelector(".intraday-trade-allowance strong").textContent'),/140\.00/);
- await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
- await evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value="fixed";f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
- await until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes("52.50")');
- // Frozen snapshot must still win, and the UI must disclose saved future rules.
- state.accounts[0].intradaySessions=[{date:day,equityCad:3500,riskPct:3,perTradeRiskPct:1.5}];state.accounts[0].riskPct=4;
- await evaluate('localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(state))+');true');
- await send('Page.reload',{ignoreCache:true});
- await until('document.getElementById("intradayHeroRules")?.textContent.includes("Saved for future sessions")');
- assert.match(await evaluate('document.getElementById("availableBig").textContent'),/105\.00/);
+ await daily('4');await budget('140.00');await dashboard();await allowance('140.00');
+ await mode('fixed');await allowance('52.50');
+ // Monday live, no entry yet: saving a new risk limit must freeze old rules.
+ state.revision=2000;
+ await seed('2026-12-14T15:00:00Z',state);
+ await daily('4');await budget('105.00');
+ assert.match(await evaluate('document.getElementById("intradayRulesStatus").textContent'),/Saved for future sessions/);
+ assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).accounts[0].intradaySessions[0].riskPct'),3);
+ await dashboard();await mode('pool');await allowance('52.50');
+ // Same Monday after close: preview applies saved 4%, flexible; completed view stays at 3%.
+ await evaluate('localStorage.setItem("qa-clock",String(Date.parse("2026-12-14T21:00:00Z")));true');
+ await budget('140.00');await allowance('140.00');
+ assert.match(await evaluate('document.getElementById("heroSubtitle").textContent'),/Next session/);
+ await evaluate('document.querySelector("[data-action=view-completed-intraday]").click();true');await budget('105.00');await allowance('52.50');
+ await evaluate('document.querySelector("[data-action=today]").click();true');await budget('140.00');
  for(const width of [1280,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});assert.equal(await evaluate('document.getElementById("intradayCapForm").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);}
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
