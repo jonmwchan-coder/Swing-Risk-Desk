@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Regression quality gate (maintenance candidate)
+
+A release requires a fully passing general test suite, independently passing linked integration tests and desktop/mobile Chromium checks for the exact candidate. Zero new failures is not sufficient; never whitelist, skip, weaken, or delete valid protections to reach green. Fix genuine defects and replace obsolete source/label assertions with equivalent or stronger behavioral/numerical checks. Test fixtures must use deterministic execution dates and synthetic/offline brokerage and quote responses. Test release consistency against the current package version, never a historical version literal. Run strict CI on every branch and pull request; new branches must not require workflow allowlist edits. Preserve release authorization: never merge or deploy merely because CI passed. Required status checks should be enforced by repository branch protection before relying on automatic blocking; CI success alone does not configure protection.
+
 ## Manual execution date independence (v3.59.1)
 
 Manual exit recording must remain fast and available after hours, on weekends, and from historical or preview dashboard views. The dashboard as-of date must never gate closing an open 0DTE position. Use an editable actual trading date, sensible session/expiry default, actual or approximate user-supplied historical time, same-day automatic time, current/historical quantity and full sequence checks. Never record a fabricated weekend/future/post-expiry execution or release reserve without a corresponding provisional exit. Broker fills remain authoritative; preserve deduplication, account isolation, verified execution safeguards and actual-day risk accounting. Add weekend and live-session browser coverage.

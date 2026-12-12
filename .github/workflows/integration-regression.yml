@@ -1,15 +1,8 @@
 name: Integration regression checks
 on:
   push:
-    branches:
-      - "feature/market-state-0dte-bridge-v3.53"
-      - "feature/v3-54-linked-trade-corrections"
-      - "feature/v3-55-safe-linked-return"
-      - "feature/v3-56-linked-undo-recovery"
-      - "feature/v3-57-execution-ux"
-      - "feature/v3-58-0dte-risk-allocation"
-      - "feature/v3-59-risk-sync"
-      - "fix/v3-59-1-manual-exit-date"
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,34 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Run regression suite against verified production baseline
-        run: |
-          node --version
-          git worktree add --detach /tmp/desk-baseline 11edf8b804dc7d471a8756e8a580d78087c3a6e3
-          (cd /tmp/desk-baseline && node --test tests/*.test.mjs > /tmp/desk-baseline.tap 2>&1) || true
-          node --test tests/*.test.mjs > /tmp/desk-candidate.tap 2>&1 || true
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const read=p=>fs.readFileSync(p,'utf8');
-          const counts=s=>s.split('\n').filter(x=>/^# (tests|pass|fail) /.test(x)).join(' / ');
-          const failed=s=>new Set(s.split('\n').filter(x=>/^not ok \d+ - /.test(x)).map(x=>x.replace(/^not ok \d+ - /,'')));
-          const base=read('/tmp/desk-baseline.tap'),candidate=read('/tmp/desk-candidate.tap');
-          if(!/^# tests \d+/m.test(base)||!/^# tests \d+/m.test(candidate))throw Error('Missing test results');
-          const b=failed(base),c=failed(candidate),fresh=[...c].filter(x=>!b.has(x));
-          console.log('BASELINE',counts(base),[...b]);
-          console.log('CANDIDATE',counts(candidate),[...c]);
-          console.log('NEW FAILURES',fresh);
-          if(fresh.length){
-            for(const block of candidate.split(/(?=^# Subtest: )/m)){
-              if(fresh.some(name=>block.split('\n').some(l=>l.replace(/^not ok \d+ - /,'')===name&&l.startsWith('not ok '))))console.log(block.slice(0,14000));
-            }
-            process.exit(1);
-          }
-          JS
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Full regression suite - zero failures
+        run: npm test
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
-
       - name: Actual Chromium smoke (no production network or credentials)
         run: node tests/integration-browser-smoke.mjs

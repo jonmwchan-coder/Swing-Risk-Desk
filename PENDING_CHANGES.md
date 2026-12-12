@@ -1,5 +1,9 @@
 # Pending changes
 
+## Regression maintenance — approved implementation, release not authorized
+
+Current production baseline: `dc203e2cbc122112d069519f9be113f2fc4d95d7` / `dpl_Grv9LJJewrU8jhmbfTubwiWrKtq5`, READY, v3.59.1. Restore the 18 longstanding failures using the audit branch's changes, which do not overlap current main's test files. Validate actual behavioral contracts and preserve all risk/broker safeguards. Replace baseline-difference CI with strict full-suite, linked and desktop/mobile Chromium checks across all branches and PRs. No application or schema change planned. Candidate testing pending. Do not merge/deploy without explicit approval. Repository ruleset inspection returned no rulesets; hard enforcement of required checks via branch protection still needs verification/configuration separately from CI implementation.
+
 ## Completed: v3.59.1 — manual 0DTE exit date
 
 Implement independent editable actual exit date with expiry/session-aware default; no dashboard date change required. Maintain provisional reconciliation and actual-day P/L, partial/full exits, account isolation, quantity/time guards and immediate guarded cloud save. Browser regression covers weekend partial/full closes, invalid session, pre-entry time and same-day automatic time. No backend, schema or Market State changes. Production baseline `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr` verified READY.

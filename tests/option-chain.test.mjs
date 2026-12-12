@@ -63,6 +63,7 @@ test('server composes both sides from contract OI, indicative snapshots, and mos
   const u=new URL(String(url));visited.push(u);
   assert.equal(init.headers['APCA-API-KEY-ID'],'TEST_OPTION_CHAIN_KEY');
   if(u.pathname==='/v2/options/contracts')return {ok:true,json:async()=>({option_contracts:contracts,next_page_token:null})};
+  if(u.pathname.endsWith('/stocks/BBW/snapshot'))return {ok:true,json:async()=>({latestTrade:{p:34.75,t:'2026-11-20T19:57:00Z'}})};
   if(u.pathname.endsWith('/options/snapshots'))return {ok:true,json:async()=>({snapshots:quotes,next_page_token:null})};
   if(u.pathname.endsWith('/options/bars'))return {ok:true,json:async()=>({bars:volumeBars,next_page_token:null})};
   throw Error('Unexpected URL '+url);
@@ -71,6 +72,11 @@ test('server composes both sides from contract OI, indicative snapshots, and mos
   assert.equal(r.statusCode,200);
   assert.equal(r.body.status,'ok');
   assert.equal(r.body.rows.length,7);
+  assert.equal(r.body.centerStrike,35,'chosen strike remains the ladder center');
+  assert.equal(r.body.centerSource,'chosen strike');
+  assert.equal(r.body.underlyingSpotUsd,34.75,'underlying price marker is independent of the chosen strike');
+  assert.equal(r.body.underlyingAt,'2026-11-20T19:57:00Z');
+  assert.equal(r.body.underlyingSource,'IEX last trade');
   assert.equal(r.body.rows.find(x=>x.strike===35).call.openInterest,450);
   assert.equal(r.body.rows.find(x=>x.strike===35).put.openInterest,600);
   assert.equal(r.body.rows.find(x=>x.strike===35).put.volume,27);
@@ -83,7 +89,11 @@ test('server composes both sides from contract OI, indicative snapshots, and mos
   assert.equal(r.body.rows.at(-1).put.oiHeat,3);
   assert.ok(!JSON.stringify(r.body).includes('TEST_ONLY_OPTION_CHAIN_SECRET'));
  });
- assert.equal(visited.length,3);
+ assert.equal(visited.length,4);
+ assert.equal(visited.filter(x=>x.pathname.endsWith('/stocks/BBW/snapshot')).length,1);
+ assert.equal(visited.find(x=>x.pathname.endsWith('/stocks/BBW/snapshot')).searchParams.get('feed'),'iex');
+ assert.equal(visited.filter(x=>x.pathname.endsWith('/options/snapshots')).length,1);
+ assert.equal(visited.filter(x=>x.pathname==='/v2/options/contracts').length,1);
  assert.equal(visited.filter(x=>x.pathname.endsWith('/options/bars')).length,1);
  assert.equal(visited.find(x=>x.pathname.endsWith('/options/bars')).searchParams.get('timeframe'),'1Day');
  assert.equal(visited.find(x=>x.pathname==='/v2/options/contracts').searchParams.get('expiration_date'),date());
@@ -148,7 +158,11 @@ test('UI adds chain access without replacing Analyze, editing journal records or
  assert.ok(app.includes("idea.price='';idea.priceManual=false;"));
  assert.ok(app.includes('const changed=Number(idea.strike)!==strike||idea.optionType!==side;'));
  assert.ok(app.includes('Never carry a stale manually entered premium across a strike/side change'));
- assert.ok(app.includes("if(valid&&!idea.priceManual)idea.price=idea.marketMid"));
+ // The quote policy is now shared by Analyze, explicit refresh and chain seeding.
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint,initialPrice,initialManual,verified\}\)/);
+ assert.match(app,/seedDraftFromChainQuote\(idea,entry\.data,row,side,buildOCCSymbol\(draftContract\(idea\)\)\)/);
+ const quotePolicy=readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
+ assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
  assert.ok(css.includes('.chain-mobile'));
  assert.ok(css.includes('.chain-desktop'));
  assert.ok(sw.includes('/lib/chain-view.mjs'));
@@ -363,8 +377,11 @@ test('expiry-first option chain works with blank strike and centers nearby rows 
   assert.equal(whole.statusCode,200);
   assert.equal(whole.body.displayedStrikeCount,65);
   assert.equal(whole.body.scope,'all');
+  assert.equal(whole.body.underlyingSpotUsd,52,'all-strikes view still needs the spot marker');
+  assert.equal(whole.body.centerSource,'latest IEX underlying price');
+  assert.equal(nearby.body.underlyingSpotUsd,52);
  });
- assert.equal(visited.filter(u=>u.pathname.endsWith('/stocks/BBW/snapshot')).length,1);
+ assert.equal(visited.filter(u=>u.pathname.endsWith('/stocks/BBW/snapshot')).length,2,'one stock snapshot per independent ladder request');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.ok(app.includes("(rawStrike?strike:'')"));
  assert.ok(app.includes("if(parts[2])qs.set('strike',parts[2]);"));

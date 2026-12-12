@@ -1,7 +1,7 @@
 // Actual Chromium/DOM smoke test; no production credentials or network writes.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -23,7 +23,12 @@ try{
  const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression);};
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
  await until('document.body.innerText.includes("Swing Risk Desk") || document.title.includes("Swing Risk Desk")');
- assert.equal(await evaluate('document.title.includes("3.59")'),true);
+ const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+ const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const title=html.match(/<title>(v\d+\.\d+(?:\.\d+)?) \| Swing Risk Desk<\/title>/);
+ assert.ok(title,'current release title exists');
+ assert.equal(pkg.version,title[1].slice(1)+(title[1].split('.').length===2?'.0':''));
+ assert.equal(await evaluate('document.title'),title[1]+' | Swing Risk Desk','browser title must match the current release');
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   assert.equal(await evaluate('typeof document.getElementById("riskBridgeIssue").onclick === "function" || document.getElementById("riskBridgeSettings").hidden'),true);

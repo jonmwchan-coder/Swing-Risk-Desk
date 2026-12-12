@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## Regression maintenance — candidate (not released)
+
+Reapply the previously prepared regression audit (`e044dcaa9494bad624c618c4ee16efdb14715bd9`) onto verified v3.59.1. Replace obsolete UI and release assertions with current behavior, model the additional underlying-price quote request explicitly, and restore deterministic synthetic browser fixtures. Preserve numerical risk, premium, manual IV, contract-selection, account-isolation and no-ledger-write protections. Add release-independent browser title validation. CI runs strict full regression, linked integration and Chromium checks on all branches and pull requests; remove the allowance for known baseline failures. No production code, backend, database, or broker changes. Test verification pending; no merge/deploy authorization yet.
+
 ## v3.59.1 — manual 0DTE exit date (released)
 
 Dec 12, 2026: allow Record exit from any dashboard date, including weekends and next-session preview. Default to the latest valid trading session at or before today/contract expiry; actual exit date is editable. Same-day time remains automatic if blank; historical time is supplied by the user (approximate permitted for provisional manual entries). Validate session, expiry, current remaining quantity, historical availability and transaction sequence before recording; preview uses the chosen date. Local risk updates immediately; use the existing guarded cloud flush. Broker reconciliation, fees, verified execution protections and risk calculations unchanged. Current production baseline v3.59 is independently verified at `9892f48f652090aa78add0c2585c2c2e054caacf` / `dpl_A3bysiPCcwFAUJSX5jA5938yeZpr`; older candidate notes below are historical.

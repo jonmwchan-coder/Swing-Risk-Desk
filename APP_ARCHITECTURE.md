@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## Regression infrastructure (maintenance candidate)
+
+The full Node suite exercises the ledger, risk, planning and reconciliation modules; linked integration runs independently and Chromium verifies actual desktop/mobile UI workflows with synthetic local state and no production network writes. Regression maintenance moves version assertions to a current-release invariant, freezes historical mock-browser fixture dates and adds missing browser globals/API mocks. Strict GitHub Actions checks run on all branch pushes and pull requests; the former historical failure-name allowance is removed. No live application architecture, database or calculation changes.
+
 ## Manual 0DTE exits (v3.59.1)
 
 `closeIntradayPosition` uses an independent editable actual ET execution date rather than dashboard `asOf`. It calculates remaining quantity from today's ledger and historical availability from the selected date, validates the exchange session and expiry, previews dated P/L/risk through `calculateAccount`, and appends only a provisional exit after full transaction-sequence validation. Same-day time auto-fills; historical time is user-supplied. Local save/render and existing guarded cloud flush remain in use. IBKR reconciliation and risk engine are unchanged.
