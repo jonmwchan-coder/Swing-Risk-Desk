@@ -31,3 +31,25 @@ assert.equal(intradayHistoryStatus(verified,'cash',id).canUndo,false);
 const manual=structuredClone(accepted);manual.positions[0].id='manual';manual.positions[0].externalId='manual';
 assert.equal(applyIntradayHistory(manual,'cash','manual','undo').next.positions.length,0);
 console.log('Linked return tests passed');
+
+import {legacyReturnCandidate,confirmLegacyReturn} from '../lib/linked-return.mjs';
+import {projectedReceipt,readLinkedDailyRisk} from '../lib/linked-bridge.mjs';
+import {reconcileArchivedLedger} from '../lib/ledger.mjs';
+import {test} from 'node:test';
+test('legacy Desk undo stays review until explicit exact acknowledgement',async()=>{
+ const original=go(),r=original.receipt,legacy=structuredClone(returned);delete legacy.archive.at(-1).marketStateReturn;delete legacy.archive.at(-1).returnReason;
+ const ctx={state:legacy,receipt:r,link,revision:9,mappingVersion:1,unresolvedReceipts:1};
+ const item=legacyReturnCandidate(ctx);assert.equal(item.id,legacy.archive.at(-1).id);assert.equal(projectedReceipt(ctx).status,'review');
+ const before=structuredClone(legacy);let calls=0;
+ const repository={readLinkedContext:async()=>ctx,confirmLegacyReturn:async d=>{calls++;assert.equal(d.returnId,item.id);assert.equal(d.signature,r.signature);return {status:'committed',returnId:item.id,ledgerRevision:10};}};
+ const source={entry:raw,revisionId:null,executionEvidence:false},expected={positionId:r.positionId,returnId:item.id,ledgerRevision:9,confirmedErroneous:true};
+ await assert.rejects(()=>confirmLegacyReturn(repository,link.marketOwnerId,source,{...expected,confirmedErroneous:false},{now:()=>now}));
+ await assert.rejects(()=>confirmLegacyReturn(repository,link.marketOwnerId,source,{...expected,ledgerRevision:8},{now:()=>now}));
+ await assert.rejects(()=>confirmLegacyReturn(repository,link.marketOwnerId,{...source,executionEvidence:true},expected,{now:()=>now}));
+ assert.equal(calls,0);assert.equal((await readLinkedDailyRisk(repository,link.marketOwnerId,raw.accountKey,{now:()=>now})).spendableCad,0);
+ const ack=await confirmLegacyReturn(repository,link.marketOwnerId,source,expected,{now:()=>now});assert.equal(ack.status,'returned');assert.equal(calls,1);assert.deepEqual(legacy,before);
+ for(const mutate of [x=>x.archive[0].record.fills[0].broker={sourceKey:'test'},x=>x.archive[0].record.exits.push({id:'exit'}),x=>x.archive[0].record.strike+=1,x=>x.archive.push({...x.archive[0],id:'duplicate'}),x=>x.positions.push(x.archive[0].record),x=>x.archive[0].intradayUndo=false,x=>x.archive[0].redoDiscardedAt='later']){
+  const bad=structuredClone(legacy);mutate(bad);assert.equal(legacyReturnCandidate({...ctx,state:bad}),null);
+ }
+ const stale=structuredClone(accepted);stale.archive=structuredClone(legacy.archive);reconcileArchivedLedger(stale);assert.equal(stale.positions.length,1);assert.ok(stale.archive[0].restoredAt);
+});
