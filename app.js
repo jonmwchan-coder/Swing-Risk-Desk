@@ -278,11 +278,15 @@ function replaceFromCloud(snapshot){
  activeAccountId=state.accounts.some(a=>a.id===activeAccountId)?activeAccountId:preferredAccountId();rememberAccount();
  writeLocalWithoutRevision();render();notifyLinkedReceipts();
 }
-function updateCloudStatus({message,tone,user,configured,ready}){
+function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=false}){
  const el=$('cloudStatus');if(!el)return;
  el.textContent=message;el.dataset.tone=tone;
  $('cloudAccount').textContent=user?`Signed in: ${user}`:(configured?'Not signed in':'Needs cloud setup');
  $('cloudSignInForm').hidden=Boolean(user);
+ $('cloudAuthChoices').hidden=Boolean(user);
+ $('cloudGoogleSignIn').disabled=!configured||!googleEnabled;
+ $('cloudGoogleHint').textContent=googleEnabled?'Use your existing Google account.':'Google sign-in is not enabled yet; use email below.';
+ $('cloudEmailHint').textContent=googleEnabled?'Open the one-time link in the same browser and device where you requested it.':'A secure one-time link will be emailed to you.';
  $('cloudSignOut').hidden=!user;
  $('cloudSyncNow').disabled=!user;
  $('cloudEmail').disabled=!configured;
@@ -2461,10 +2465,14 @@ $('planSortSelect')?.addEventListener('change',e=>{
 $('settingsForm').addEventListener('submit',saveSettings);
 $('settingsForm').elements.namedItem('portfolioType')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
  $('settingsForm').elements.namedItem('intradayCapMode')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
-$('cloudSignInForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('cloudSignIn');btn.disabled=true;
+let cloudAuthBusy=false;
+$('cloudSignInForm').addEventListener('submit',async e=>{e.preventDefault();if(cloudAuthBusy)return;cloudAuthBusy=true;const btn=$('cloudSignIn'),google=$('cloudGoogleSignIn'),wasDisabled=google.disabled;btn.disabled=true;google.disabled=true;
  try{await cloudController.signIn($('cloudEmail').value.trim());showToast('Check your email for the cloud sign-in link.');}
- catch(err){showToast(err.message||'Sign-in failed');}finally{btn.disabled=false;}});
-$('cloudSignOut').addEventListener('click',()=>void cloudController.signOut());
+ catch(err){showToast(err.message||'Sign-in failed');}finally{cloudAuthBusy=false;btn.disabled=false;google.disabled=wasDisabled;}});
+$('cloudGoogleSignIn').addEventListener('click',async()=>{if(cloudAuthBusy)return;cloudAuthBusy=true;const google=$('cloudGoogleSignIn'),email=$('cloudSignIn');google.disabled=true;email.disabled=true;
+ try{await cloudController.signInGoogle();}
+ catch(err){showToast(err.message||'Google sign-in failed');cloudAuthBusy=false;google.disabled=false;email.disabled=false;}});
+$('cloudSignOut').addEventListener('click',async()=>{try{await cloudController.signOut();}catch(err){showToast(err.message||'Sign-out failed');}});
 $('cloudSyncNow').addEventListener('click',async()=>{try{await cloudController.syncNow();showToast('Cloud sync checked.');}catch(err){showToast(err.message||'Cloud unavailable');}});
 
 $('closedDayForm').addEventListener('submit',e=>{e.preventDefault();const date=e.currentTarget.elements.date.value;if(!parseDay(date)){showToast('Enter a valid closure date.');return;}if(state.positions.some(p=>[...p.fills,...p.exits].some(t=>t.date===date))||state.adjustments.some(x=>x.date===date)){showToast('An execution is already recorded on this date; cannot mark it closed.');return;}if(!state.customClosed.includes(date)){state.customClosed.push(date);state.customClosed.sort();save();render();showToast('Closure added to session calendar.');}});
