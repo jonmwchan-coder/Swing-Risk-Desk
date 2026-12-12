@@ -1093,3 +1093,9 @@ html,body{max-width:100%}
 
 /* Linked execution receipt: separate from error and ordinary save toasts. */
 .linked-receipt-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;width:max-content;max-width:calc(100% - 24px);z-index:110;transform:translate(-50%,-8px);opacity:0;pointer-events:none;background:#1c5445;border:1px solid #53aa8e;border-radius:10px;padding:10px 14px;color:#e8fff5;font-weight:700;font-size:14px;text-align:center;box-shadow:0 8px 28px #0008;transition:opacity .22s ease,transform .22s ease;overflow-wrap:anywhere}.linked-receipt-banner.show{opacity:1;transform:translate(-50%,0)}@media(prefers-reduced-motion:reduce){.linked-receipt-banner{transition:none}}
+
+/* v3.58: separate 0DTE allocation controls from the swing sizing pool. */
+#intradayCapModeField[hidden],#intradayRulesStatus[hidden],#intradayHeroRules[hidden],.intraday-cap-policy .intraday-fixed-risk[hidden]{display:none!important}
+.intraday-cap-policy .intraday-fixed-risk input{width:82px;min-height:32px;border:1px solid #4d7280;background:#162e3a;color:#e2f5f1;border-radius:7px;padding:5px 9px;font-size:12px}
+.intraday-cap-policy .planner-cap-policy-help{flex-basis:100%}
+.intraday-hero-rules{font-size:11px;line-height:1.4}

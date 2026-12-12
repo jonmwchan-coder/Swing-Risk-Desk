@@ -199,7 +199,10 @@ test('contract count denominator includes partial exits and updates on undo/redo
 test('dashboard recent sorting and contract count are connected to canonical metrics',async()=>{
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/const trades=sortPositions\(m\.positions\.filter\([^\n]+,'recent',m\.asOf\)/);
+ // The upcoming budget must not substitute future metrics for actual attempts.
+ assert.match(app,/const trades=sortPositions\(actual\.positions\.filter\([^\n]+,'recent',actual\.asOf\)/);
+ assert.match(app,/undoneIntradayMarkup\(actual,true\)/);
+ assert.match(app,/renderIntradayPanel\(m,actual\)/);
  assert.match(app,/const remaining=z\.qty,total=z\.attemptEntryQty/);
  assert.match(app,/m\.intraday&&isOpen\?openContractCountMarkup\(z\)/);
 });
