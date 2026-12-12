@@ -1,5 +1,42 @@
 # Pending changes
 
+## Authoritative release checkpoint — December 12, 2026 (America/Toronto)
+
+This checkpoint supersedes older **status, version, branch and next-action statements** below. Historical requirements and test evidence remain valid unless a later explicit requirement changes them. Read the current `main` and active release branch before starting work; the old initialization-only docs branch is no longer the canonical current handoff.
+
+| Application | Verified live production | Pending release and candidate | Verified final candidate preview |
+| --- | --- | --- | --- |
+| Market State | **V29.1**, `985ef3dbec50e8a970809933c035c2cc046d0b0a`, `dpl_D7MP92GxmzKLeLnAb1bayGwidoEq` | **V29.2**, `v29-2-safe-return-ui`, `e82b109603838f305e19b13d119d108082d3c115` | READY, `dpl_FaPSzQ2xPBdV7YjRyPd1mkK2mfhV`; HTTP 200 and V29.2 title |
+| Swing Risk Desk | **v3.54**, `20bffb424cc2702085067fff82a0b93654ba02d3`, `dpl_FZ4y2Tvq6sKof7wHBbyZVqyfxHUM` | **v3.55**, `feature/v3-55-safe-linked-return`, `3d84a5d36e9b59544894d94998bcbe14ac1736e9` | READY, `dpl_3gtN7qisDHiKGgubTdcmfiieELL6`; HTTP 200 and v3.55 title |
+
+Production domains: https://k-market-state.vercel.app and https://swing-risk-desk-vercel-v11.vercel.app. Both aliases were checked against the production deployment IDs above. Team: `bboypkj-2917s-projects` / `team_pQb5TK6PkjZb7A0kIstp4xHQ`. Market project: `k-market-state` / **`prj_R6RXot1LrvTZwkNeoVXOyhbxWtOY`**; the older handoff omitted `bx` and caused false project-not-found responses. Desk project: `swing-risk-desk-vercel-v1.1` / `prj_57k31C97hceantnaOvigECGi23mQ`.
+
+Preview URLs: https://k-market-state-g01chzehb-bboypkj-2917s-projects.vercel.app and https://swing-risk-desk-vercel-v11-dy1p5jns7-bboypkj-2917s-projects.vercel.app. These are isolated origins; no real trading records were imported. Both builds completed without errors. Desk reported its existing broad `engines.node >=20` warning. Automatic Git previews remain disabled (`**: false`, `main: true`); these two final candidate previews were created explicitly during the resumed verification. Preserve the earlier preference against further intermediate previews.
+
+**Authorization:** the user explicitly instructed this resumed task to finish preparation and then deploy. No further release consent is needed for this coordinated scope. **State at this checkpoint:** implementation and candidate commits exist; final candidate previews are verified; the production backend and both live frontends have not yet been upgraded in this resumed task. Fresh backup verification is in progress. Fresh resumed QA has passed as detailed below. Do not label the release DEPLOYED until the later completion receipt records both live aliases, backend contents and checks.
+
+### Current release scope and evidence
+
+- Market State: distinguish visibility-only journal archive from explicit erroneous provisional-entry return; require Desk acknowledgement before freeing its reservation, preserve source trade/note/revision identity, and keep restore separate from resubmit. Include the prepared compact linked UI and Max Loss USD outside-dismissal behavior.
+- Desk: authenticated, revision-checked, idempotent `risk_bridge_return`; immutable archived provisional history; broker/source evidence checks and SQL history protection preventing archive/removal from freeing verified execution risk. Preserve existing swing/0DTE formulas, account isolation, realized-loss discipline, daily opening equity and lockouts.
+- Prior exact-code paired QA: Desk `524bd3275d85548adeb5f216137e220d69e51c50`, Market `36356b48021efe23861ea509a1adcf2e055180ea`. Desk 33/33 integration and 341/359 general versus current production 318/336: the same 18 pre-existing failures, zero new failure labels. Market 15/15 plus 2/2 paired tests. Desktop/mobile Chromium and isolated rolled-back SQL fixtures passed in the prior checkpoint. Those results do not mean the general Desk suite is fully green. Fresh resumed-run evidence will be recorded separately.
+- Fresh resumed QA: local Desk integration 33/33, paired cross-app tests 2/2 and Market suite 15/15 passed; candidate/general comparison retained the same 18 baseline failure labels with zero new failures. Exact-HEAD GitHub CI Chromium desktop/mobile runs were independently verified successful. The local runtime has no Chromium binary, so these are CI browser results, not fresh local or physical-device runs. Both SQL fixtures passed with full `LIKE INCLUDING ALL` table constraints in an isolated transaction; ROLLBACK and absence of the fixture schema were verified. This exposed and corrected a fixture-only malformed import ID to the real `risk-bridge-import-` plus 64-hex identity format (and review status); application/runtime behavior was unchanged. The release commit must include that test-fixture correction alongside these docs.
+- Final candidate preview build/HTTP checks are completed above. Physical iPad/Galaxy Fold PWA checks remain distinct from browser viewport tests. The pre-release Vercel runtime-error scan found no errors for either project in its preceding one-hour window; rescan after release.
+
+### Coordinated release and rollback procedure
+
+1. Recheck both branch heads, production aliases, database migration state and current bridge state. Complete private independent cloud backups plus available browser-local exports; verify counts, hashes/read-back and isolated restore compatibility. No private trading data, backup contents/links, owner identifiers or credentials belong in GitHub.
+2. Confirm recoverable previous frontend deployments (table above), previous Edge source and SQL function definitions. The earlier private release schema `release_backup_20261212_v355` contains the previous Edge bundle (**15 files including its entrypoint**) and **13 SQL definitions/ACLs**, with historical byte/definition equality checks. Reverify these assets before use. Same-project schema copies supplement, but do not replace, independent backups.
+3. Disable the private risk-bridge activation control while upgrading. Apply the reviewed additive return RPC and strengthened history-guard SQL, then deploy the **entire candidate bundle: existing `index.ts` entrypoint plus all 15 reachable `.mjs` dependencies** listed in APP_ARCHITECTURE.md. Preserve internal JWT verification and its existing `verify_jwt=false` deployment setting. Compare deployed files against the reviewed candidate; never ship only the handler or new return module.
+4. Integrate the reviewed candidates into each existing `main` without rewriting history. Verify both Vercel production deployments READY, exact intended Git commits, actual production aliases, titles/version references and asset/service-worker compatibility. Run read-only live smoke and available runtime-error checks. Confirm mapping/auth and database invariants, then restore bridge activation to the verified intended state.
+5. On failure, keep/put the bridge disabled. Prefer reverting frontend code to the two pinned deployments and restoring the compatible previous Edge bundle; evaluate SQL compatibility and retain stronger execution protection when safe. Preserve post-backup writes. **Never restore an old snapshot over newer trades, fills, journals, losses or lockouts.** Any data recovery requires comparison/reconciliation, not a blind rewind. Do not clear browser storage to roll back a release.
+
+### Exact next action
+
+Finish the in-progress independent backup/restore verification and fresh candidate QA, then execute the authorized coordinated backend/frontend release and record the resulting immutable deployment/commit receipts here and in CHANGELOG.md. Re-read this top checkpoint for a later completion entry before repeating any step. All earlier unreleased/blocked statements below describe earlier stages, not a new request to implement or release old versions again.
+
+## Historical checkpoints — status superseded by the current checkpoint above
+
 ## Approved, unreleased — 2026-12-11
 
 ### 0DTE exit notes layout

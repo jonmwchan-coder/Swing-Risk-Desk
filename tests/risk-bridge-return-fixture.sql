@@ -26,7 +26,7 @@ begin
   elsif mode='changed price' then s:=jsonb_set(s,'{positions,0,fills,0,price}','1.6'::jsonb);
   elsif mode='duplicate lineage' then s:=jsonb_set(s,'{positions}',s->'positions'||jsonb_build_array(pos||jsonb_build_object('id',ident||':rev:other')));
   elsif mode='matching brokerage' then s:=jsonb_set(s,'{positions}',s->'positions'||jsonb_build_array(jsonb_set(pos||jsonb_build_object('id','broker','externalId','broker'),'{fills,0,broker}',jsonb_build_object('sourceKey','ibkr-test'))));
-  elsif mode='unresolved import' then insert into bridge_fixture_return.risk_bridge_imports(market_owner,import_id,market_account_key,desk_owner,portfolio_id,report) values(market,'fixture-import','IBKR 0DTE',desk,'cash','{}');
+  elsif mode='unresolved import' then insert into bridge_fixture_return.risk_bridge_imports(market_owner,import_id,market_account_key,desk_owner,portfolio_id,report) values(market,'risk-bridge-import-'||repeat('a',64),'IBKR 0DTE',desk,'cash','{"status":"review"}');
   end if;
   update bridge_fixture_return.desk_snapshots set state=s where user_id=desk;
   rejected:=false;
@@ -36,7 +36,7 @@ begin
   if not rejected then raise exception 'unsafe % accepted',mode;end if;
   if (select state from bridge_fixture_return.desk_snapshots where user_id=desk) is distinct from s then raise exception 'unsafe % changed state',mode;end if;
   if (select revision from bridge_fixture_return.desk_snapshots where user_id=desk)<>10 then raise exception 'unsafe % changed revision',mode;end if;
-  if mode='unresolved import' then update bridge_fixture_return.risk_bridge_imports set verified_at=clock_timestamp() where import_id='fixture-import';end if;
+  if mode='unresolved import' then update bridge_fixture_return.risk_bridge_imports set verified_at=clock_timestamp() where import_id='risk-bridge-import-'||repeat('a',64);end if;
  end loop;
  update bridge_fixture_return.desk_snapshots set state=st where user_id=desk;
  result:=bridge_fixture_return.risk_bridge_return(market,'IBKR 0DTE','cash',1,10,ident,ident,null,sig::text);
