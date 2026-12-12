@@ -39,7 +39,7 @@ begin
  select * into r from app_private.risk_bridge_receipts where identity=ident and market_owner=l.market_owner and market_account_key=l.market_account_key and desk_owner=l.desk_owner and portfolio_id=l.portfolio_id for update;
  if not found or r.receipt->>'status' is distinct from 'accepted' then raise exception 'Accepted provisional receipt required';end if;
  if r.receipt->>'entryRevisionId'=rev and r.receipt->>'signature'=p_receipt->>'signature' then return jsonb_build_object('status','retry');end if;
- if r.receipt->>'entryRevisionId' is distinct from p_parent_revision_id or r.receipt->>'positionId' is distinct from p_base_position_id or p_base_position_id is null or (p_base_position_id<>ident and p_base_position_id not like ident||':rev:%') then raise exception 'Stale correction';end if;
+ if r.receipt->>'entryRevisionId' is distinct from p_parent_revision_id or r.receipt->>'positionId' is distinct from p_base_position_id or p_base_position_id is null or (p_base_position_id<>ident and not starts_with(p_base_position_id,ident||':rev:')) then raise exception 'Stale correction';end if;
  if exists(select 1 from app_private.risk_bridge_revision_history x where x.identity=ident and x.revision_id=rev) then raise exception 'Revision already used';end if;
  select * into d from public.desk_snapshots where user_id=l.desk_owner for update;
  if not found or d.revision is distinct from p_expected_revision then return jsonb_build_object('status','retry');end if;
@@ -58,11 +58,11 @@ begin
  f:=old_pos->'fills'->0;
  if old_pos->>'id' is distinct from p_base_position_id or old_pos->>'accountId' is distinct from l.portfolio_id or old_pos->>'source' is distinct from 'Market State 0DTE provisional' or jsonb_array_length(old_pos->'fills')<>1 or jsonb_array_length(old_pos->'exits')<>0 or (f ? 'broker' and f->'broker'<>'null'::jsonb) or old_pos->>'ticker' is distinct from old_sig->>'ticker' or old_pos->>'optionType' is distinct from old_sig->>'optionType' or (old_pos->>'strike')::numeric is distinct from (old_sig->>'strike')::numeric or old_pos->>'expiry' is distinct from old_sig->>'expiry' or f->>'date' is distinct from old_sig->>'date' or f->>'time' is distinct from old_sig->>'time' or (f->>'qty')::numeric is distinct from (old_sig->>'qty')::numeric or (f->>'price')::numeric is distinct from (old_sig->>'price')::numeric or (old_pos->>'stressPct')::numeric is distinct from (old_sig->>'stressPct')::numeric or (old_pos->>'plannedLossPct')::numeric is distinct from (old_sig->>'plannedLossPct')::numeric or old_pos->>'fixedReserveCad' is not null then raise exception 'Original provisional execution changed or has real fills';end if;
  if exists(select 1 from jsonb_array_elements(d.state->'archive') x
-  where (x->>'positionId'=ident or x->>'positionId' like ident||':rev:%') and
+  where (x->>'positionId'=ident or starts_with(x->>'positionId',ident||':rev:')) and
    ((x->>'kind'='transaction' and (x->'record'->>'side'='SELL' or x->'record'->'tx'->>'broker' is not null))
     or (x->>'kind'='position' and (x->'record'->>'source' is distinct from 'Market State 0DTE provisional' or jsonb_array_length(coalesce(x->'record'->'exits','[]'::jsonb))<>0 or jsonb_array_length(coalesce(x->'record'->'fills','[]'::jsonb))<>1 or x->'record'->'fills'->0->>'broker' is not null))))
   then raise exception 'Historical executions require reconciliation';end if;
- if exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'<>p_base_position_id and (p->>'id'=ident or p->>'id' like ident||':rev:%')) then raise exception 'Multiple active linked versions';end if;
+ if exists(select 1 from jsonb_array_elements(d.state->'positions') p where p->>'id'<>p_base_position_id and (p->>'id'=ident or starts_with(p->>'id',ident||':rev:'))) then raise exception 'Multiple active linked versions';end if;
  if exists(select 1 from jsonb_array_elements(d.state->'archive') x where x->>'positionId'=newid or x->'record'->>'id'=newid) then raise exception 'Correction already in history';end if;
  if jsonb_typeof(payload->'qty') is distinct from 'number' or jsonb_typeof(payload->'price') is distinct from 'number' or jsonb_typeof(payload->'strike') is distinct from 'number' or jsonb_typeof(payload->'stressPct') is distinct from 'number' or jsonb_typeof(payload->'lotto') is distinct from 'boolean' then raise exception 'Invalid execution values';end if;
  qty:=(payload->>'qty')::numeric;price:=(payload->>'price')::numeric;stress:=(payload->>'stressPct')::numeric;fx:=(f->>'fx')::numeric;
@@ -80,7 +80,7 @@ begin
  -- Unrelated open or matching provisional/verified executions remain protected.
  if exists(select 1 from (
    select p as pos,true as active from jsonb_array_elements(d.state->'positions') p where p->>'id'<>p_base_position_id
-   union all select x->'record',false from jsonb_array_elements(d.state->'archive') x where x->>'kind'='position' and not (x->>'positionId'=ident or x->>'positionId' like ident||':rev:%')
+   union all select x->'record',false from jsonb_array_elements(d.state->'archive') x where x->>'kind'='position' and not (x->>'positionId'=ident or starts_with(x->>'positionId',ident||':rev:'))
  ) z cross join lateral jsonb_array_elements(z.pos->'fills') t
  where (z.pos->>'accountId'=l.portfolio_id or (coalesce(a->>'brokerAccountId','')<>'' and exists(select 1 from jsonb_array_elements(d.state->'accounts') aa where aa->>'id'=z.pos->>'accountId' and aa->>'brokerAccountId'=a->>'brokerAccountId')))
  and (case when z.pos->>'ticker'='SPX' then 'SPXW' else z.pos->>'ticker' end)=(case when payload->>'ticker'='SPX' then 'SPXW' else payload->>'ticker' end)
@@ -118,7 +118,7 @@ begin
  select * into r from app_private.risk_bridge_receipts where identity=p_identity and market_owner=l.market_owner and market_account_key=l.market_account_key and desk_owner=l.desk_owner and portfolio_id=l.portfolio_id;
  if not found or r.receipt->>'status' is distinct from 'accepted' then raise exception 'Current accepted identity required';end if;
  pos_id:=r.receipt->>'positionId';
- if pos_id is null or (pos_id<>p_identity and pos_id not like p_identity||':rev:%') then raise exception 'Current linked position identity required';end if;
+ if pos_id is null or (pos_id<>p_identity and not starts_with(pos_id,p_identity||':rev:')) then raise exception 'Current linked position identity required';end if;
  select * into d from public.desk_snapshots where user_id=l.desk_owner for update;
  if not found or d.revision is distinct from p_expected_revision then return jsonb_build_object('status','retry');end if;
  select value into a from jsonb_array_elements(d.state->'accounts') where value->>'id'=l.portfolio_id and value->>'portfolioType'='0dte';
