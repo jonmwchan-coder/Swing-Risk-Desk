@@ -25,15 +25,14 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const tap=fs.readFileSync(process.env.RUNNER_TEMP+'/desk-tests.tap','utf8');
+          const lines=tap.split(/\r?\n/);
           const count=key=>{
-            const m=[...tap.matchAll(new RegExp('^# '+key+' (\\d+)\\r?
-      - name: Integration tests must pass independently
-        run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
-      - name: Actual Chromium smoke (no production network or credentials)
-        run: node tests/integration-browser-smoke.mjs
-,'gm'))];
-            if(m.length!==1)throw Error('Missing or duplicate TAP summary: '+key);
-            return Number(m[0][1]);
+            const prefix='# '+key+' ';
+            const matches=lines.filter(line=>line.startsWith(prefix));
+            if(matches.length!==1)throw Error('Missing or duplicate TAP summary: '+key);
+            const value=matches[0].slice(prefix.length);
+            if(!/^\d+$/.test(value))throw Error('Invalid TAP count: '+key);
+            return Number(value);
           };
           const total=count('tests');
           if(total<1||count('pass')!==total)throw Error('Every discovered test must pass');
