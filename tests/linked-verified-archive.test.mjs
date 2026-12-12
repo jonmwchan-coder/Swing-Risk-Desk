@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileArchivedLedger,hasVerifiedExecution,planOpenPositionMerge,mergeFullBackup} from '../lib/ledger.mjs';
+import {reconcileArchivedLedger,hasVerifiedExecution,planOpenPositionMerge,mergeFullBackup,normalizeLedger} from '../lib/ledger.mjs';
 import {calculateAccount,round2} from '../lib/risk.mjs';
 import {prepareLinkedEntry} from '../lib/linked-entry.mjs';
 import {returnLinkedEntry} from '../lib/linked-return.mjs';
@@ -39,7 +39,9 @@ test('returned provisional archive cannot suppress a later actual exit',()=>{
  const before=metrics(s);reconcileArchivedLedger(s);assert.deepEqual(s.positions[1],original);assert.deepEqual(metrics(s),before);assert.ok(s.archive[0].restoredAt);
 });
 test('legitimate same-contract merge retains exact brokerage executions and no duplicate reserve',()=>{
- const s=structuredClone({...initial,positions:[position('open-a'),position('open-b')]});s.positions[1].fills[0].time='10:30:00';
+ // Use the same normalized input as the actual app. Otherwise the archived
+ // source lacks normalization defaults and correctly fails the merge guard.
+ const s=normalizeLedger({...initial,positions:[position('open-a'),position('open-b')]});s.positions[1].fills[0].time='10:30:00';s.positions[1].fills[0].broker.raw.Time='10:30:00';
  const original=s.positions.flatMap(p=>p.fills).map(t=>structuredClone(t));
  const plan=planOpenPositionMerge(s,'cash','open-a',['open-b'],day);
  assert.deepEqual(plan.next.positions[0].fills,original);assert.equal(plan.next.positions.length,1);
