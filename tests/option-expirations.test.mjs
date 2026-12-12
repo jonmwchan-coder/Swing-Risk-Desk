@@ -1,3 +1,4 @@
+import {assertCurrentRelease} from './helpers/assert-current-release.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -247,8 +248,8 @@ test('regular-only checkbox defaults on, labels regular dates, and has separate 
  assert.match(app,/renderPlanner\(analytics\(\)\)/);
  assert.match(app,/scope\}\);/);
  assert.match(css,/\.expiry-regular-toggle/);
- assert.match(sw,/swing-risk-desk-shell-v3\.15-neutral-range/);
- assert.match(html,/SWING RISK DESK \/ v3\.15 neutral ATM range/);
+ assertCurrentRelease();
+
 });
 
 test('refresh can restart a stalled expiration request; strike edits never refetch dates',()=>{
@@ -269,8 +270,8 @@ test('refresh can restart a stalled expiration request; strike edits never refet
 
 test('quick size check shows buy fees alone and clearer remaining risk label without altering calculations',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.ok(app.includes('<span>Estimated buy fees (USD)</span><strong>${usd(r.fee)}</strong>'));
- assert.ok(app.includes('<span>Remaining Risk Budget (CAD)</span><strong>${cad(r.remainingCad)}</strong>'));
+ assert.ok(app.includes('<span>Estimated buy fees (USD)</span><strong>${usdWithCad(r.fee,m.account.fx)}</strong>'));
+ assert.ok(app.includes('<span>Remaining Risk Budget (CAD)</span><strong>${cadWithUsd(r.remainingCad,m.account.fx)}</strong>'));
  assert.ok(!app.includes('<span>Est. total cash to buy (USD)</span>'));
  assert.ok(app.includes('Total cash to buy all ideas · premiums + fees (USD)'),'detailed portfolio breakdown retains complete debit');
 });

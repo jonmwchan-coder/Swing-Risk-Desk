@@ -1,3 +1,4 @@
+import {assertCurrentRelease} from './helpers/assert-current-release.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,15 +18,21 @@ test('next sessions, custom exit dates and extra TP targets have explicit contro
  assert.match(app,/preview-add-date/);assert.match(app,/preview-add-target/);
  assert.match(app,/name="exit-date"/);assert.match(app,/name="target-price"/);
  assert.match(app,/MAX_PREVIEW_TARGETS/);
- assert.match(app,/Exit dates · 4 PM ET/);
+ assert.match(app,/Exit dates · session close/);
+ assert.match(app,/sessionCloseLabel\(c\.sessionDate\)/,'date headings disclose the actual session cutoff');
+ const calendar=fs.readFileSync(new URL('../lib/option-preview.mjs',import.meta.url),'utf8');
+ assert.match(calendar,/function sessionCloseLabel\(date\)\{return EARLY_CLOSE_DAYS\.has\(date\)\?'1 PM ET':'4 PM ET';\}/);
 });
-test('quote refresh starts when Analyze % is selected or Refresh is explicitly clicked, without changing entry premium',()=>{
+test('analysis quote refresh starts on Analyze or Refresh and preserves manual entry premium',()=>{
  assert.match(app,/case 'refresh-option-quote':void refreshOptionQuote\(\);break;/);
  assert.match(app,/if\(opening\)\{void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\}/);
  assert.match(app,/fetch\(`\/api\/option-quote\?symbol=/);
  assert.match(app,/unless you manually override it/);
- assert.match(app,/if\(valid&&!idea\.priceManual\)idea\.price=idea\.marketMid/);
- assert.match(sw,/swing-risk-desk-shell-v3\.15-neutral-range/);
+ assert.match(app,/return refreshDraftPremium\(idea,\{verifyContract:false\}\)/);
+ const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
+ assert.match(quotePolicy,/const unchanged=String\(idea\.price\?\?''\)===String\(initialPrice\?\?''\)&&Boolean\(idea\.priceManual\)===Boolean\(initialManual\)/);
+ assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
+ assertCurrentRelease();
  assert.match(sw,/\/lib\/option-preview\.mjs/);
 });
 test('cost and model output always describe currencies and limitations',()=>{
@@ -51,7 +58,7 @@ test('Scenario Studio header prioritizes readable contract and account identity'
  assert.match(app,/class="studio-account-identity"/);
  assert.match(app,/esc\(account\(\)\.name\)/,'account comes from active portfolio');
  assert.match(app,/const displayContract=contractDisplayParts\(idea\)/);
- assert.match(app,/Projected option return by date<\/h3>\$\{previewIdentity\}/);
+ assert.ok(app.includes("Projected option return by ${timing?'time':'date'}${timing?' · 0DTE':''}</h3>${previewIdentity}"),'date or intraday time heading retains readable contract identity');
  assert.match(css,/\.studio-contract-expiry\{/);
  assert.match(css,/\.studio-contract-strike\{/);
  assert.match(css,/\.studio-account-identity strong\{/);

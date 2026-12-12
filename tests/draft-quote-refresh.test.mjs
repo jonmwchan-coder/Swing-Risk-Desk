@@ -47,3 +47,12 @@ test('failure preserves prior planned premium, target assumptions and last quote
  assert.equal(d.price,'1.9');assert.equal(d.quoteStatus,'unavailable');assert.equal(d.preview.quoteAt,quote.quoteAt);
  assert.match(d.preview.quoteSource,/previous reference/);assert.match(d.quoteMessage,/timeout/);assert.equal(JSON.stringify(d.preview.targets),before);
 });
+
+ test('missing IV on a fresh quote retains a valid manual IV and does not fabricate automatic IV',()=>{
+  const manual=idea();manual.preview.ivManual=true;manual.preview.ivPct='55';
+  const r=applyDraftMarketQuote(manual,{...quote,ivPct:null},symbol);
+  assert.equal(manual.preview.ivPct,'55');assert.equal(manual.preview.ivManual,true);assert.equal(r.missingIv,false);assert.equal(manual.price,'1.50');
+  const automatic=idea();automatic.preview.ivManual=false;automatic.preview.ivPct='42';
+  const absent=applyDraftMarketQuote(automatic,{...quote,ivPct:null},symbol);
+  assert.equal(automatic.preview.ivPct,'');assert.equal(automatic.preview.ivManual,false);assert.equal(absent.missingIv,true);assert.equal(automatic.price,'1.50');
+ });

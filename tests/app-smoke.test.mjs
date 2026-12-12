@@ -1,3 +1,4 @@
+import {mock} from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const data=JSON.parse(fs.readFileSync(new URL('./fixtures/starter-example.json', import.meta.url),'utf8'));
@@ -7,7 +8,11 @@ data.positions[0].fills[0].price=2.7345;
 data.positions[0].exits.push({id:'synthetic-sale',date:'2026-10-05',time:'12:00',qty:1,price:3.25,fee:0.8,fx:1.4});
 const storage=new Map([['swing-risk-desk:data:v1',JSON.stringify(data)]]);
 globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v))};
+// Pin the synthetic scenario to its own trading session; never contact production.
+mock.timers.enable({apis:['Date'],now:new Date('2026-11-13T15:00:00Z')});
 globalThis.location={protocol:'file:'};
+globalThis.window=new EventTarget();
+globalThis.fetch=async()=>({ok:false,status:503,json:async()=>({code:'NOT_CONFIGURED'})});
 Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});
 const controls={qty:'2',price:'1.5',fee:'1.5',stress:'70'};
 const el=new Map();

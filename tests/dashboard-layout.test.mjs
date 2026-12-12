@@ -1,3 +1,4 @@
+import {assertCurrentRelease} from './helpers/assert-current-release.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -22,6 +23,6 @@ test('Analyze % brings the selected standalone preview into view, retaining quot
  assert.match(app,/\$\('optionPreview'\)\?\.scrollIntoView\(\{block:'start',behavior:'smooth'\}\)/);
  assert.match(app,/if\(opening\)\$\('optionPreview'\)\?\.scrollIntoView/);
  assert.match(app,/void refreshOptionQuote\(\)/);
- assert.match(sw,/swing-risk-desk-shell-v3\.15-neutral-range/);
- assert.match(html,/SWING RISK DESK \/ v3\.15 neutral ATM range/);
+ assertCurrentRelease();
+
 });

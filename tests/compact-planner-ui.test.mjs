@@ -16,14 +16,19 @@ test('all ideas start collapsed with exactly one editable card at a time',()=>{
 test('sticky summary shows correctly labeled currencies, capacity, fees and explicit status',()=>{
  assert.match(html,/id="plannerSummaryStrip"/);
  assert.match(css,/\.planner-summary-strip\{position:sticky/);
- for(const text of ['IDEAS','TOTAL CASH · USD','RISK USED · CAD','RISK LEFT · CAD','STATUS','PREMIUMS · USD','FEES · USD'])assert.ok(app.includes(text));
+ // Each current label must bind the right amount to the right currency conversion.
+ for(const [label,formatter,field] of [['TOTAL CASH','usdWithCad','plannedDebitUsd'],['RISK USED','cadWithUsd','plannedReserveCad'],['RISK LEFT','cadWithUsd','remainingCad'],['PREMIUMS','usdWithCad','plannedPremiumUsd'],['FEES','usdWithCad','plannedBuyFeesUsd']]){
+  assert.ok(app.includes("['"+label+"',"+formatter+"(result."+field+",m.account.fx)]"),'Incorrect summary binding: '+label);
+ }
+ assert.ok(app.includes("['IDEAS',String(result.total)]"));
+ assert.ok(app.includes("['STATUS',status]"));
  assert.match(app,/result\.overBudget\?'OVER BUDGET'/);
  assert.match(app,/result\.overIdeaCap\?'CAP REVIEW'/);
 });
 test('quote details and portfolio breakdown are expandable, no calculations deleted',()=>{
  assert.match(app,/<details class="draft-quote-detail">/);
  assert.match(html,/<details id="plannerImpactDetails"/);
- assert.match(app,/calculatePlanBasket\(ideas,m\.account,m\.availableCad\)/);
+ assert.match(app,/calculatePlanBasket\(ideas,m\.account,m\.availableCad,m\.positions\)/,'existing open positions must be included for incremental scale-in risk');
  assert.match(app,/updateOptionPreviewResults\(\)/);
  assert.match(app,/data-plan-status/);
  assert.match(app,/Alpaca Basic/);

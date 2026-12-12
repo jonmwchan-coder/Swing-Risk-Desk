@@ -1,3 +1,4 @@
+import {assertCurrentRelease} from './helpers/assert-current-release.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,16 +24,16 @@ test('projection is unmistakably its own scenario workspace',()=>{
  assert.doesNotMatch(styles,/\.preview-lab-intro\{/);
  assert.match(styles,/\.option-preview \.preview-matrix td\.preview-profit-cell\{/);
  assert.match(styles,/\.option-preview \.preview-matrix td\.preview-loss-cell\{/);
- assert.match(sw,/swing-risk-desk-shell-v3\.15-neutral-range/);
+ assertCurrentRelease();
 });
 
 test('missing-IV response is explained and manual IV is retained on quote refresh',()=>{
  assert.match(app,/IV not supplied by Alpaca for this contract/);
  assert.match(app,/data-action="enter-manual-iv"/);
  assert.match(app,/case 'enter-manual-iv'/);
- assert.match(app,/manualIv=p\.ivManual&&Number\(p\.ivPct\)>0\?p\.ivPct:null/);
- assert.match(app,/if\(manualIv!==null\)p\.ivPct=manualIv/);
- assert.match(app,/if\(!preview\.ivManual\|\|!\(Number\(preview\.ivPct\)>0\)\)preview\.ivPct=data\.ivPct/);
+ const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint,initialPrice,initialManual,verified\}\)/);
+ assert.match(quotePolicy,/if\(!\(p\.ivManual&&Number\(p\.ivPct\)>0\)\)\{p\.ivManual=false;p\.ivPct=iv!==null&&iv>0\?String\(iv\):'';\}/);
  assert.match(app,/if\(name==='ivPct'\)\{p\.ivManual=Number\(p\.ivPct\)>0/);
  assert.match(app,/p\.spot='';p\.ivPct='';p\.ivManual=false;/);
  assert.match(styles,/\.preview-iv-help\[hidden\]\{display:none\}/);

@@ -6,7 +6,11 @@ const server=fs.readFileSync(new URL('../api/option-quote.js',import.meta.url),'
 const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 test('Analyze % automatically requests only the selected idea quote once, not all ideas',()=>{
  assert.match(app,/case 'analyze-idea':\{const opening=.*?if\(opening\)\{void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\}break;\}/);
- assert.match(app,/currentPreviewIdea\(\)\?\.id!==idea\.id/);
+ assert.match(app,/const isSelected=\(\)=>account\(\)\.id===accountId&&selectedPreviewId===idea\.id&&optionPanelMode==='analyze'/);
+ assert.match(app,/if\(!\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\)\)return;/);
+ assert.match(app,/if\(prior\?\.key===key\)\{[\s\S]*?return;\s*\}/,'an in-flight exact-contract request is deduplicated');
+ assert.match(app,/const current=\(\)=>pendingDraftQuotes\.get\(idea\)===request&&\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\)&&draftContractKey\(idea\)===key/,'late or replaced requests must not apply');
+ assert.match(app,/async function refreshOptionQuote\(\)\{\s*const idea=currentPreviewIdea\(\);[\s\S]*?return refreshDraftPremium\(idea,\{verifyContract:false\}\);/);
  assert.match(app,/symbol=buildOCCSymbol\(draftContract\(idea\)\)/);
 });
 test('unconfigured feed displays a one-time setup card and never suggests unauthenticated market data exists',()=>{
@@ -31,8 +35,13 @@ test('rate and dividend are no longer user inputs but fixed assumptions are disc
  assert.doesNotMatch(app,/name="ratePct"/);
  assert.doesNotMatch(app,/name="dividendPct"/);
 });
-test('changing option contract invalidates previously refreshed quote and never changes planned entry premium',()=>{
+test('changing contract invalidates old quote; analysis refresh preserves a manually entered premium',()=>{
  assert.match(app,/const changed=\['ticker','expiry','strike','optionType'\]/);
  assert.match(app,/p\.spot='';p\.ivPct='';p\.ivManual=false;p\.bid='';p\.ask='';p\.quoteAt='';/);
- assert.match(app,/if\(valid&&!idea\.priceManual\)idea\.price=idea\.marketMid/);
+ assert.match(app,/if\(changed\)\{\s*cancelDraftQuote\(idea\);/);
+ assert.match(app,/if\(!idea\.priceManual\)\{idea\.price='';/,'automatic premium is cleared when the contract changes');
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint,initialPrice,initialManual,verified\}\)/);
+ const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
+ assert.match(quotePolicy,/if\(!data\|\|data\.symbol!==symbol\)throw Error/,'reject quote for another contract');
+ assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
 });
