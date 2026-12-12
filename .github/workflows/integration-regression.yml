@@ -17,8 +17,29 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Full regression suite - zero failures
-        run: npm test
+      - name: Full regression suite - zero failures or skipped tests
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test | tee "$RUNNER_TEMP/desk-tests.tap"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const tap=fs.readFileSync(process.env.RUNNER_TEMP+'/desk-tests.tap','utf8');
+          const count=key=>{
+            const m=[...tap.matchAll(new RegExp('^# '+key+' (\\d+)\\r?
+      - name: Integration tests must pass independently
+        run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
+      - name: Actual Chromium smoke (no production network or credentials)
+        run: node tests/integration-browser-smoke.mjs
+,'gm'))];
+            if(m.length!==1)throw Error('Missing or duplicate TAP summary: '+key);
+            return Number(m[0][1]);
+          };
+          const total=count('tests');
+          if(total<1||count('pass')!==total)throw Error('Every discovered test must pass');
+          for(const key of ['fail','cancelled','skipped','todo'])if(count(key)!==0)throw Error('Nonzero '+key);
+          console.log('Strict gate: '+total+'/'+total+' passed; none failed, cancelled, skipped or todo.');
+          JS
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
       - name: Actual Chromium smoke (no production network or credentials)
