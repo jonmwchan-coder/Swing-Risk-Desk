@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.60.1 identity linking and account panel (candidate)
+
+The optional private cloud sync remains local-first. Signed-out local/sample data is not a cloud account. Google OAuth sign-in can fail before identity creation (signup_disabled). Signed-in Link Google account calls the supported Supabase Auth linkIdentity only for the configured, server-verified owner with an existing synchronized snapshot, after a successful guarded flush. Google identity metadata is used only for display and linking status, not ledger authorization. Never transfer snapshot ownership or delete an auth user. Google account chooser receives the verified email hint, but user selection and post-link verification still matter. Error callback notices use fixed text and remove only error parameters/fragments, preserving valid auth codes. Keep email fallback; manual linking may be enabled temporarily by the owner for explicit linking and disabled after verification.
+
 ## v3.60 private cloud authentication (candidate)
 
 Existing Supabase user UUID remains the only ledger owner; email and Google are alternate identities. /api/cloud-config continues exposing only public client configuration, adding optional DESK_PRIVATE_OWNER_ID and DESK_GOOGLE_LOGIN_ENABLED. Google is disabled unless explicitly gated and UUID valid; when enabled Supabase JS uses PKCE and validates the existing owner with auth.getUser before reading or writing cloud data. Private mode refuses missing snapshots and wrong/unverified identities; auth epoch prevents stale callbacks and sync responses after account changes. Server RLS/owner-scoped RPCs remain the actual authorization boundary. Email OTP disallows signup and retains fallback; PKCE email link needs same browser/device. Preview is local-only. No database changes, local data encryption, or new data transfer. Template and manual setup runbook under supabase/auth-templates/.

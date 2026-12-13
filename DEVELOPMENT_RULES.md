@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Google linking recovery (v3.60.1 candidate)
+
+Retain existing email magic-link login. Do not reopen public signups to repair a failed OAuth match. Use signed-in, original-owner identity linking through supported Supabase APIs, with verified session, confirmed ledger sync, explicit account choice and same-email post-link verification. Never fabricate or manually edit auth identities, change the original user UUID, or disable the last working sign-in method. Do not claim Google is linked based solely on locally cached trades or the presence of a Google button. Temporary manual-link setting is user-controlled and should be disabled again after successful verification. Distinguish linked identity from current session provider. Surface callback failures rather than silently showing the sample ledger.
+
 ## Private login and identity preservation (v3.60 candidate)
 
 Never delete/recreate an existing auth user to add a login provider. Google must link to the original verified Supabase UUID; check exact ownership and data continuity before release. Disable new signups and anonymous login for private deployment after reviewing shared project dependencies; use fixed approved redirects, only basic identity scopes, PKCE, and existing RLS/CAS. Never commit credentials, auth tokens, or real ledger exports. Preserve email fallback and currently signed-in recovery device until verified. Foreign/unverified identity or missing private snapshot must not initialize, read or overwrite the ledger; keep browser data local and intact. Feature gate defaults off; preview must never write to live history. No Market State/auth/database migration or production activation without explicit approval. Test owner mismatch, same owner, email fallback, sign-out and stale callbacks.

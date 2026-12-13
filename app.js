@@ -278,6 +278,7 @@ function replaceFromCloud(snapshot){
  activeAccountId=state.accounts.some(a=>a.id===activeAccountId)?activeAccountId:preferredAccountId();rememberAccount();
  writeLocalWithoutRevision();render();notifyLinkedReceipts();
 }
+let cloudAuthNoticeShown=false;
 function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=false,googleIdentity='unlinked',authNotice=''}){
  const el=$('cloudStatus');if(!el)return;
  el.textContent=message;el.dataset.tone=tone;
@@ -289,6 +290,8 @@ function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=fal
  $('cloudLinkGoogle').disabled=!ready||!googleEnabled||!user||googleIdentity!=='unlinked';
  $('cloudAuthNotice').textContent=authNotice;
  $('cloudAuthNotice').hidden=!authNotice;
+ if(authNotice&&!cloudAuthNoticeShown){cloudAuthNoticeShown=true;switchTab('settings');}
+ if(!authNotice)cloudAuthNoticeShown=false;
  $('cloudSignInForm').hidden=Boolean(user);
  $('cloudAuthChoices').hidden=Boolean(user);
  $('cloudGoogleSignIn').disabled=!configured||!googleEnabled;
