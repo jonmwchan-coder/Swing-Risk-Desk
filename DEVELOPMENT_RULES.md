@@ -1,6 +1,6 @@
 # Swing Risk Desk development rules
 
-## Gmail aliases are display-only (v3.60.2 candidate)
+## Gmail aliases are display-only (v3.60.2 live)
 
 Only for displaying already-linked, verified Google identity on the original authenticated UUID, personal gmail.com usernames may ignore dots. Do not remove dots from custom domains, treat plus tags or other domains as aliases, or use normalization to grant ledger access. Retain review status if any linked Google identity is unverified or nonmatching. Never modify auth.users/identities to clear a cosmetic warning. Email fallback remains required; manual linking should be off after successful linking.
 
