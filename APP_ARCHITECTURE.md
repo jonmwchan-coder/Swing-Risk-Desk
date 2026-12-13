@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## Production baseline — 2026-12-13
+
+v3.60.1 is live: tested commit `42242d5a49fb98e54260728ece6fb28c0e5a0e82`, deployment `dpl_5GY3DD2mLN6Po9ub4tiknskdihsf`. Private owner guard, PKCE and optional email sign-in retained from v3.60. Authenticated linking UI is now live; actual Google identity remains unlinked as of post-release check. Existing ledger content/ownership unchanged. The candidate descriptions below record development history; v3.60.1 UI, v3.60 login code and strict regression maintenance are deployed. No database schema or ledger calculations changed.
+
 ## v3.60.1 identity linking and account panel (candidate)
 
 The optional private cloud sync remains local-first. Signed-out local/sample data is not a cloud account. Google OAuth sign-in can fail before identity creation (signup_disabled). Signed-in Link Google account calls the supported Supabase Auth linkIdentity only for the configured, server-verified owner with an existing synchronized snapshot, after a successful guarded flush. Google identity metadata is used only for display and linking status, not ledger authorization. Never transfer snapshot ownership or delete an auth user. Google account chooser receives the verified email hint, but user selection and post-link verification still matter. Error callback notices use fixed text and remove only error parameters/fragments, preserving valid auth codes. Keep email fallback; manual linking may be enabled temporarily by the owner for explicit linking and disabled after verification.

@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Current release rule — Google linking (v3.60.1 live)
+
+The owner has explicitly requested that email magic-link authentication remain available. Do not disable email or re-enable public signup as a linking workaround. Manual linking is temporary and user-controlled; verify same original owner and Google email before declaring success, then disable manual linking. Local data visible while signed out is not proof of account authentication. Strict zero-failure CI is deployed; branch-protection enforcement was not verified. No changes to Market State authentication without separate approval.
+
 ## Google linking recovery (v3.60.1 candidate)
 
 Retain existing email magic-link login. Do not reopen public signups to repair a failed OAuth match. Use signed-in, original-owner identity linking through supported Supabase APIs, with verified session, confirmed ledger sync, explicit account choice and same-email post-link verification. Never fabricate or manually edit auth identities, change the original user UUID, or disable the last working sign-in method. Do not claim Google is linked based solely on locally cached trades or the presence of a Google button. Temporary manual-link setting is user-controlled and should be disabled again after successful verification. Distinguish linked identity from current session provider. Surface callback failures rather than silently showing the sample ledger.
