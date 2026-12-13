@@ -43,6 +43,10 @@ try{
   assert.equal(await evaluate('document.getElementById("cloudGoogleSignIn").disabled'),true);
   assert.equal(await evaluate('document.getElementById("cloudSignIn").disabled'),true);
   assert.equal(await evaluate('document.getElementById("cloudAuthChoices").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);
+  assert.equal(await evaluate('document.getElementById("view-settings").firstElementChild.id'), 'cloudPanel');
+  assert.equal(await evaluate('(()=>{const p=document.getElementById("cloudPanel").getBoundingClientRect(),c=document.getElementById("cloudAuthChoices").getBoundingClientRect();return Math.abs((p.left+p.width/2)-(c.left+c.width/2))<2})()'),true);
+  assert.equal(await evaluate('document.getElementById("cloudStatus").getBoundingClientRect().top>=document.getElementById("cloudAuthChoices").getBoundingClientRect().bottom'),true);
+  assert.equal(await evaluate('document.getElementById("cloudSignedIn").hidden'),true);
  }
  await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
  // All data and times below are synthetic, local-only.

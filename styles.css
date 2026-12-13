@@ -1111,3 +1111,22 @@ html,body{max-width:100%}
 .cloud-auth-choices .cloud-login{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .cloud-auth-choices .cloud-login .btn{min-height:44px}
 @media(max-width:690px){.cloud-auth-choices{padding:16px;max-width:100%}}
+
+/* v3.60.1: cloud account is the first section of Rules & data. */
+#view-settings>.cloud-panel{margin:0 0 20px;padding:20px;min-width:0}
+.cloud-panel .cloud-auth-choices{margin:0 auto 14px;width:min(100%,480px);text-align:center;box-sizing:border-box}
+.cloud-panel .cloud-login label{text-align:left}
+.cloud-panel .cloud-login input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.cloud-account-status,.cloud-auth-notice{text-align:center;margin:8px auto;max-width:600px;color:var(--muted);font-size:12px;line-height:1.5}
+.cloud-account-status[data-tone="good"]{color:var(--mint)}
+.cloud-account-status[data-tone="bad"],.cloud-auth-notice{color:var(--red)}
+.cloud-account-status[data-tone="warning"]{color:var(--gold)}
+.cloud-fine-print{max-width:660px;margin:14px auto 0;text-align:center;color:var(--muted);font-size:11px;line-height:1.5}
+.cloud-fine-print p{margin:4px 0 10px}
+.cloud-panel .tiny-info{font-size:11px;max-width:760px;margin:10px auto 0}
+.cloud-account-email{overflow-wrap:anywhere}
+.cloud-connected{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;border:1px solid var(--line);border-radius:10px;color:var(--text);background:var(--panel)}
+.cloud-connected svg{flex:none}
+.cloud-signed-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#cloudLinkGooglePanel .help-line{margin-top:8px}
+@media(max-width:690px){#view-settings>.cloud-panel{padding:14px}.cloud-signed-actions .btn{flex:1;min-height:44px}}

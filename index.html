@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="Swing Risk Desk">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3-60-private-login">
-  <title>v3.60 | Swing Risk Desk</title>
+  <link rel="stylesheet" href="./styles.css?v=3-60-1-account-link">
+  <title>v3.60.1 | Swing Risk Desk</title>
 </head>
 <body>
 <div class="app-shell" id="app">
@@ -126,6 +126,29 @@
     </section>
 
     <section id="view-settings" class="view" hidden>
+      <section class="panel cloud-panel" id="cloudPanel" aria-label="Cloud account">
+        <div id="cloudAuthChoices" class="cloud-auth-choices">
+          <div class="cloud-auth-brand"><span class="overline">PRIVATE TRADING WORKSPACE</span><h3>Welcome back.</h3><p>Access your existing positions, risk allocation and trading history.</p></div>
+          <button id="cloudGoogleSignIn" class="btn cloud-google" type="button" disabled><svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.1v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5a12.3 12.3 0 0 1-18.3-6.5H5.8v5.1A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.1H5.8a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.1A12 12 0 0 1 24 12z"/></svg><span>Continue with Google</span></button>
+          <p id="cloudGoogleHint" class="help-line">Google sign-in is not enabled yet; use email below.</p>
+          <div class="cloud-auth-divider"><span>OR USE EMAIL</span></div>
+          <form id="cloudSignInForm" class="cloud-login"><label><span>EMAIL FOR PRIVATE SIGN-IN</span><input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required disabled></label><button id="cloudSignIn" class="btn btn-primary" type="submit" disabled>Send secure sign-in link</button></form>
+          <p id="cloudEmailHint" class="help-line">A secure one-time link will be emailed to you.</p>
+        </div>
+        <div id="cloudSignedIn" class="cloud-auth-choices cloud-signed-in" hidden>
+          <div class="cloud-auth-brand"><span class="overline">PRIVATE TRADING WORKSPACE</span><h3>You're signed in.</h3><p id="cloudAccount" class="cloud-account-email"></p></div>
+          <div id="cloudGoogleConnected" class="cloud-connected" hidden><svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.1v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5a12.3 12.3 0 0 1-18.3-6.5H5.8v5.1A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.1H5.8a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.1A12 12 0 0 1 24 12z"/></svg><span id="cloudGoogleConnectedLabel">Google linked</span></div>
+          <div id="cloudLinkGooglePanel" hidden>
+            <button id="cloudLinkGoogle" type="button" class="btn cloud-google" disabled><svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.1v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5a12.3 12.3 0 0 1-18.3-6.5H5.8v5.1A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.1H5.8a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.1A12 12 0 0 1 24 12z"/></svg><span>Link Google account</span></button>
+            <p class="help-line">Attach Google to this existing account. Choose the same email. Email sign-in remains available.</p>
+          </div>
+          <div class="cloud-signed-actions"><button id="cloudSyncNow" class="btn btn-outline" type="button" disabled>Sync now</button><button id="cloudSignOut" class="btn btn-subtle" type="button" hidden>Sign out</button></div>
+        </div>
+        <p id="cloudAuthNotice" class="help-line cloud-auth-notice" role="status" hidden></p>
+        <p id="cloudStatus" class="cloud-account-status" aria-live="polite">Checking cloud availability…</p>
+        <div class="cloud-fine-print"><span class="overline">CROSS-DEVICE PRIVATE HISTORY · OPTIONAL LOGIN</span><p>Cloud synchronization keeps your private ledger available across devices. Google and email are alternate sign-in methods once linked. Your complete JSON export always works independently.</p></div>
+        <div class="tiny-info"><strong>Safety:</strong> Browser saves are immediate. Signed-in devices check the private cloud when the app is opened, brought to the foreground, and periodically while visible. Updates are not instantaneous; offline edits stay local until reconnection. Executions and dated journal notes are reconciled by ID before any cloud save; do not use a local browser restore to replace a newer cloud ledger. Always keep external JSON backups. Cloud sync never updates the DK trading master automatically.</div>
+      </section>
       <div class="section-head"><div><div class="overline">YOUR OPERATING RULES</div><h2>Portfolio settings</h2></div><span class="subtle-badge">Edit anytime, recalculated live</span></div>
       <div class="settings-layout">
         <section class="panel settings-panel">
@@ -185,22 +208,6 @@
         <div class="tiny-info"><strong>Master update handoff:</strong> Upload the downloaded JSON to ChatGPT and explicitly say <strong>“commit to master”</strong> when you want the canonical trading and market masters updated. The app never edits either Google Sheet on its own. The handoff contains journal notes and plan-change history with timestamps, not just trade totals.</div>
         <div class="tiny-info">Data is stored locally in your browser with an additional IndexedDB recovery copy when available. <strong>Neither is cloud backup.</strong> Clearing site data, losing your device or switching to a new Vercel domain can remove the records. Save each complete JSON backup to Drive after making changes.</div>
       </section>
-      <section class="panel cloud-panel" id="cloudPanel">
-        <div class="section-head section-head-compact"><div><div class="overline">CROSS-DEVICE PRIVATE HISTORY</div><h2>Cloud synchronization</h2></div><span class="subtle-badge">Optional · login required</span></div>
-        <p class="data-lead">Sign in to synchronize your private ledger across devices. Google and email are alternate sign-in methods for the same account. Your complete JSON export always works independently.</p>
-        <div id="cloudStatus" class="backup-status" aria-live="polite">Checking cloud availability…</div>
-        <p id="cloudAccount" class="help-line">Not signed in</p>
-        <div id="cloudAuthChoices" class="cloud-auth-choices">
-          <div class="cloud-auth-brand"><span class="overline">PRIVATE TRADING WORKSPACE</span><h3>Welcome back.</h3><p>Access your existing positions, risk allocation and trading history.</p></div>
-          <button id="cloudGoogleSignIn" class="btn cloud-google" type="button" disabled><svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.1v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5a12.3 12.3 0 0 1-18.3-6.5H5.8v5.1A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.1H5.8a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.1A12 12 0 0 1 24 12z"/></svg><span>Continue with Google</span></button>
-          <p id="cloudGoogleHint" class="help-line">Google sign-in is not enabled yet; use email below.</p>
-          <div class="cloud-auth-divider"><span>OR USE EMAIL</span></div>
-          <form id="cloudSignInForm" class="cloud-login"><label><span>EMAIL FOR PRIVATE SIGN-IN</span><input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required disabled></label><button id="cloudSignIn" class="btn btn-primary" type="submit" disabled>Send secure sign-in link</button></form>
-          <p id="cloudEmailHint" class="help-line">A secure one-time link will be emailed to you.</p>
-        </div>
-        <div class="data-actions"><button id="cloudSyncNow" class="btn btn-outline" type="button" disabled>Sync now / check other devices</button><button id="cloudSignOut" class="btn btn-subtle" type="button" hidden>Sign out of cloud</button></div>
-        <div class="tiny-info"><strong>Safety:</strong> Browser saves are immediate. Signed-in devices check the private cloud when the app is opened, brought to the foreground, and periodically while visible. Updates are not instantaneous; offline edits stay local until reconnection. Executions and dated journal notes are reconciled by ID before any cloud save; do not use a local browser restore to replace a newer cloud ledger. Always keep external JSON backups. Cloud sync never updates the DK trading master automatically.</div>
-      </section>
       <section class="panel calendar-panel"><div class="overline">MARKET CALENDAR</div><h3>Custom non-trading days</h3><p>Official NYSE 2026-2028 market holidays are included; early-closing days still count as sessions. Add an exceptional closure date if needed.</p>
         <form id="closedDayForm" class="closed-day-form"><label><span>CLOSED DATE</span><input name="date" type="date" required></label><button type="submit" class="btn btn-outline">Add closure</button></form>
         <div id="customClosedDays" class="tag-row"></div>
@@ -208,7 +215,7 @@
       <div class="bottom-danger"><button type="button" class="text-link text-delete" data-action="reset-data">Reset all locally saved data</button><small>Does not change anything in Google Sheets or IBKR.</small></div>
     </section>
   </main>
-  <footer><span>SWING RISK DESK / v3.60</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.60.1</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="positionAnalysisDialog" class="editor-dialog position-analysis-dialog" aria-labelledby="positionAnalysisTitle"><div class="dialog-content"><div class="dialog-header"><div><div class="overline">POSITION SCENARIO STUDIO</div><h2 id="positionAnalysisTitle">Analyze %</h2></div><button type="button" class="icon-button" data-pa-action="close" aria-label="Close position analysis">&#10005;</button></div><div id="positionAnalysisBody" class="position-analysis-body"></div></div></dialog>
@@ -216,6 +223,6 @@
 <input id="ibkrFile" type="file" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="linkedReceiptBanner" class="linked-receipt-banner" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=3-60-private-login"></script>
+<script type="module" src="./app.js?v=3-60-1-account-link"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cloudConfig from '../api/cloud-config.js';
-import {createCloudController} from '../lib/cloud.mjs';
+import {createCloudController,readAuthCallbackNotice} from '../lib/cloud.mjs';
 import {normalizeLedger} from '../lib/ledger.mjs';
 
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
@@ -11,7 +11,7 @@ const fixture=()=>normalizeLedger({revision:7,accounts:[{id:'day',name:'Day',por
 const config={privateOwnerId:owner,googleEnabled:true};
 const pause=()=>new Promise(r=>setTimeout(r,15));
 function setup({session=null,serverUser=verified,serverError=null,settings=config,missing=false,getUser=null}={}){
- let local=fixture(),callback,reads=0,writes=0,validations=0,oauth=[],emails=[],states=[];
+ let local=fixture(),callback,reads=0,writes=0,validations=0,oauth=[],emails=[],links=[],states=[];
  const client={
   from:()=>{reads++;return {select:()=>({eq:(column,id)=>{assert.equal(column,'user_id');assert.equal(id,owner);return {maybeSingle:async()=>({data:missing?null:{revision:7,state:fixture()},error:null})};}})};},
   rpc:async()=>{writes++;throw Error('Unexpected cloud write');},
@@ -19,10 +19,11 @@ function setup({session=null,serverUser=verified,serverError=null,settings=confi
    getUser:async()=>{validations++;return getUser?getUser():{data:{user:serverUser},error:serverError};},
    signInWithOAuth:async x=>{oauth.push(x);return {data:{provider:'google'},error:null};},
    signInWithOtp:async x=>{emails.push(x);return {data:{},error:null};},
+   linkIdentity:async x=>{links.push(x);return {data:{provider:'google'},error:null};},
    signOut:async()=>({error:null})}
  };
  const controller=createCloudController({getState:()=>local,replaceState:s=>{local=s;},saveMergedLocal:()=>{},downloadBackup:()=>{},notify:()=>{},updateStatus:s=>states.push(s),clientOverride:client,authConfigOverride:settings});
- return {controller,oauth,emails,states,emit:(u)=>callback('SIGNED_IN',u?{user:u}:null),get reads(){return reads;},get writes(){return writes;},get validations(){return validations;}};
+ return {controller,oauth,emails,links,states,emit:(u)=>callback('SIGNED_IN',u?{user:u}:null),get reads(){return reads;},get writes(){return writes;},get validations(){return validations;}};
 }
 
 test('configuration is opt-in, exposes no secrets and disables production cloud in preview',()=>{
@@ -84,4 +85,31 @@ test('email template and app retain the native magic-link target; no external tr
  assert.match(template,/same browser and device/);
  const cloud=fs.readFileSync(new URL('../lib/cloud.mjs',import.meta.url),'utf8');
  assert.match(cloud,/flowType:googleEnabled\?'pkce':'implicit'/);
+});
+
+test('Google linking is initiated only from the existing verified synchronized owner',async()=>{
+ const prev=globalThis.location;globalThis.location={origin:'https://desk.example.test'};
+ try{
+  const x=setup({session:verified});await x.controller.configure();await x.controller.linkGoogle();
+  assert.deepEqual(x.links,[{provider:'google',options:{redirectTo:'https://desk.example.test/',scopes:'openid email profile',queryParams:{prompt:'select_account',login_hint:'owner@example.test'}}}]);
+  assert.equal(x.oauth.length,0);assert.equal(x.writes,0);assert.equal(x.controller.ownerId,owner);
+  for(const opts of [{},{session:{...verified,id:other}},{session:verified,missing:true},{session:verified,settings:{privateOwnerId:owner,googleEnabled:false}}]){
+   const denied=setup(opts);await denied.controller.configure();await assert.rejects(denied.controller.linkGoogle(),/Sign in to your original account/);assert.equal(denied.links.length,0);assert.equal(denied.writes,0);
+  }
+ }finally{if(prev===undefined)delete globalThis.location;else globalThis.location=prev;}
+});
+test('verified identity display distinguishes linked Google from an unlinked or mismatched email',async()=>{
+ const matching={...verified,identities:[{provider:'email'},{provider:'google',identity_data:{email:verified.email,email_verified:true}}]};
+ const wrong={...verified,identities:[{provider:'google',identity_data:{email:'other@example.test',email_verified:true}}]};
+ for(const [v,expected] of [[verified,'unlinked'],[matching,'linked'],[wrong,'review']]){
+  const x=setup({session:v,serverUser:v});await x.controller.configure();assert.equal(x.states.at(-1).googleIdentity,expected);
+  if(expected!=='unlinked'){await assert.rejects(x.controller.linkGoogle(),/already attached/);assert.equal(x.links.length,0);}
+ }
+});
+test('OAuth callback error is translated without reflecting injected content and removed without touching successful auth codes',()=>{
+ const url='https://desk.example.test/?error=access_denied&error_code=signup_disabled&error_description=%3Cscript%3E&keep=1#error=access_denied&error_code=signup_disabled';
+ const failed=readAuthCallbackNotice(url);
+ assert.match(failed.message,/Sign in by email first/);assert.doesNotMatch(failed.message,/<script>/);assert.equal(failed.cleanUrl,'/?keep=1');
+ assert.equal(readAuthCallbackNotice('https://desk.example.test/?code=oauthcode'),null);
+ assert.equal(readAuthCallbackNotice('https://desk.example.test/#access_token=fixture'),null);
 });

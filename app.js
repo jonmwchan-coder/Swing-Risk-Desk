@@ -278,10 +278,17 @@ function replaceFromCloud(snapshot){
  activeAccountId=state.accounts.some(a=>a.id===activeAccountId)?activeAccountId:preferredAccountId();rememberAccount();
  writeLocalWithoutRevision();render();notifyLinkedReceipts();
 }
-function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=false}){
+function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=false,googleIdentity='unlinked',authNotice=''}){
  const el=$('cloudStatus');if(!el)return;
  el.textContent=message;el.dataset.tone=tone;
- $('cloudAccount').textContent=user?`Signed in: ${user}`:(configured?'Not signed in':'Needs cloud setup');
+ $('cloudAccount').textContent=user||'';
+ $('cloudSignedIn').hidden=!user;
+ $('cloudGoogleConnected').hidden=!user||googleIdentity==='unlinked';
+ $('cloudGoogleConnectedLabel').textContent=googleIdentity==='linked'?'Google linked':'Google identity needs review';
+ $('cloudLinkGooglePanel').hidden=!user||!googleEnabled||googleIdentity!=='unlinked';
+ $('cloudLinkGoogle').disabled=!ready||!googleEnabled||!user||googleIdentity!=='unlinked';
+ $('cloudAuthNotice').textContent=authNotice;
+ $('cloudAuthNotice').hidden=!authNotice;
  $('cloudSignInForm').hidden=Boolean(user);
  $('cloudAuthChoices').hidden=Boolean(user);
  $('cloudGoogleSignIn').disabled=!configured||!googleEnabled;
@@ -2472,6 +2479,9 @@ $('cloudSignInForm').addEventListener('submit',async e=>{e.preventDefault();if(c
 $('cloudGoogleSignIn').addEventListener('click',async()=>{if(cloudAuthBusy)return;cloudAuthBusy=true;const google=$('cloudGoogleSignIn'),email=$('cloudSignIn');google.disabled=true;email.disabled=true;
  try{await cloudController.signInGoogle();}
  catch(err){showToast(err.message||'Google sign-in failed');cloudAuthBusy=false;google.disabled=false;email.disabled=false;}});
+$('cloudLinkGoogle').addEventListener('click',async()=>{if(cloudAuthBusy)return;cloudAuthBusy=true;const btn=$('cloudLinkGoogle');btn.disabled=true;
+ try{await cloudController.linkGoogle();}
+ catch(err){showToast(err.message||'Google account linking failed. Email sign-in remains available.');cloudAuthBusy=false;btn.disabled=!cloudController.ready;}});
 $('cloudSignOut').addEventListener('click',async()=>{try{await cloudController.signOut();}catch(err){showToast(err.message||'Sign-out failed');}});
 $('cloudSyncNow').addEventListener('click',async()=>{try{await cloudController.syncNow();showToast('Cloud sync checked.');}catch(err){showToast(err.message||'Cloud unavailable');}});
 
