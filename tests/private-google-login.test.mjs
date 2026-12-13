@@ -113,3 +113,32 @@ test('OAuth callback error is translated without reflecting injected content and
  assert.equal(readAuthCallbackNotice('https://desk.example.test/?code=oauthcode'),null);
  assert.equal(readAuthCallbackNotice('https://desk.example.test/#access_token=fixture'),null);
 });
+
+test('Google linked status recognizes verified personal Gmail dot variants only',async()=>{
+ const cases=[
+  ['sample.owner@gmail.com','sampleowner@gmail.com',true,'linked'],
+  ['sampleowner@gmail.com','Sample.Owner@GMAIL.COM',true,'linked'],
+  ['sampleowner@gmail.com','sample.owner@gmail.com',false,'review'],
+  ['sampleowner@gmail.com','different.owner@gmail.com',true,'review'],
+  ['sampleowner@gmail.com','sample.owner+tag@gmail.com',true,'review'],
+  ['sampleowner@gmail.com','sample.owner@googlemail.com',true,'review'],
+  ['sample.owner@example.test','sampleowner@example.test',true,'review'],
+  ['sample.owner@gmail.com','sample.owner@gmail.com.example.test',true,'review'],
+  ['sample.owner@example.test','sample.owner@example.test',true,'linked'],
+  ['sampleowner@gmail.com','',true,'review']
+ ];
+ for(const [email,googleEmail,emailVerified,expected] of cases){
+  const v={...verified,email,identities:[{provider:'email'},{provider:'google',identity_data:{email:googleEmail,email_verified:emailVerified}}]};
+  const x=setup({session:v,serverUser:v});await x.controller.configure();
+  assert.equal(x.states.at(-1).googleIdentity,expected,email+' / '+googleEmail);
+  assert.equal(x.controller.ownerId,owner);assert.equal(x.controller.ready,true);assert.equal(x.writes,0);
+ }
+});
+test('a dot-equivalent email cannot bypass the original owner UUID or verification requirement',async()=>{
+ const v={...verified,id:other,email:'sampleowner@gmail.com',identities:[{provider:'google',identity_data:{email:'sample.owner@gmail.com',email_verified:true}}]};
+ const denied=setup({session:v,serverUser:v});await denied.controller.configure();
+ assert.equal(denied.controller.ownerId,null);assert.equal(denied.controller.ready,false);assert.equal(denied.reads,0);assert.equal(denied.writes,0);
+ const mixed={...verified,email:'sampleowner@gmail.com',identities:[{provider:'google',identity_data:{email:'sample.owner@gmail.com',email_verified:true}},{provider:'google',identity_data:{email:'other@gmail.com',email_verified:true}}]};
+ const x=setup({session:mixed,serverUser:mixed});await x.controller.configure();
+ assert.equal(x.states.at(-1).googleIdentity,'review');assert.equal(x.writes,0);
+});

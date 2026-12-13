@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Gmail aliases are display-only (v3.60.2 candidate)
+
+Only for displaying already-linked, verified Google identity on the original authenticated UUID, personal gmail.com usernames may ignore dots. Do not remove dots from custom domains, treat plus tags or other domains as aliases, or use normalization to grant ledger access. Retain review status if any linked Google identity is unverified or nonmatching. Never modify auth.users/identities to clear a cosmetic warning. Email fallback remains required; manual linking should be off after successful linking.
+
 ## Current release rule — Google linking (v3.60.1 live)
 
 The owner has explicitly requested that email magic-link authentication remain available. Do not disable email or re-enable public signup as a linking workaround. Manual linking is temporary and user-controlled; verify same original owner and Google email before declaring success, then disable manual linking. Local data visible while signed out is not proof of account authentication. Strict zero-failure CI is deployed; branch-protection enforcement was not verified. No changes to Market State authentication without separate approval.

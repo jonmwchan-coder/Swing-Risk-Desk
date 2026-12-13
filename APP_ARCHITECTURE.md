@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## Google identity verification — 2026-12-13
+
+Original UUID preserved; one verified email and one verified Google identity are attached to it. The owner reports independent Google authentication on desktop incognito and phone. Database snapshot revision 162 and content digest unchanged. The linked identity display comparison must recognize personal Gmail dots only; this is not account authorization, automatic linking or email-address migration. No database or risk changes. v3.60.2 candidate corrects the display and warns if any Google identity is unverified or nonmatching.
+
 ## Production baseline — 2026-12-13
 
 v3.60.1 is live: tested commit `42242d5a49fb98e54260728ece6fb28c0e5a0e82`, deployment `dpl_5GY3DD2mLN6Po9ub4tiknskdihsf`. Private owner guard, PKCE and optional email sign-in retained from v3.60. Authenticated linking UI is now live; actual Google identity remains unlinked as of post-release check. Existing ledger content/ownership unchanged. The candidate descriptions below record development history; v3.60.1 UI, v3.60 login code and strict regression maintenance are deployed. No database schema or ledger calculations changed.

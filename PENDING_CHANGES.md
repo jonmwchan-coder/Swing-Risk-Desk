@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.60.2 — Gmail identity display correction (candidate)
+
+Actual Google login verified by owner in incognito and on phone; original account UUID and ledger verified read-only, both identities verified, same personal Gmail username ignoring dots. No migration required. Only incorrect linked-state warning remains. Candidate corrects personal gmail.com dots for display only and retains warnings for other domains, plus tags, wrong/unverified identities and multiple mismatched identities. No authorization or data changes. Keep email enabled and confirm manual linking turned off after successful linking; do not re-enable signups. Candidate tests pending; release authorization required. Branded email template remains unactivated. Prior v3.60.1 linking-pending notes below are superseded by successful actual linking.
+
 ## Current production and remaining work — 2026-12-13
 
 v3.60.1 released and alias verified READY: `42242d5a49fb98e54260728ece6fb28c0e5a0e82` / `dpl_5GY3DD2mLN6Po9ub4tiknskdihsf`. Rollback: previous v3.60 `dpl_E24CJxvmi2dFwswGv8RRDU9uvdKs`, without restoring older ledger data. All 390 regression and 35 linked integration tests plus Chromium desktop/mobile passed. Original account, one snapshot revision 162, content digest and 30 recovery versions unchanged before/after. No additional development deployment required for account-panel UI. Remaining: user temporarily enables manual linking, uses existing verified email session and Link Google account, selects the same Gmail identity, verifies original UUID and ledger, tests fresh Google login, disables manual linking. Keep email enabled and public signup disabled. Branded email template not activated; SMTP remains separate. Earlier v3.60 and regression maintenance candidate status below is superseded (released in v3.60). No Market State changes or production Auth configuration changes in this release.

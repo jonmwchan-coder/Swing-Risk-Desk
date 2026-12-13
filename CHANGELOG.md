@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.60.2 candidate — verified Gmail alias display (not released)
+
+Google account linking succeeded. Owner reports successful fresh incognito and phone Google logins. Read-only database check confirms original UUID, one user, one snapshot at revision 162, identical ledger content digest, 30 recovery versions and two verified email/Google identities. Linked Google email differs only by dots in personal gmail.com username. Fix the display-only comparison for dot-equivalent personal Gmail addresses; preserve exact comparison for other domains, no plus-tag or domain alias normalization. Continue warning for any attached unverified or mismatched Google identity. Existing server-verified UUID authorization, RLS, email fallback, PKCE and ledger unchanged. No Auth settings, identity, database or Market State modifications. Candidate tests pending; no deployment until approved.
+
 ## v3.60.1 — released 2026-12-13
 
 **Production READY and alias verified.** Exact tested commit `42242d5a49fb98e54260728ece6fb28c0e5a0e82`, Vercel deployment `dpl_5GY3DD2mLN6Po9ub4tiknskdihsf`; previous rollback deployment `dpl_E24CJxvmi2dFwswGv8RRDU9uvdKs`. Actions push `49172739968`, PR integration `49172753899` and Node `49172753909` all passed: 390/390 regression, zero failed/skipped/cancelled/TODO, 35/35 linked integration, desktop/mobile Chromium. Before and after release: one original email-only account, one snapshot at revision 162, identical content digest, 30 recovery versions. No risk calculations, Auth settings, database records or Market State changes. Email retained. New linking UI deployed; real Google identity linking still pending. Initial production runtime error/fatal scan returned no logs; no drains configured. Prior v3.60 and regression maintenance candidate descriptions below are historical and were released together through `fdd257ead9b7d81ff3d6903fef62fc83da0ac511`.

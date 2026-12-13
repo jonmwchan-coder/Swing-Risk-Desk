@@ -1,7 +1,7 @@
 // Optional offline shell for the local-first risk calculator.
 // NEVER caches transaction data, FX API responses or private JSON imports.
-const CACHE = 'swing-risk-desk-shell-v3.60.1-account-link';
-const SHELL = ['/', '/index.html', '/styles.css?v=3-60-1-account-link', '/app.js?v=3-60-1-account-link', '/lib/risk.mjs','/lib/intraday.mjs','/lib/intraday-risk-policy.mjs', '/lib/calendar.mjs', '/lib/ibkr.mjs', '/lib/ledger.mjs', '/lib/planner.mjs','/lib/planner-contract.mjs','/lib/expiry-listings.mjs','/lib/chain-view.mjs','/lib/planner-workflows.mjs','/lib/option-preview.mjs', '/lib/position-analysis.mjs', '/lib/planner-storage.mjs', '/lib/fees.mjs', '/lib/cloud.mjs', '/lib/trade-export.mjs', '/manifest.webmanifest', '/icons/icon.svg'];
+const CACHE = 'swing-risk-desk-shell-v3.60.2-gmail-display';
+const SHELL = ['/', '/index.html', '/styles.css?v=3-60-2-gmail-display', '/app.js?v=3-60-2-gmail-display', '/lib/risk.mjs','/lib/intraday.mjs','/lib/intraday-risk-policy.mjs', '/lib/calendar.mjs', '/lib/ibkr.mjs', '/lib/ledger.mjs', '/lib/planner.mjs','/lib/planner-contract.mjs','/lib/expiry-listings.mjs','/lib/chain-view.mjs','/lib/planner-workflows.mjs','/lib/option-preview.mjs', '/lib/position-analysis.mjs', '/lib/planner-storage.mjs', '/lib/fees.mjs', '/lib/cloud.mjs', '/lib/trade-export.mjs', '/manifest.webmanifest', '/icons/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();
