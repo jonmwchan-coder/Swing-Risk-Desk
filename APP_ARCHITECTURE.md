@@ -2,7 +2,7 @@
 
 ## 0DTE trade notes (v3.60.3 candidate)
 
-The frontend now exposes the existing `position.notes` on quick entry and Edit Plan, with changes to existing plan notes recorded in `planHistory`, plus `journalEntries` via the existing append-only journal modal on attempts and position cards. Existing JSON ledger, normalize/merge, recovery and reconciliation are unchanged. Notes do not affect financial calculations. Market State notes remain separate; archived original attempts preserve annotations. No schema or bridge update.
+The shared tradePlanNotesMarkup and tradePlanNotesValues functions expose and save the same five existing fields in both account types, including quick entry and Edit Plan. Initial 0DTE plan text and subsequent revisions use existing planHistory; append-only journal remains available on position cards. Existing normalize/merge, reconciliation and recovery unchanged. No schema or bridge update.
 
 ## Google identity verification — 2026-12-13
 

@@ -419,17 +419,19 @@ test('0DTE trade notes preserve risk, survive reconciliation and additive cloud 
  const s=state(),p=pos('noted');s.positions.push(p);
  const before=calculateAccount(s,'day',day);
  const note=makeJournalEntry(p,{text:'Observed rejection',date:day,source:'Manual app note'});
- recordPlanEdit(p,{notes:'Updated plan note'},{date:day});
+ const plan={thesis:'Reversal',catalyst:'Level retest',entryReason:'Sweep and reclaim',managementPlan:'Exit on invalidation',notes:'Updated plan note'};
+ recordPlanEdit(p,plan,{date:day});
  const after=calculateAccount(s,'day',day);
  for(const key of ['budgetCad','reserveCad','realizedLossCad','availableCad','dayPnlCad'])assert.equal(after[key],before[key]);
  const r=run(s,roundTrip);assert.equal(r.report.sourceLinked,4);
- const verified=r.next.positions[0];assert.equal(verified.notes,'Updated plan note');
+ const verified=r.next.positions[0];for(const [k,v] of Object.entries(plan))assert.equal(verified[k],v);
  assert.equal(verified.journalEntries[0].id,note.id);assert.equal(verified.planHistory.length,1);
  const more=structuredClone(r.next);
  const extra=makeJournalEntry(more.positions[0],{text:'Post-trade review',date:day});
  for(const [left,right] of [[r.next,more],[more,r.next]]){
   const merged=reconcileForCloud(left,right).next.positions[0];
   assert.equal(merged.journalEntries.length,2);
+  for(const [k,v] of Object.entries(plan))assert.equal(merged[k],v);
   assert.ok(merged.journalEntries.some(n=>n.id===extra.id));
   assert.equal(merged.fills.length,2);assert.equal(merged.exits.length,2);
  }

@@ -2,7 +2,7 @@
 
 ## v3.60.3 candidate — 0DTE trade notes (not released)
 
-User requested notes on 0DTE trades as on swing plans. Supersedes v3.54's 0DTE note-UI prohibition for trade-level annotations only. Quick entry includes optional collapsible notes, existing 0DTE Edit Plan shows Additional Notes, and Today’s attempts / position cards expose the existing append-only journal. Notes use existing position notes, planHistory and journalEntries with guarded ledger sync; no Market State note replication, no new exit-specific annotations, no schema, risk, broker or bridge changes. Historical and broker-verified positions can be annotated; archived returned records retain their notes, and distinct replacement attempts do not automatically inherit them. Production alias checked READY on main `ca7d4e3e74df33f787f4dc8d56cd95574ea6881f`, v3.60.2. Candidate tests added, CI status pending. Do not merge or deploy without explicit approval.
+User clarified that 0DTE must use exactly the five existing swing trade-plan fields: thesis, catalyst, entry trigger, management/exit plan, additional notes. The same renderer and field serializer serve swing creation, both Edit Plan modes, and collapsible optional 0DTE quick entry. Today’s attempts has Edit plan (rather than a separate Notes control); standard position journal remains available as in swing. Notes and plan changes remain Desk annotations, with no Market State replication, schema, broker, risk or bridge changes. The first candidate passed 394/394 Node and linked tests, but Chromium timed out; revised browser tests cover all five fields, same risk/fills and reload. Revised CI pending. Do not merge or deploy without authorization.
 
 ## Current production — v3.60.2 released
 

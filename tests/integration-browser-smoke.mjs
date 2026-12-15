@@ -100,31 +100,38 @@ try{
  assert.equal(await evaluate('document.querySelector("#dialogBody input[name=date]").value'),day);
  await exit(2,day,'',.5);
  recorded=await stored();assert.equal(recorded.exits.length,1);assert.equal(recorded.exits[0].time,'11:30:00');assert.equal(recorded.exits[0].qty,2);
- // 0DTE notes: direct attempt button, optional quick entry notes, plan notes and persistence.
- await seed('2026-12-11T16:30:00Z',weekend);
+ // 0DTE and swing use the same five plan fields. Test actual input/save/reopen.
+ console.log('QA: shared 0DTE plan fields');
+ const noteFixture=structuredClone(weekend);noteFixture.revision=1900;
+ await seed('2026-12-11T16:30:00Z',noteFixture);
  const noteBudget=await evaluate('document.getElementById("availableBig").textContent');
  const initial=await stored();
+ const keys=['thesis','catalyst','entryReason','managementPlan','notes'];
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
-  await evaluate('document.querySelector("#intradayAttemptsPanel [data-action=add-note][data-id=weekend-exit]").click();true');
+  console.log('QA: edit plan '+width);
+  await evaluate('document.querySelector("#intradayAttemptsPanel [data-action=edit-position][data-id=weekend-exit]").click();true');
   assert.equal(await evaluate('document.getElementById("editorDialog").open'),true);
-  assert.equal(await evaluate('document.querySelector("#dialogBody textarea[name=body]").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);
-  await evaluate('(()=>{const f=document.querySelector("#dialogBody form");f.elements.body.value='+JSON.stringify('QA note '+width)+';f.requestSubmit();return true})()');
+  for(const k of keys)assert.equal(await evaluate('!!document.querySelector("#dialogBody textarea[name='+k+']")'),true);
+  assert.equal(await evaluate('document.querySelector("#dialogBody textarea[name=notes]").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);
+  await evaluate('(()=>{const f=document.querySelector("#dialogBody form");for(const k of '+JSON.stringify(keys)+')f.elements[k].value="QA "+k+" '+width+'";f.requestSubmit();return true})()');
   assert.equal(await evaluate('document.getElementById("editorDialog").open'),false);
  }
- assert.equal((await stored()).journalEntries.length,2);
+ for(const k of keys)assert.equal((await stored())[k],'QA '+k+' 390');
  assert.deepEqual((await stored()).fills,initial.fills);assert.deepEqual((await stored()).exits,initial.exits);
  assert.equal(await evaluate('document.getElementById("availableBig").textContent'),noteBudget);
+ console.log('QA: plan details and reload');
  await evaluate('document.querySelector("#intradayAttemptsPanel [data-action=view-position][data-id=weekend-exit]").click();true');
- assert.match(await evaluate('document.querySelector("[data-position=weekend-exit] .journal-timeline").textContent'),/QA note 390/);
- await evaluate('document.querySelector("[data-position=weekend-exit] [data-action=edit-position]").click();true');
- await evaluate('(()=>{const f=document.querySelector("#dialogBody form");f.elements.notes.value="QA plan note";f.requestSubmit();return true})()');
- assert.equal((await stored()).notes,'QA plan note');
+ assert.match(await evaluate('document.querySelector("[data-position=weekend-exit] .journal-timeline").textContent'),/QA thesis 390/);
+ assert.match(await evaluate('document.querySelector("[data-position=weekend-exit] .plan-details").textContent'),/QA entryReason 390/);
  await send('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayEntryForm")');
- assert.equal((await stored()).journalEntries.length,2);assert.equal((await stored()).notes,'QA plan note');
+ for(const k of keys)assert.equal((await stored())[k],'QA '+k+' 390');
  assert.equal(await evaluate('document.getElementById("availableBig").textContent'),noteBudget);
- await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.strike.value="501";f.elements.qty.value="1";f.elements.price.value="1";f.elements.notes.value="QA entry note";f.elements.notes.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
- assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).positions.find(p=>p.strike===501)?.notes'),'QA entry note');
+ console.log('QA: initial plan on entry');
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.strike.value="501";f.elements.qty.value="1";f.elements.price.value="1";for(const k of '+JSON.stringify(keys)+')f.elements[k].value="QA entry "+k;f.elements.notes.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
+ const entered=await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).positions.find(p=>p.strike===501)');
+ assert.ok(entered);
+ for(const k of keys){assert.equal(entered[k],'QA entry '+k);assert.equal(entered.planHistory[0].changes[k].after,'QA entry '+k);}
  // Monday live, no entry yet: saving a new risk limit must freeze old rules.
  state.revision=2000;
  await seed('2026-12-14T15:00:00Z',state);

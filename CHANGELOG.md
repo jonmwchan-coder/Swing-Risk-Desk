@@ -2,7 +2,7 @@
 
 ## v3.60.3 — 0DTE trade notes (candidate, not released)
 
-Restore optional 0DTE entry and plan notes and allow dated journal observations directly on open and closed attempts. Existing risk calculations, execution protections and account separation unchanged; notes remain Desk-local annotations in the existing synced ledger. Added browser, reconciliation, cloud merge and undo/redo regression coverage. CI pending; no production release authorized.
+User clarified that 0DTE should reuse all five swing plan fields rather than a separate note form. Shared renderer and serializer, optional quick entry, direct Edit plan on Today’s attempts. Existing financial calculations, execution protection, account separation and Market State remain unchanged. Earlier candidate Node tests passed but browser timed out; revised tests pending. Not released.
 
 ## v3.60.2 — verified Gmail alias display (released)
 

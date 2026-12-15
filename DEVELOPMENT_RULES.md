@@ -2,7 +2,7 @@
 
 ## 0DTE trade notes (v3.60.3 candidate)
 
-Desk permits optional trade-level annotations in both swing and 0DTE portfolios. Keep entry notes and plan revisions separate from append-only journal observations. Notes may be appended to open or closed, manual, linked or verified positions without altering fills, risk, allocation, or execution protections. Use the current account-owned position when saving, existing journal IDs, sync and recovery. Market State remains the owner of its own original notes; no cross-app overwrite or automatic note transfer to a distinct resubmitted attempt. This supersedes the earlier prohibition on Desk 0DTE trade notes.
+0DTE and swing must reuse the same optional thesis / trade idea, catalyst / why now, entry trigger / evidence, management / exit plan and additional notes fields and ledger properties. Keep notes and plan revision history separate from economic fields and Market State originals. Do not overwrite cross-app notes or automatically transfer them to a distinct attempt. No change to exit-specific annotation controls. Supersedes earlier prohibition on Desk 0DTE trade-plan notes.
 
 ## Gmail aliases are display-only (v3.60.2 live)
 
