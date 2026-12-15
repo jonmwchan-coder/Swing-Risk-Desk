@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calculateAccount,calculatePosition,budgetRunway,lossReleases,sortPositions} from '../lib/risk.mjs';
-import {normalizeLedger,mergeFullBackup,importIbkrTrades} from '../lib/ledger.mjs';
+import {normalizeLedger,mergeFullBackup,importIbkrTrades,makeJournalEntry,recordPlanEdit} from '../lib/ledger.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
 import {entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,normalizeDailyGoalPct,isIntradayRiskLocked,lockIntradayRisk,activeIntradayLockout,intradayLockoutEnd,lockoutCountdown} from '../lib/intraday.mjs';
 const day='2026-12-01',next='2026-12-02';
@@ -413,4 +413,35 @@ test('timed lockout button is in header beside New position; risk amounts remain
  assert.ok(app.includes("All day · until 4:00 PM ET"));assert.ok(app.includes("Custom · minutes"));
  assert.ok(app.includes("setInterval(updateRiskLockoutClock,1000)"));
  assert.ok(app.includes("availableRiskMarkup(m)"));assert.match(css,/\.hero\.risk-locked \.hero-available-cad[^{}]*\{[^}]*text-decoration:line-through/);
+});
+
+test('0DTE trade notes preserve risk, survive reconciliation and additive cloud merge',()=>{
+ const s=state(),p=pos('noted');s.positions.push(p);
+ const before=calculateAccount(s,'day',day);
+ const note=makeJournalEntry(p,{text:'Observed rejection',date:day,source:'Manual app note'});
+ const plan={thesis:'Reversal',catalyst:'Level retest',entryReason:'Sweep and reclaim',managementPlan:'Exit on invalidation',notes:'Updated plan note'};
+ recordPlanEdit(p,plan,{date:day});
+ const after=calculateAccount(s,'day',day);
+ for(const key of ['budgetCad','reserveCad','realizedLossCad','availableCad','dayPnlCad'])assert.equal(after[key],before[key]);
+ const r=run(s,roundTrip);assert.equal(r.report.sourceLinked,4);
+ const verified=r.next.positions[0];for(const [k,v] of Object.entries(plan))assert.equal(verified[k],v);
+ assert.equal(verified.journalEntries[0].id,note.id);assert.equal(verified.planHistory.length,1);
+ const more=structuredClone(r.next);
+ const extra=makeJournalEntry(more.positions[0],{text:'Post-trade review',date:day});
+ for(const [left,right] of [[r.next,more],[more,r.next]]){
+  const merged=reconcileForCloud(left,right).next.positions[0];
+  assert.equal(merged.journalEntries.length,2);
+  for(const [k,v] of Object.entries(plan))assert.equal(merged[k],v);
+  assert.ok(merged.journalEntries.some(n=>n.id===extra.id));
+  assert.equal(merged.fills.length,2);assert.equal(merged.exits.length,2);
+ }
+});
+test('0DTE notes on a provisional position stay in its archive and survive undo/redo',()=>{
+ const s=state(),p=pos('noted');p.exits=[];s.positions.push(p);
+ const note=makeJournalEntry(p,{text:'Original observation',date:day});
+ const undone=applyIntradayHistory(s,'day','noted','undo').next;
+ assert.equal(undone.positions.length,0);
+ assert.equal(undone.archive[0].record.journalEntries[0].id,note.id);
+ const redone=applyIntradayHistory(undone,'day','noted','redo').next;
+ assert.equal(redone.positions[0].journalEntries[0].id,note.id);
 });

@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## 0DTE trade notes (v3.60.3 candidate)
+
+0DTE and swing must reuse the same optional thesis / trade idea, catalyst / why now, entry trigger / evidence, management / exit plan and additional notes fields and ledger properties. Keep notes and plan revision history separate from economic fields and Market State originals. Do not overwrite cross-app notes or automatically transfer them to a distinct attempt. No change to exit-specific annotation controls. Supersedes earlier prohibition on Desk 0DTE trade-plan notes.
+
 ## Gmail aliases are display-only (v3.60.2 live)
 
 Only for displaying already-linked, verified Google identity on the original authenticated UUID, personal gmail.com usernames may ignore dots. Do not remove dots from custom domains, treat plus tags or other domains as aliases, or use normalization to grant ledger access. Retain review status if any linked Google identity is unverified or nonmatching. Never modify auth.users/identities to clear a cosmetic warning. Email fallback remains required; manual linking should be off after successful linking.
