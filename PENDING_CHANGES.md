@@ -1,8 +1,8 @@
 # Pending changes
 
-## v3.60.3 candidate — 0DTE trade notes (not released)
+## v3.60.3 — current production (released)
 
-User clarified that 0DTE must use exactly the five existing swing trade-plan fields: thesis, catalyst, entry trigger, management/exit plan, additional notes. The same renderer and field serializer serve swing creation, both Edit Plan modes, and collapsible optional 0DTE quick entry. Today’s attempts has Edit plan (rather than a separate Notes control); standard position journal remains available as in swing. Notes and plan changes remain Desk annotations, with no Market State replication, schema, broker, risk or bridge changes. The first candidate passed 394/394 Node and linked tests, but Chromium timed out; revised browser tests cover all five fields, same risk/fills and reload. Revised CI pending. Do not merge or deploy without authorization.
+Released 2026-12-15 after explicit user approval. Tested candidate `9e783fba250282759c3a02cd1944a7b668eb6770` passed 394/394 regression, 35/35 linked integration, and desktop/mobile Chromium including all five plan fields and reload (Actions `49569286624`). Production merge `e88106d81db0ca5d6e0c65e5b958343f05025adc`, deployment `dpl_HxaQk5whUBpqjoGaXqFcXPcRfaJG` READY and production alias verified. Rollback: `dpl_BrjCaniYjmP3cGYEAbNVtzsVLNrx` / v3.60.2. Initial error/fatal log query returned no entries; no drains configured. No database writes, schema, risk, brokerage, authentication or Market State changes performed during release. Live authenticated user workflow not exercised; synthetic regression and deployment checks passed. No remaining development work in this scope.
 
 ## Current production — v3.60.2 released
 
