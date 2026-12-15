@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## 0DTE trade notes (v3.60.3 candidate)
+
+Desk permits optional trade-level annotations in both swing and 0DTE portfolios. Keep entry notes and plan revisions separate from append-only journal observations. Notes may be appended to open or closed, manual, linked or verified positions without altering fills, risk, allocation, or execution protections. Use the current account-owned position when saving, existing journal IDs, sync and recovery. Market State remains the owner of its own original notes; no cross-app overwrite or automatic note transfer to a distinct resubmitted attempt. This supersedes the earlier prohibition on Desk 0DTE trade notes.
+
 ## Gmail aliases are display-only (v3.60.2 live)
 
 Only for displaying already-linked, verified Google identity on the original authenticated UUID, personal gmail.com usernames may ignore dots. Do not remove dots from custom domains, treat plus tags or other domains as aliases, or use normalization to grant ledger access. Retain review status if any linked Google identity is unverified or nonmatching. Never modify auth.users/identities to clear a cosmetic warning. Email fallback remains required; manual linking should be off after successful linking.

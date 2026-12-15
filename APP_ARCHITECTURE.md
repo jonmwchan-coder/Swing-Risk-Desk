@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## 0DTE trade notes (v3.60.3 candidate)
+
+The frontend now exposes the existing `position.notes` on quick entry and Edit Plan, with changes to existing plan notes recorded in `planHistory`, plus `journalEntries` via the existing append-only journal modal on attempts and position cards. Existing JSON ledger, normalize/merge, recovery and reconciliation are unchanged. Notes do not affect financial calculations. Market State notes remain separate; archived original attempts preserve annotations. No schema or bridge update.
+
 ## Google identity verification — 2026-12-13
 
 Original UUID preserved; one verified email and one verified Google identity are attached to it. The owner reports independent Google authentication on desktop incognito and phone. Database snapshot revision 162 and content digest unchanged. The linked identity display comparison must recognize personal Gmail dots only; this is not account authorization, automatic linking or email-address migration. No database or risk changes. v3.60.2 is live and corrects the display; warnings remain for any unverified or nonmatching Google identity. Production deployment and account/ledger continuity verified.
