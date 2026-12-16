@@ -1,4 +1,4 @@
-import {sizeDrafts} from './lib/quick-size.mjs';
+import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
 import {SCHEMA,normalizeLedger,importIbkrTrades,mergeFullBackup,makeJournalEntry,recordPlanEdit,backupSnapshot,planOpenPositionMerge,hasVerifiedExecution} from './lib/ledger.mjs';
@@ -463,7 +463,7 @@ function renderIntradayPanel(m,actual=m){
  const a=m.account,root=$('intradayPanel'),key=a.id+'|'+m.asOf;
  const live=m.asOf===today()&&isSession(today(),state.customClosed);
  const upcoming=m.asOf!==actual.asOf,clock=intradayRiskClock(Date.now(),state.customClosed);
- const draft=intradayDrafts.get(key)||{ticker:'QQQ',optionType:'Call',strike:'',qty:'2',price:'',plannedLossPct:'',stressPct:String(a.stressPct),underlyingAtEntry:'',underlyingInvalidation:'',notes:''};
+ const draft=intradayDrafts.get(key)||{ticker:'QQQ',optionType:'Call',strike:'',qty:'0',autoQty:true,price:'',plannedLossPct:'',stressMultiple:'2',stressPct:String(a.stressPct),underlyingAtEntry:'',underlyingInvalidation:'',notes:''};
  const trades=sortPositions(actual.positions.filter(x=>x.position.fills.some(f=>f.date===actual.asOf)||x.position.exits.some(t=>t.date===actual.asOf)),'recent',actual.asOf);
  const prior=m.positions.some(x=>x.metrics.qty>0&&x.position.expiry<m.asOf);
  const displayAvailable=m.availableCad;
@@ -481,16 +481,21 @@ function renderIntradayPanel(m,actual=m){
  <button type="submit" class="btn btn-outline">Save allocation</button>
  <span class="planner-cap-policy-help" id="intradayAllocationStatus" aria-live="polite">${esc(intradayPolicyStatus(m))}${clock.marketOpen?' · Changes during trading hours take effect '+esc(fmtDate(clock.nextSession,true))+'.':upcoming?' · Outside market hours: changes update this preview immediately.':m.asOf!==today()?' · Editing portfolio defaults, not this historical date.':''}</span>
  </form>
- <form id="intradayEntryForm" class="intraday-entry-form${locked?' entry-locked':''}"><div class="form-grid intraday-fields">
+ <form id="intradayEntryForm" class="intraday-entry-form${locked?' entry-locked':''}"><div class="form-grid quick-contract-row">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
- ${selectField('CALL / PUT','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
+ ${selectField('TYPE','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
+ ${field('EXPIRATION','expiry','date',m.asOf,{readonly:'readonly',title:'Same-day expiration for this entry'})}
  ${field('STRIKE','strike','number',draft.strike,{min:.01,step:.01,required:'required'})}
- ${field('CONTRACTS','qty','number',draft.qty,{min:1,step:1,required:'required'})}
- ${field('ENTRY PREMIUM USD','price','number',draft.price,{min:.0001,step:.0001,required:'required'})}
- ${field('PLANNED LOSS %','plannedLossPct','number',draft.plannedLossPct,{min:-100,max:100,step:.1,placeholder:'e.g. 17'})}
- ${field('STRESS LOSS %','stressPct','number',draft.stressPct,{min:0,max:100,step:.1,required:'required'})}
- ${field('ENTRY TIME ET (auto if blank)','time','time',draft.time||'',{step:1})}
- </div><div id="intradayEstimate" class="intraday-estimate" aria-live="polite"></div>
+ ${field('BUY PREMIUM (USD)','price','number',draft.price,{min:.0001,step:.0001,required:'required'})}
+ ${field('BUY FEES (USD)','fee','number',estimateOrderFee(a,'BUY',Number(draft.qty)).toFixed(2),{readonly:'readonly',title:'Auto-estimated buy commissions'})}
+ </div><div class="form-grid quick-risk-row">
+ ${field('EST. LOSS %','plannedLossPct','number',draft.plannedLossPct,{min:0,max:100,step:.1,placeholder:'e.g. 25'})}
+ ${field('STRESS ×','stressMultiple','number',draft.stressMultiple??'2',{min:1,step:'any',required:'required'})}
+ ${field('STRESS RISK %','stressPct','number',draft.stressPct,{min:0,max:100,step:'any',readonly:'readonly'})}
+ <label><span>QTY <button class="fee-reset-mini" type="button" id="intradayAutoQty">Auto</button></span><input name="qty" type="number" inputmode="numeric" min="0" max="99999" step="1" required value="${esc(draft.qty)}"></label>
+ <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available" value="${esc(cad(locked?0:capacity))}"></label><small data-sizing aria-live="polite"></small></div>
+ </div><div class="form-grid quick-time-row">${field('ENTRY TIME ET (auto if blank)','time','time',draft.time||'',{step:1})}</div>
+ <div id="intradayEstimate" class="intraday-estimate" aria-live="polite"></div>
  <details><summary>Optional underlying levels</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}</div></details>
  <details ${TRADE_PLAN_NOTE_KEYS.some(k=>draft[k])?'open':''}><summary>Trade plan (optional)</summary><div class="form-grid">${tradePlanNotesMarkup(draft)}</div></details>
   <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
@@ -512,7 +517,16 @@ function renderIntradayPanel(m,actual=m){
  }catch(err){showToast(err.message);}});
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
- const preview=()=>{const d=values();intradayDrafts.set(key,d);const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
+ let autoQty=draft.autoQty!==false;
+ const preview=()=>{const d=values(),sizing=sizeIntradayDraft(a,m,{...d,autoQty},locked);
+ const inputs=f.elements;
+ inputs.stressPct.value=String(sizing.stress);
+ if(autoQty)inputs.qty.value=String(sizing.qty);
+ inputs.fee.value=estimateOrderFee(a,'BUY',Number(inputs.qty.value)).toFixed(2);
+ f.querySelector('[data-risk-room]').value=cad(sizing.room);
+ f.querySelector('[data-sizing]').textContent=locked?'Risk locked':!sizing.valid?'Enter premium and loss to size':(autoQty?'Auto':'Recommended')+' · '+sizing.recommended+(sizing.recommended===0?' · No contract fits':'')+(sizing.extra==null?'':' · +'+cad(sizing.extra)+' for 1 more contract');
+ Object.assign(d,values(),{autoQty});intradayDrafts.set(key,d);
+ const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
  const pctLabel=v=>v===null||v===undefined?'—':v.toFixed(2)+'% of equity';
  const metric=(label,value,sub,style='')=>'<div class="intraday-estimate-metric '+style+'"><div class="intraday-estimate-label">'+label+'</div><strong>'+value+'</strong><div class="intraday-estimate-sub">'+sub+'</div></div>';
  const plannedStyle=e?.plannedOver?'loss-over':e?.plannedCad!==null&&e?.plannedCad!==undefined?'loss-within':'';
@@ -535,14 +549,16 @@ function renderIntradayPanel(m,actual=m){
  }else notes.push('Enter quantity and premium to calculate position size and estimated loss.');
  box.innerHTML='<div class="intraday-estimate-grid">'+size+plan+stress+'</div><p class="intraday-estimate-footnote'+(e?.over?' estimate-caution':'')+'">'+esc(notes.join(' '))+'</p>';
  };
- f.addEventListener('input',preview);preview();
+ f.addEventListener('input',event=>{if(event.target.name==='qty')autoQty=false;else if(['price','plannedLossPct','stressMultiple'].includes(event.target.name))autoQty=true;preview();});
+ f.querySelector('#intradayAutoQty').addEventListener('click',()=>{autoQty=true;preview();});preview();
  if(locked)f.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=true;});
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);render();});
  f.addEventListener('submit',e=>{e.preventDefault();const err=f.querySelector('.modal-error');try{
  if(upcoming)throw Error('Next-session preview is not an execution date. Review the completed session to record actual fills.');
  mergeStoredLockouts();const current=analytics();if(isIntradayRiskLocked(current.account))throw Error('Risk locked. No new positions until the timer expires.');if(current.account.id!==a.id||current.asOf!==m.asOf||current.asOf!==today()||!isSession(today(),state.customClosed))throw Error('Choose today’s trading session.');
  const d=values(),ticker=String(d.ticker).trim().toUpperCase();if(!/^[A-Z][A-Z0-9.-]{0,11}$/.test(ticker))throw Error('Enter the IBKR option root, e.g. QQQ or SPXW.');
- const strike=requireRange(d.strike,.01,1e6,'Strike'),q=requireRange(d.qty,1,99999,'Contracts'),price=requireRange(d.price,.0001,1e5,'Premium'),stress=requireRange(d.stressPct,0,100,'Stress %'),plan=d.plannedLossPct===''?null:Math.abs(requireRange(d.plannedLossPct,-100,100,'Planned loss %'));
+ const strike=requireRange(d.strike,.01,1e6,'Strike'),q=requireRange(d.qty,1,99999,'Contracts'),price=requireRange(d.price,.0001,1e5,'Premium'),stress=requireRange(sizeIntradayDraft(a,current,{...d,autoQty:false}).stress,0,100,'Stress %'),plan=d.plannedLossPct===''?null:requireRange(d.plannedLossPct,0,100,'Planned loss %');
+ requireRange(d.stressMultiple,1,1e9,'Stress multiplier');
  if(!Number.isInteger(q))throw Error('Contracts must be a whole number.');
  const contract={ticker:ticker==='SPX'?'SPXW':ticker,optionType:d.optionType,strike,expiry:current.asOf};if(!draftContractKey(contract))throw Error('Enter a valid contract strike.');
  if(current.positions.some(x=>x.metrics.qty>0&&draftContractKey(x.position)===draftContractKey(contract)))throw Error('An open attempt already uses this contract. Close it or reconcile scale-ins through IBKR.');
@@ -1075,13 +1091,10 @@ function renderPlanner(m){
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
     ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
-      <div class="draft-contract-fields"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label></div>
-      <div class="draft-editor-heading draft-editor-pricing"><strong>Entry &amp; risk</strong><span>Typing premium = manual override</span></div>
-      <div class="draft-fields"><div class="draft-premium-field"><label><span>BUY PREMIUM (USD/SHARE)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div></div><label><span>BUY FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly style="opacity:.75;cursor:default"></label></div>
-      <div style="display:grid;grid-template-columns:minmax(100px,1fr) 1.3fr;gap:14px;align-items:center">
-      <label><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="numeric" name="qty" style="font-size:24px;font-weight:750;text-align:center;height:48px" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label>
-      <div data-sizing aria-live="polite" style="font-size:12px;line-height:1.55"></div></div></div>`:''}
+      <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><div class="draft-premium-field"><label><span>BUY PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div></div><label><span>BUY FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
+      <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
+      <label><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label>
+      <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available"></label><small data-sizing aria-live="polite"></small></div></div></div>`:''}
     <div class="draft-metrics" data-plan-status="${esc(idea.id)}"></div>
     <details class="draft-quote-detail"><summary>Quote details</summary><div class="draft-quote-body"><div><span>Source</span><strong>${esc(p.quoteSource||'Not requested')}</strong></div><div><span>Bid / ask</span><strong>${esc(moneyOrDash(p.bid))} / ${esc(moneyOrDash(p.ask))}</strong></div><div><span>Midpoint</span><strong>${esc(mid)}</strong></div><div><span>Quote time (UTC)</span><strong>${esc(p.quoteAt||'Not available')}</strong></div><p>${esc(idea.quoteMessage||'Select a contract to request a quote.')}</p><small>Indicative Alpaca Basic, not executable OPRA quotes. Verify your broker quote.</small></div></details>
    </article>`;
@@ -1119,9 +1132,10 @@ function updatePlannerMetrics(m){
     }
     const hint=card.querySelector('[data-sizing]');
     const note=meta.locked?(m.account.mode==='strict'?'Full premium reserve':'Existing position stress'):idea.autoQty===undefined?'Edit loss to auto-size':'';
-    hint.innerHTML='<strong>'+cad(meta.room)+' available</strong><br>'+(meta.valid?
+    card.querySelector('[data-risk-room]').value=cad(meta.room);
+    hint.innerHTML=(meta.valid?
      (idea.autoQty?'Auto':'Recommended')+' · '+meta.qty+(meta.qty===0?' · No contract fits':'')+
-     (meta.extra==null?'':'<br>+'+cad(meta.extra)+' for '+(Number(idea.qty)+1)+' contracts'):
+     (meta.extra==null?'':'<br>+'+cad(meta.extra)+' for 1 more contract'):
      'Check premium, loss and multiplier')+(note?'<br>'+note:'');
    }
    const count=card?.querySelector('[data-idea-qty]');if(count)count.textContent=idea.qty||'—';

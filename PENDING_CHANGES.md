@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.61.1 — approved candidate
+
+User approved deployment after verification of both account modes. Local targeted tests pass; full regression and Chromium checks required. Base production 2593642 / dpl_7DPHUgQ7dZ51dnHorvzf4GqqUP4s. No database changes.
+
+
 ## v3.61.0 — Quick Idea sizing
 
 Approved for production after checks. Local syntax and three quick-size tests passed. See GitHub checks and Vercel for release status. Rollback to c9f9587 or dpl_AGaKnMwsaLSBWkbaHw8EK7PgvsbH.

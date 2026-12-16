@@ -1130,3 +1130,22 @@ html,body{max-width:100%}
 .cloud-signed-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 #cloudLinkGooglePanel .help-line{margin-top:8px}
 @media(max-width:690px){#view-settings>.cloud-panel{padding:14px}.cloud-signed-actions .btn{flex:1;min-height:44px}}
+
+/* Shared compact Quick Idea / 0DTE entry layout. */
+.quick-contract-row,.draft-editor .quick-contract-row{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,.75fr) minmax(0,1.9fr) minmax(0,.85fr) minmax(0,1.15fr) minmax(0,1fr);gap:8px;align-items:start}
+.quick-risk-row,.draft-editor .quick-risk-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:8px;align-items:start;margin-top:12px}
+.quick-contract-row>*,.quick-risk-row>*{min-width:0}
+.quick-contract-row label>span,.quick-risk-row label>span,.quick-contract-row .expiry-field-heading{min-height:25px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:9px;line-height:1.25;letter-spacing:.04em;color:#9ac0c8;font-weight:750;margin:0 0 4px}
+.quick-contract-row input:not([type=checkbox]),.quick-contract-row select,.quick-risk-row input,.quick-risk-row select{width:100%;min-width:0;min-height:38px;border:1px solid #41616e;background:#091a24;color:#e3f2f0;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.quick-contract-row input[readonly],.quick-risk-row input[readonly]{opacity:1;cursor:default}
+.quick-risk-row input[name=qty]{font-weight:800;text-align:center;color:var(--mint)}
+.quick-risk-row [data-risk-room]{color:var(--mint);font-weight:750}
+.quick-available small{display:block;margin-top:5px;font-size:10px;line-height:1.4;color:#a2bdc6;overflow-wrap:anywhere}
+.quick-time-row{grid-template-columns:minmax(0,220px);margin-top:10px}
+.quick-contract-row .draft-premium-field-actions{margin-top:0}
+@media(max-width:850px){.quick-contract-row,.draft-editor .quick-contract-row{grid-template-columns:repeat(3,minmax(0,1fr))}.quick-risk-row,.draft-editor .quick-risk-row{grid-template-columns:repeat(3,minmax(0,1fr))}.quick-available{grid-column:span 2}}
+@media(max-width:480px){.quick-contract-row,.draft-editor .quick-contract-row,.quick-risk-row,.draft-editor .quick-risk-row{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-contract-row input:not([type=checkbox]),.quick-contract-row select,.quick-risk-row input,.quick-risk-row select{min-height:44px;font-size:16px}.quick-available{grid-column:1/-1}}
+/* Match expiration control to the other five fields, including its loading state. */
+.draft-editor .quick-contract-row .draft-expiration-field .expiry-field-heading{min-height:25px;margin-bottom:4px}
+.draft-editor .quick-contract-row .draft-expiration-field select:disabled{background:#091a24;border-color:#41616e;color:#8da5ae;opacity:1}
+@media(min-width:851px){.intraday-entry-form .quick-contract-row{grid-template-columns:minmax(0,.85fr) minmax(0,.75fr) minmax(0,1.3fr) minmax(0,.85fr) minmax(0,1.15fr) minmax(0,1fr)}}

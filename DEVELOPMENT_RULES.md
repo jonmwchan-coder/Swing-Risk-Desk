@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## v3.61.1 — shared sizing UI
+
+Both entry modes share visual layout but not risk windows. No auto-sizing for missing/invalid loss. Actual execution recording is advisory outside manual lockout; preserve broker truth. Test desktop/tablet/mobile and both risk modes.
+
+
 ## v3.61.0 — Quick Idea sizing
 
 Keep existing held stress and strict full reserve. Preserve manual quantities until Auto or sizing input changes. Never restore recorded quantities automatically. Run tests/quick-size.test.mjs.
