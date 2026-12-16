@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## v3.61.0 — Quick Idea sizing
+
+Keep existing held stress and strict full reserve. Preserve manual quantities until Auto or sizing input changes. Never restore recorded quantities automatically. Run tests/quick-size.test.mjs.
+
 ## 0DTE trade notes (v3.60.3 live)
 
 0DTE and swing must reuse the same optional thesis / trade idea, catalyst / why now, entry trigger / evidence, management / exit plan and additional notes fields and ledger properties. Keep notes and plan revision history separate from economic fields and Market State originals. Do not overwrite cross-app notes or automatically transfer them to a distinct attempt. No change to exit-specific annotation controls. Supersedes earlier prohibition on Desk 0DTE trade-plan notes.

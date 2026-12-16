@@ -1,3 +1,4 @@
+import {sizeDrafts} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
 import {SCHEMA,normalizeLedger,importIbkrTrades,mergeFullBackup,makeJournalEntry,recordPlanEdit,backupSnapshot,planOpenPositionMerge,hasVerifiedExecution} from './lib/ledger.mjs';
@@ -198,6 +199,7 @@ function finishDraftRecord(pref,qty){
  if(!draft||draftContractKey(draft)!==draftContractKey(pref))return;
  const m=analytics(),matches=openContractMatches(pref,m.positions,m.account.id);
  if(matches.length===1)draft.plannedLossPct=String(matches[0].position.plannedLossPct??'');
+ if(draft.autoQty!==undefined)draft.autoQty=false;
  draft.qty=String(remainingDraftQuantity(draft.qty,qty));
  draft.feeManual=false;draft.fee=estimateOrderFee(account(),'BUY',draft.qty).toFixed(2);
  persistPlannerDrafts();renderPlanner(analytics());
@@ -1050,6 +1052,7 @@ function renderPlanner(m){
   if(!idea.feeManual){const fee=estimateOrderFee(m.account,'BUY',idea.qty).toFixed(2);if(String(idea.fee)!==fee){idea.fee=fee;changed=true;}}
  }
  if(changed)persistPlannerDrafts();
+ const priorSizes=JSON.stringify(ideas);sizeDrafts(ideas,m);if(priorSizes!==JSON.stringify(ideas))persistPlannerDrafts();
  const sortedIdeas=sortPlanIdeas(ideas,planSortMode);
  const basket=calculatePlanBasket(sortedIdeas,m.account,m.availableCad,m.positions);
  const byId=new Map(basket.rows.map(x=>[x.id,x]));
@@ -1074,7 +1077,11 @@ function renderPlanner(m){
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
       <div class="draft-contract-fields"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label></div>
       <div class="draft-editor-heading draft-editor-pricing"><strong>Entry &amp; risk</strong><span>Typing premium = manual override</span></div>
-      <div class="draft-fields"><label><span>ADDITIONAL QTY</span><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label><div class="draft-premium-field"><label><span>BUY PREMIUM (USD/SHARE)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div></div><label><span>BUY FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS RISK %</span><input type="number" inputmode="numeric" name="stress" min="0" max="100" step="1" value="${esc(riskRow?.positionId?riskRow.stress??idea.stress:idea.stress)}" ${riskRow?.positionId?'disabled title="Uses existing position stress; edit the position plan to change it"':''} aria-label="Idea ${index+1} stress risk percent"></label></div></div>`:''}
+      <div class="draft-fields"><div class="draft-premium-field"><label><span>BUY PREMIUM (USD/SHARE)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div></div><label><span>BUY FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly style="opacity:.75;cursor:default"></label></div>
+      <div style="display:grid;grid-template-columns:minmax(100px,1fr) 1.3fr;gap:14px;align-items:center">
+      <label><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="numeric" name="qty" style="font-size:24px;font-weight:750;text-align:center;height:48px" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label>
+      <div data-sizing aria-live="polite" style="font-size:12px;line-height:1.55"></div></div></div>`:''}
     <div class="draft-metrics" data-plan-status="${esc(idea.id)}"></div>
     <details class="draft-quote-detail"><summary>Quote details</summary><div class="draft-quote-body"><div><span>Source</span><strong>${esc(p.quoteSource||'Not requested')}</strong></div><div><span>Bid / ask</span><strong>${esc(moneyOrDash(p.bid))} / ${esc(moneyOrDash(p.ask))}</strong></div><div><span>Midpoint</span><strong>${esc(mid)}</strong></div><div><span>Quote time (UTC)</span><strong>${esc(p.quoteAt||'Not available')}</strong></div><p>${esc(idea.quoteMessage||'Select a contract to request a quote.')}</p><small>Indicative Alpaca Basic, not executable OPRA quotes. Verify your broker quote.</small></div></details>
    </article>`;
@@ -1086,6 +1093,9 @@ function renderPlanner(m){
  updatePlannerMetrics(m);renderOptionPreview();
 }
 function updatePlannerMetrics(m){
+ const drafts=plannerIdeas(m.account.id),beforeSizing=JSON.stringify(drafts);
+ const sizing=sizeDrafts(drafts,m);
+ if(JSON.stringify(drafts)!==beforeSizing)persistPlannerDrafts();
  const ideas=sortPlanIdeas(plannerIdeas(m.account.id),planSortMode);const result=calculatePlanBasket(ideas,m.account,m.availableCad,m.positions);
  const activeCap=activeIdeaCapCad(m.account);
  for(const r of result.rows){const el=[...document.querySelectorAll('[data-plan-status]')].find(x=>x.dataset.planStatus===r.id);if(!el)continue;
@@ -1098,7 +1108,23 @@ function updatePlannerMetrics(m){
    const lossLabel=card?.querySelector('[data-idea-loss]');if(lossLabel){lossLabel.hidden=!r.valid||r.plannedLossPct==null;lossLabel.innerHTML=r.valid&&r.plannedLossPct!=null?`Planned loss ${Math.round(r.plannedLossPct)}% · ${usdWithCad(r.plannedLossUsd,m.account.fx)}`:'';}
    if(held)held.textContent=r.existingQty?`${r.existingQty} held${r.valid?` / ${r.existingQty+r.qty} planned ·`:' ·'}`:'';
    if(record){record.disabled=!r.valid||!r.qty||!draftContract(idea);record.textContent=r.existingQty?'Record add':'Record';}
-   if(stressInput){stressInput.disabled=!!r.positionId;if(r.positionId&&r.stress!=null)stressInput.value=String(r.stress);else if(document.activeElement!==stressInput)stressInput.value=idea.stress;}
+   const meta=sizing.get(idea.id);
+   if(stressInput){
+    stressInput.value=String(meta.stress);
+    const mult=card.querySelector('[name="stressMultiple"]');
+    mult.disabled=meta.locked;
+    for(const key of ['qty','fee']){
+     const input=card.querySelector('[name="'+key+'"]');
+     if(input&&document.activeElement!==input)input.value=idea[key];
+    }
+    const hint=card.querySelector('[data-sizing]');
+    const note=meta.locked?(m.account.mode==='strict'?'Full premium reserve':'Existing position stress'):idea.autoQty===undefined?'Edit loss to auto-size':'';
+    hint.innerHTML='<strong>'+cad(meta.room)+' available</strong><br>'+(meta.valid?
+     (idea.autoQty?'Auto':'Recommended')+' · '+meta.qty+(meta.qty===0?' · No contract fits':'')+
+     (meta.extra==null?'':'<br>+'+cad(meta.extra)+' for '+(Number(idea.qty)+1)+' contracts'):
+     'Check premium, loss and multiplier')+(note?'<br>'+note:'');
+   }
+   const count=card?.querySelector('[data-idea-qty]');if(count)count.textContent=idea.qty||'—';
   const warnEl=[...document.querySelectorAll('[data-cap-warning]')].find(x=>x.dataset.capWarning===r.id);
   if(warnEl){
    warnEl.hidden=!r.valid||!r.overIdeaCap;
@@ -2295,6 +2321,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'refresh-option-quote':void refreshOptionQuote();break;
  case 'refresh-draft-premium':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea&&canRefreshDraftQuote(idea))void refreshDraftPremium(idea,{useMidpoint:true,verifyContract:false});break;}
  case 'enter-manual-iv':{const panel=$('optionPreview');const details=panel?.querySelector('.preview-manual');if(details)details.open=true;panel?.querySelector('input[name="ivPct"]')?.focus();break;}
+ case 'auto-size':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){idea.autoQty=true;persistPlannerDrafts();renderPlanner(analytics());}break;}
  case 'reset-draft-fee':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){idea.feeManual=false;idea.fee=estimateOrderFee(account(),'BUY',idea.qty).toFixed(2);persistPlannerDrafts();renderPlanner(analytics());}break;}
  case 'export-trade':exportTrade(id);break;
  case 'export-backup':exportBackup();break;
@@ -2365,7 +2392,7 @@ $('optionPreview').addEventListener('input',e=>{
 $('quickPlanner').addEventListener('input',e=>{
  const el=e.target.closest('[data-draft-id]');if(!el)return;
  const idea=plannerIdeas().find(x=>x.id===el.dataset.draftId),name=e.target.name;
- if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','fee','stress','plannedLossPct'].includes(name))return;
+ if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','fee','stressMultiple','plannedLossPct'].includes(name))return;
  const before=draftContractKey(idea);
  if(['ticker','optionType'].includes(name)&&!tickerInputOrigins.has(idea.id))tickerInputOrigins.set(idea.id,tickerScenarioKey(idea));
  idea[name]=name==='ticker'?normalizeTicker(e.target.value):e.target.value;
@@ -2381,7 +2408,8 @@ $('quickPlanner').addEventListener('input',e=>{
   quoteConnectionState='unknown';quoteRefreshMessage='';
  }
  if(name==='price')idea.priceManual=String(idea.price).trim()!=='';
- if(name==='stress')idea.stressCustom=true;
+ if(name==='qty'&&idea.autoQty!==undefined)idea.autoQty=false;
+ if(['plannedLossPct','stressMultiple'].includes(name)||(name==='price'&&idea.autoQty!==undefined))idea.autoQty=true;
  if(name==='fee')idea.feeManual=true;
  if(name==='qty'&&!idea.feeManual){idea.fee=estimateOrderFee(account(),'BUY',idea.qty).toFixed(2);const fee=el.querySelector('[name="fee"]');if(fee)fee.value=idea.fee;}
  persistPlannerDrafts();updatePlannerMetrics(analytics());
