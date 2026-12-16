@@ -2,7 +2,7 @@
 
 ## v3.61.0 — Quick Idea sizing
 
-Swing Quick Size Check adds a 2× default multiplier, read-only stress, editable Auto quantity and next-contract CAD shortfall. Updated app, planner storage and offline shell.
+Swing Quick Size Check adds a 2× default multiplier, read-only stress, editable Auto quantity and next-contract CAD shortfall. ATM fixture uses a trading session even when 45 days ahead is a weekend. Recording accepts fractional stress. Updated app, planner storage and offline shell.
 
 ## v3.60.3 — 0DTE shared trade-plan fields (released)
 

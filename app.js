@@ -1686,7 +1686,7 @@ function addPosition(){if(isIntraday(account())){mergeStoredLockouts();if(isIntr
  ${field('USD / CAD AT ENTRY','fx','number',a.fx,{min:.01,step:.0001})}
  ${field('TRADE DATE','date','date',now,{required:'required'})}
  ${field('TIME ET (OPTIONAL)','time','time','',{step:1})}
- ${field('STRESS % OVERRIDE (BLANK = ACCOUNT DEFAULT)','stressPct','number',pref?.stress??'',{min:0,max:100,step:1})}
+ ${field('STRESS % OVERRIDE (BLANK = ACCOUNT DEFAULT)','stressPct','number',pref?.stress??'',{min:0,max:100,step:'any'})}
  ${field('SECTOR / THEME','sector','text','',{maxlength:65})}
  ${field('IDEA / CORRELATED TRADE GROUP','ideaId','text','',{maxlength:90})}
  ${field('UNDERLYING INVALIDATION','underlyingInvalidation','text','',{maxlength:200})}
@@ -1791,7 +1791,7 @@ function editPosition(id){const p=findPosition(id),accountId=p.accountId;let los
  ${field('TICKER','ticker','text',p.ticker,{required:'required',maxlength:12})}${selectField('OPTION TYPE','optionType',[['Put','Put'],['Call','Call']],p.optionType)}
  ${field('STRIKE','strike','number',p.strike,{min:0,step:.01})}${field('EXPIRY','expiry','date',p.expiry,{required:'required'})}
  ${field('CORRELATED IDEA / GROUP','ideaId','text',p.ideaId||'',{maxlength:90})}${field('SECTOR / THEME','sector','text',p.sector||'',{maxlength:65})}
- ${field('STRESS % (BLANK = DEFAULT)','stressPct','number',p.stressPct??'',{min:0,max:100,step:1})}${field('MINIMUM CAD RESERVE / OPTIONAL','fixedReserveCad','number',p.fixedReserveCad??'',{min:0,step:1})}
+ ${field('STRESS % (BLANK = DEFAULT)','stressPct','number',p.stressPct??'',{min:0,max:100,step:'any'})}${field('MINIMUM CAD RESERVE / OPTIONAL','fixedReserveCad','number',p.fixedReserveCad??'',{min:0,step:1})}
  ${field('PLANNED LOSS % OF TOTAL ENTRY COST','plannedLossPct','number',p.plannedLossPct??'',{min:0,max:100,step:.1})}${field('REVIEW / TIME-STOP DATE','reviewBy','date',p.reviewBy||'')}
  ${field('TARGETS / TP LEVELS ON UNDERLYING','targetLevels','text',p.targetLevels||'',{maxlength:220})}
  <label class="span-2"><span>UNDERLYING STRUCTURAL INVALIDATION</span><textarea name="underlyingInvalidation" rows="3" maxlength="1200">${esc(p.underlyingInvalidation||'')}</textarea></label>

@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import handler from '../api/atm-range.js';
 import {buildOCCSymbol,easternCloseMs} from '../lib/option-preview.mjs';
 
-const expiry=()=>new Date(Date.now()+45*86400000).toISOString().slice(0,10);
+import {onOrBeforeSession} from '../lib/calendar.mjs';
+const expiry=()=>onOrBeforeSession(new Date(Date.now()+45*86400000).toISOString().slice(0,10));
 const req=(query={},method='GET')=>({method,query:{ticker:'BBW',expiry:expiry(),...query},
  headers:{origin:'https://swing-risk-desk-vercel-v11.vercel.app'}});
 const res=()=>({statusCode:200,headers:{},
