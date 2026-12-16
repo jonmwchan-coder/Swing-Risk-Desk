@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.61.0 — Quick Idea sizing
+
+Swing Quick Size Check adds a 2× default multiplier, read-only stress, editable Auto quantity and next-contract CAD shortfall. ATM fixture uses a trading session even when 45 days ahead is a weekend. Recording accepts fractional stress. Updated app, planner storage and offline shell.
+
 ## v3.60.3 — 0DTE shared trade-plan fields (released)
 
 All five existing swing plan fields now appear in 0DTE entry and Edit Plan, using the same renderer and serializer. Released 2026-12-15 after explicit user approval. Tested candidate `9e783fba250282759c3a02cd1944a7b668eb6770` passed 394/394 regression, 35/35 linked integration, and desktop/mobile Chromium including all five plan fields and reload (Actions `49569286624`). Production merge `e88106d81db0ca5d6e0c65e5b958343f05025adc`, deployment `dpl_HxaQk5whUBpqjoGaXqFcXPcRfaJG` READY and production alias verified. Rollback: `dpl_BrjCaniYjmP3cGYEAbNVtzsVLNrx` / v3.60.2. Initial error/fatal log query returned no entries; no drains configured. No database writes, schema, risk, brokerage, authentication or Market State changes performed during release. Live authenticated user workflow not exercised; synthetic regression and deployment checks passed.

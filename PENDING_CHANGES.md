@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.61.0 — Quick Idea sizing
+
+Approved for production after checks. Local syntax and three quick-size tests passed. See GitHub checks and Vercel for release status. Rollback to c9f9587 or dpl_AGaKnMwsaLSBWkbaHw8EK7PgvsbH.
+
 ## v3.60.3 — current production (released)
 
 Released 2026-12-15 after explicit user approval. Tested candidate `9e783fba250282759c3a02cd1944a7b668eb6770` passed 394/394 regression, 35/35 linked integration, and desktop/mobile Chromium including all five plan fields and reload (Actions `49569286624`). Production merge `e88106d81db0ca5d6e0c65e5b958343f05025adc`, deployment `dpl_HxaQk5whUBpqjoGaXqFcXPcRfaJG` READY and production alias verified. Rollback: `dpl_BrjCaniYjmP3cGYEAbNVtzsVLNrx` / v3.60.2. Initial error/fatal log query returned no entries; no drains configured. No database writes, schema, risk, brokerage, authentication or Market State changes performed during release. Live authenticated user workflow not exercised; synthetic regression and deployment checks passed. No remaining development work in this scope.
