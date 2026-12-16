@@ -1,5 +1,10 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.61.1 — Quick entry sizing
+
+sizeIntradayDraft probes entryEstimate rather than swing basket; daily allowance is min(remaining daily risk, per-trade cap) and zero during lockout. Fees use existing estimate; expiry remains same-day. Missing loss disables automatic sizing; manual actual fill reporting retains account stress fallback. No schema/bridge changes.
+
+
 ## v3.61.0 — Quick Idea sizing
 
 lib/quick-size.mjs probes calculatePlanBasket with quantity-dependent fees. Manual drafts first, then automatic drafts in creation order. Fixed guide applies to combined reserve. Pool uses available CAD. Local drafts only, no database changes.

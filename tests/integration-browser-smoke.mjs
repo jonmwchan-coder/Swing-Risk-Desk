@@ -49,6 +49,16 @@ try{
   assert.equal(await evaluate('document.getElementById("cloudSignedIn").hidden'),true);
  }
  await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
+ // Swing planner: exercise real editor controls and automatic sizing.
+ await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
+ await until('!!document.querySelector("#quickPlanner .quick-risk-row")');
+ await evaluate('(()=>{const c=document.querySelector("#quickPlanner .is-expanded");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=stress]").readOnly'),true);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=stress]").value'),"50");
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  assert.equal(await evaluate('(()=>{const row=document.querySelector("#quickPlanner .is-expanded .quick-contract-row");return row.children.length===6&&row.scrollWidth<=row.clientWidth+1})()'),true);
+ }
  // All data and times below are synthetic, local-only.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const NativeDate=Date;class TestDate extends NativeDate{constructor(...a){super(...(a.length?a:[TestDate.now()]))}static now(){return Number(localStorage.getItem("qa-clock"))||NativeDate.now()}};window.Date=TestDate})()'});
  const day='2026-12-11',state={revision:1000,accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};
@@ -127,8 +137,21 @@ try{
  await send('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayEntryForm")');
  for(const k of keys)assert.equal((await stored())[k],'QA '+k+' 390');
  assert.equal(await evaluate('document.getElementById("availableBig").textContent'),noteBudget);
+ console.log('QA: 0DTE compact auto sizing');
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.price.value="0.25";f.elements.plannedLossPct.value="20";f.elements.plannedLossPct.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=stressPct]").value'),"40");
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=stressPct]").readOnly'),true);
+ assert.equal(await evaluate('document.querySelectorAll("#intradayEntryForm .quick-contract-row > label").length'),6);
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  assert.equal(await evaluate('(()=>{const row=document.querySelector("#intradayEntryForm .quick-contract-row");return row.scrollWidth<=row.clientWidth+1})()'),true);
+ }
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.qty.value="7";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=qty]").value'),"7");
+ await evaluate('document.getElementById("intradayAutoQty").click();true');
+ assert.notEqual(await evaluate('document.querySelector("#intradayEntryForm [name=qty]").value'),"7");
  console.log('QA: initial plan on entry');
- await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.strike.value="501";f.elements.qty.value="1";f.elements.price.value="1";for(const k of '+JSON.stringify(keys)+')f.elements[k].value="QA entry "+k;f.elements.notes.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.strike.value="501";f.elements.qty.value="1";f.elements.price.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));for(const k of '+JSON.stringify(keys)+')f.elements[k].value="QA entry "+k;f.elements.notes.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
  const entered=await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).positions.find(p=>p.strike===501)');
  assert.ok(entered);
  for(const k of keys){assert.equal(entered[k],'QA entry '+k);assert.equal(entered.planHistory[0].changes[k].after,'QA entry '+k);}

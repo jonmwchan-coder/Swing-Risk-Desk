@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.61.1 — compact sizing in both modes (candidate)
+
+Shared six-field contract row and five-field sizing row. 0DTE uses existing entryEstimate with daily cap, stressed loss, commissions and rounding; editable QTY and Auto, read-only stress, CAD capacity and next-unit shortfall. Swing retains existing basket engine.
+
+
 ## v3.61.0 — Quick Idea sizing
 
 Swing Quick Size Check adds a 2× default multiplier, read-only stress, editable Auto quantity and next-contract CAD shortfall. ATM fixture uses a trading session even when 45 days ahead is a weekend. Recording accepts fractional stress. Updated app, planner storage and offline shell.

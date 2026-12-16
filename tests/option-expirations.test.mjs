@@ -121,12 +121,13 @@ test('UI discloses loading, listed, not-listed, unavailable, and direct alternat
 });
 
 
-test('Quick size check contract row is ticker -> type -> expiration -> strike',()=>{
+test('Quick size check contract row is ticker -> type -> expiration -> strike -> buy premium -> buy fees',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const start=app.indexOf('<div class="draft-contract-fields">');
- assert.ok(start>0);
- const row=app.slice(start,start+1100);
- const indices=['name="ticker"','name="optionType"','expirationField(idea)','name="strike"'].map(x=>row.indexOf(x));
+ const start=app.indexOf('<div class="draft-contract-fields quick-contract-row">');
+ const end=app.indexOf('<div class="draft-fields quick-risk-row">',start);
+ assert.ok(start>0&&end>start);
+ const row=app.slice(start,end);
+ const indices=['name="ticker"','name="optionType"','expirationField(idea)','name="strike"','name="price"','name="fee"'].map(x=>row.indexOf(x));
  assert.ok(indices.every(i=>i>=0));
  assert.deepEqual([...indices].sort((a,b)=>a-b),indices);
  assert.ok(row.includes('placeholder="Choose in chain"'));
