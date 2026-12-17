@@ -180,7 +180,7 @@ try{
  // Swing planner: exercise real editor controls and automatic sizing.
  for(const width of [1280,1024,820,768,690,390,320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<=390});
-  assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===7&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1})})()`),true,'all summary tiles fit at '+width);
+  assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===8&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1})})()`),true,'all summary tiles fit at '+width);
  }
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
  await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
@@ -249,7 +249,10 @@ try{
  await until('!!document.querySelector("#quickPlanner .draft-idea")');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),firstIdea);
  assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),0);
+ const ideaCost=()=>evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:nth-child(2) strong").textContent');
+ assert.notEqual(await ideaCost(),"CAD $0.00");
  await evaluate('document.querySelector("#quickPlanner [data-action=toggle-plan-details]").click();document.querySelector(".draft-idea.is-expanded [data-action=park-plan-idea]").click();document.querySelector("[data-action=open-saved-ideas]").click();document.querySelector("[data-action=delete-saved-idea]").click();true');
+ assert.equal(await ideaCost(),"CAD $0.00","saved ideas are excluded immediately");
  assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
  await evaluate('document.querySelector("#ideaDeleteDialog button[value=cancel]").click();true');
  await until('!document.querySelector("#ideaDeleteDialog").open');

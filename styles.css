@@ -448,7 +448,7 @@ html,body{max-width:100%}
 
 /* v2.9 review: compact, single-active idea cards and visible portfolio impact. */
 .scenario-panel{overflow:visible}
-.planner-summary-strip{position:sticky;top:8px;z-index:9;display:grid;grid-template-columns:minmax(0,.55fr) repeat(3,minmax(0,1fr)) minmax(0,1.05fr) minmax(0,1.18fr) minmax(0,.66fr);gap:4px;padding:7px;background:#102d39;border:1px solid #3d6570;border-radius:11px;box-shadow:0 7px 19px #0008;margin:0 0 13px}
+.planner-summary-strip{position:sticky;top:8px;z-index:9;display:grid;grid-template-columns:minmax(0,.55fr) repeat(3,minmax(0,1fr)) minmax(0,1.05fr) minmax(0,.66fr) minmax(0,1.18fr) minmax(0,1fr);gap:4px;padding:7px;background:#102d39;border:1px solid #3d6570;border-radius:11px;box-shadow:0 7px 19px #0008;margin:0 0 13px}
 .planner-summary-chip{min-width:0;display:flex;flex-direction:column;gap:2px;padding:5px clamp(3px,.6vw,9px);border-right:1px solid #31525e}
 .planner-summary-chip:last-child{border:0}
 .planner-summary-chip span{font-size:8px;font-weight:800;letter-spacing:.045em;color:#97b5c2;overflow-wrap:anywhere}
@@ -1277,7 +1277,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  #accountSelect option .portfolio-bid-count{background:white;color:#10232d}
 }
 
-:is(.planner-summary-active-bids,.planner-summary-secondary) :is(span,strong){color:#ffdf78}
+.planner-summary-bid-risk :is(span,strong){color:#ffdf78}
 
 .planner-summary-chip strong{font-size:clamp(12px,1.35vw,16px);line-height:1.2}
 .planner-summary-chip .planner-currency{font-size:.68em;font-weight:700;color:inherit}
