@@ -1657,6 +1657,7 @@ async function refreshOptionQuote(){
 
 // Navigation is presentation-only: never changes accounts, draft risk or the ledger.
 const DESK_NAV_PREFERENCE='swing-risk-desk:nav:';
+let deskNavigationIntent=null;
 function deskNavKey(){return DESK_NAV_PREFERENCE+(window.innerWidth>1100?'wide':'compact');}
 function applyDeskNavPreference(){
  const nav=$('deskNav');if(!nav?.getBoundingClientRect)return;
@@ -1696,10 +1697,18 @@ function updateDeskScroll(){
  const clearance=show?Math.ceil(top+banner.getBoundingClientRect().height+8):8;
  document.documentElement.style.setProperty('--desk-risk-clearance',clearance+'px');
  let section='dashboard';
- if(dashboard&&show){
+ if(dashboard){
   const targets=Object.entries(deskSectionTargets()).filter(([,el])=>el?.getClientRects().length).map(([key,el])=>({key,top:el.getBoundingClientRect().top})).sort((a,b)=>a.top-b.top);
-  for(const item of targets)if(item.top<=clearance+24)section=item.key;
-  if(targets.length&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-4)section=targets.at(-1).key;
+  if(show){
+   for(const item of targets)if(item.top<=clearance+24)section=item.key;
+   if(targets.length&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-4)section=targets.at(-1).key;
+  }
+  // A short final section may not reach the sticky top because the document
+  // cannot scroll farther. Retain the explicitly chosen visible destination.
+  if(deskNavigationIntent?.accountId===account().id){
+   const item=targets.find(x=>x.key===deskNavigationIntent.key);
+   if(item&&item.top>=clearance-3&&item.top<window.innerHeight-48)section=item.key;
+  }
  }
  for(const item of document.querySelectorAll('#deskNav .desk-nav-item')){
   const page=item.dataset.tab,current=page?activeTab===page:(dashboard&&section===item.dataset.deskSection);
@@ -1715,11 +1724,13 @@ function navigateDeskSection(key){
  // Always reserve the banner's actual height, even before it becomes visible.
  const stickyTop=parseFloat(getComputedStyle($('compactRisk').parentElement).top)||8;
  const offset=$('compactRisk').getBoundingClientRect().height+stickyTop+12;
+ deskNavigationIntent={key,accountId:account().id};
  window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset),behavior});
+ updateDeskScroll();
 }
 function switchTab(tab){
  if(!['dashboard','positions','history','settings'].includes(tab))return;
- const changed=activeTab!==tab;activeTab=tab;render();
+ const changed=activeTab!==tab;deskNavigationIntent=null;activeTab=tab;render();
  if(changed)window.scrollTo?.({top:0,behavior:'instant'});
  updateDeskScroll();
 }
@@ -2648,7 +2659,10 @@ $('importFile').addEventListener('change',async e=>{const file=e.target.files?.[
 applyDeskNavPreference();
 $('deskNavToggle')?.addEventListener('click',toggleDeskNav);
 window.addEventListener('scroll',updateDeskScroll,{passive:true});
-window.addEventListener('resize',()=>{applyDeskNavPreference();updateDeskScroll();},{passive:true});
+window.addEventListener('resize',()=>{deskNavigationIntent=null;applyDeskNavPreference();updateDeskScroll();},{passive:true});
+// Manual scrolling releases click intent and resumes ordinary section tracking.
+for(const event of ['wheel','touchstart','pointerdown'])window.addEventListener(event,()=>{deskNavigationIntent=null;},{passive:true});
+window.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))deskNavigationIntent=null;});
 if(typeof ResizeObserver==='function'&&$('compactRisk')?.getBoundingClientRect){
  const observer=new ResizeObserver(updateDeskScroll);
  observer.observe($('compactRisk'));observer.observe($('riskHero'));observer.observe($('view-dashboard'));
