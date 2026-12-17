@@ -1,8 +1,12 @@
 # Swing Risk Desk — production release history
 
+## v3.64.1 — iPad and mobile portfolio badges
+
+Publish a patch version for the portfolio picker fix from PR #73. The closed badge is white on teal, and the open menu badges are dark on white and aligned in a right-hand column.
+
 ## v3.64.0 — cross-device Quick Size Check
 
-Sync active ideas, saved ideas and active-bid markers between signed-in browsers. Planner updates use a separate Supabase board and leave the ledger and risk calculations unchanged. Migration and production deployment are pending.
+Sync active ideas, saved ideas and active-bid markers between signed-in browsers. Planner updates use a separate Supabase board and leave the ledger and risk calculations unchanged. Released with the planner-board Supabase migration in PR #72.
 
 ## v3.63.1 — Quick Size Check summary and bid display
 
