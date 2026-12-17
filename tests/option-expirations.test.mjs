@@ -123,9 +123,13 @@ test('UI discloses loading, listed, not-listed, unavailable, and direct alternat
 
 test('Quick size check contract row is ticker -> type -> expiration -> strike -> buy premium -> buy fees',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const start=app.indexOf('<div class="draft-contract-fields quick-contract-row">');
- const end=app.indexOf('<div class="draft-fields quick-risk-row">',start);
- assert.ok(start>0&&end>start);
+ // Locate the template by its semantic field sequence rather than the exact
+ // CSS class attribute (the browser smoke verifies the actual row grouping).
+ const expiry=app.indexOf('${expirationField(idea)}');
+ assert.ok(expiry>0,'swing contract expiration renderer exists');
+ const start=app.lastIndexOf('name="ticker"',expiry);
+ const end=app.indexOf('name="plannedLossPct"',expiry);
+ assert.ok(start>0&&end>expiry);
  const row=app.slice(start,end);
  const indices=['name="ticker"','name="optionType"','expirationField(idea)','name="strike"','name="price"','name="fee"'].map(x=>row.indexOf(x));
  assert.ok(indices.every(i=>i>=0));

@@ -5,22 +5,97 @@ import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const profile=await mkdtemp(join(tmpdir(),'risk-bridge-chrome-'));
-const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
-const chrome=spawn(process.env.CHROME_PATH||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=9223','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let ws,seq=0;const jobs=new Map(),exceptions=[];
+// Each run owns its HTTP port, browser profile and ephemeral DevTools port.
+const root=new URL('../',import.meta.url);
+const launch=(command,args)=>{
+ const child=spawn(command,args,{cwd:root,stdio:['ignore','pipe','pipe']});
+ let output='',failure;
+ const append=chunk=>{output=(output+chunk.toString()).slice(-16000)};
+ child.stdout.on('data',append);child.stderr.on('data',append);
+ child.on('error',e=>{failure=e;append(e.message)});
+ const exited=new Promise(resolve=>child.once('close',resolve));
+ return {child,exited,logs:()=>output,check:()=>{if(failure||child.exitCode!==null||child.signalCode!==null)throw Error(command+' exited during startup: '+(failure?.message??child.exitCode??child.signalCode)+'\n'+output)}};
+};
+async function stop(proc){
+ if(!proc)return;
+ proc.child.kill('SIGTERM');
+ let timer;
+ try{await Promise.race([proc.exited,new Promise(resolve=>{timer=setTimeout(resolve,3000)})])}finally{clearTimeout(timer)}
+ if(proc.child.exitCode===null&&proc.child.signalCode===null){proc.child.kill('SIGKILL');await proc.exited;}
+}
+async function poll(label,probe,proc,ms=30000){
+ const deadline=Date.now()+ms;let last;
+ while(Date.now()<deadline){
+  proc.check();
+  try{const result=await probe();if(result)return result}catch(e){last=e}
+  await wait(150);
+ }
+ throw Error(label+' timed out'+(last?': '+last.message:'')+'\n'+proc.logs());
+}
+async function openSocket(url){
+ const socket=new WebSocket(url);
+ try{
+  await new Promise((ok,bad)=>{
+   const timer=setTimeout(()=>bad(Error('DevTools WebSocket open timed out')),10000);
+   const finish=fn=>e=>{clearTimeout(timer);fn(e)};
+   socket.addEventListener('open',finish(ok),{once:true});
+   socket.addEventListener('error',finish(()=>bad(Error('DevTools WebSocket open failed'))),{once:true});
+   socket.addEventListener('close',finish(()=>bad(Error('DevTools WebSocket closed during startup'))),{once:true});
+  });
+  return socket;
+ }catch(e){socket.close();throw e}
+}
+let ws,chrome,server,profile,seq=0;
+const jobs=new Map(),exceptions=[];
+const closeJobs=()=>{for(const job of jobs.values())job.bad(Error('DevTools WebSocket disconnected'));jobs.clear()};
 try{
- let targets;
- for(let n=0;n<80;n++){try{targets=await (await fetch('http://127.0.0.1:9223/json/list')).json();if(targets.some(t=>t.type==='page'))break;}catch{}await wait(200);}
- assert.ok(targets?.some(t=>t.type==='page'),'Chromium debugging endpoint');
- ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
- await new Promise((ok,bad)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',bad,{once:true});});
- ws.addEventListener('message',e=>{const x=JSON.parse(e.data);if(x.id&&jobs.has(x.id)){const {ok,bad}=jobs.get(x.id);jobs.delete(x.id);x.error?bad(Error(x.error.message)):ok(x.result);}if(x.method==='Runtime.exceptionThrown')exceptions.push(x.params.exceptionDetails?.exception?.description||x.params.exceptionDetails?.text||'Unhandled browser exception');});
- const send=(method,params={})=>new Promise((ok,bad)=>{const id=++seq;const timeout=setTimeout(()=>{jobs.delete(id);bad(Error('CDP timeout: '+method));},10000);jobs.set(id,{ok:v=>{clearTimeout(timeout);ok(v)},bad:e=>{clearTimeout(timeout);bad(e)}});ws.send(JSON.stringify({id,method,params}));});
+ server=launch('python3',['-u','-c',"from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler; s=ThreadingHTTPServer(('127.0.0.1',0), SimpleHTTPRequestHandler); print('QA_PORT='+str(s.server_port), flush=True); s.serve_forever()"]);
+ const port=await poll('Local fixture server',()=>server.logs().match(/QA_PORT=(\d+)/)?.[1],server);
+ const base='http://127.0.0.1:'+port;
+ await poll('Local fixture HTTP readiness',async()=>{const r=await fetch(base+'/',{signal:AbortSignal.timeout(2000)});await r.text();return r.ok},server);
+ // Only infrastructure startup may retry; no DOM assertion or CDP test is retried.
+ for(let attempt=1;attempt<=2;attempt++){
+  profile=await mkdtemp(join(tmpdir(),'risk-bridge-chrome-'));
+  chrome=launch(process.env.CHROME_PATH||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'about:blank']);
+  try{
+   const target=await poll('Chromium debugging endpoint',async()=>{
+    const [devtoolsPort]= (await readFile(join(profile,'DevToolsActivePort'),'utf8')).trim().split(/\r?\n/);
+    if(!/^\d+$/.test(devtoolsPort))return;
+    const response=await fetch('http://127.0.0.1:'+devtoolsPort+'/json/list',{signal:AbortSignal.timeout(2000)});
+    if(!response.ok)throw Error('DevTools HTTP '+response.status);
+    return (await response.json()).find(t=>t.type==='page'&&t.webSocketDebuggerUrl);
+   },chrome);
+   ws=await openSocket(target.webSocketDebuggerUrl);
+   console.log('Chromium ready on attempt '+attempt);
+   break;
+  }catch(e){
+   console.error('Chromium startup attempt '+attempt+' failed: '+e.message+'\n'+chrome.logs());
+   await stop(chrome);await rm(profile,{recursive:true,force:true});chrome=profile=undefined;
+   if(attempt===2)throw e;
+  }
+ }
+ const events=new EventTarget();
+ ws.addEventListener('close',closeJobs);ws.addEventListener('error',closeJobs);
+ ws.addEventListener('message',e=>{const x=JSON.parse(e.data);if(x.id&&jobs.has(x.id)){const {ok,bad}=jobs.get(x.id);jobs.delete(x.id);x.error?bad(Error(x.error.message)):ok(x.result);}if(x.method==='Runtime.exceptionThrown')exceptions.push(x.params.exceptionDetails?.exception?.description||x.params.exceptionDetails?.text||'Unhandled browser exception');if(x.method)events.dispatchEvent(new Event(x.method));});
+ const send=(method,params={})=>new Promise((ok,bad)=>{const id=++seq;const timeout=setTimeout(()=>{jobs.delete(id);bad(Error('CDP timeout: '+method+(params.expression?' :: '+params.expression.slice(0,240):'')));},30000);jobs.set(id,{ok:v=>{clearTimeout(timeout);ok(v)},bad:e=>{clearTimeout(timeout);bad(e)}});try{ws.send(JSON.stringify({id,method,params}));}catch(e){jobs.get(id)?.bad(e);jobs.delete(id)}});
  await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setBlockedURLs',{urls:['https://*','http://*.com/*','http://*.co/*']});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
- await send('Page.navigate',{url:'http://127.0.0.1:8765/'});
- const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression);};
+ const loadPage=async(method,params)=>{
+  let timer,listener;
+  const loaded=new Promise((ok,bad)=>{listener=ok;events.addEventListener('Page.loadEventFired',listener,{once:true});timer=setTimeout(()=>bad(Error('Page load timed out: '+method)),30000)});
+  try{await Promise.all([send(method,params),loaded])}finally{clearTimeout(timer);events.removeEventListener('Page.loadEventFired',listener)}
+ };
+ await loadPage('Page.navigate',{url:base+'/'});
+ const until=async expression=>{const deadline=Date.now()+30000;while(Date.now()<deadline){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression);};
+ // Assert actual six field groups, semantic order and lack of row overflow.
+ const contractRow=async(scope,expiry,width)=>{
+  const result=await evaluate(`(()=>{const scope=document.querySelector(${JSON.stringify(scope)});if(!scope)return {error:'contract scope missing'};const fields=['ticker','optionType',${JSON.stringify(expiry)},'strike','price','fee'].map(n=>scope.querySelector('[name="'+n+'"]'));if(fields.some(f=>!f))return {error:'contract field missing'};let row=fields[0].parentElement;while(row&&!fields.every(f=>row.contains(f)))row=row.parentElement;if(!row)return {error:'contract row missing'};const groups=fields.map(f=>{while(f.parentElement!==row)f=f.parentElement;return f});return {count:row.children.length,ordered:groups.every((g,i)=>row.children[i]===g),fits:row.scrollWidth<=row.clientWidth+1,visible:fields.every(f=>f.getBoundingClientRect().width>0),desktopAligned:groups.every(g=>Math.abs(g.getBoundingClientRect().top-groups[0].getBoundingClientRect().top)<2)}})()`);
+  assert.equal(result.count,6,scope+' six contract groups at '+width+': '+JSON.stringify(result));
+  assert.equal(result.ordered,true,scope+' contract field order at '+width);
+  assert.equal(result.fits,true,scope+' contract row overflow at '+width);
+  assert.equal(result.visible,true,scope+' visible contract controls at '+width);
+  if(width===1280)assert.equal(result.desktopAligned,true,scope+' desktop contract row alignment');
+ };
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
  await until('document.body.innerText.includes("Swing Risk Desk") || document.title.includes("Swing Risk Desk")');
  const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
@@ -51,18 +126,18 @@ try{
  await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
  // Swing planner: exercise real editor controls and automatic sizing.
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
- await until('!!document.querySelector("#quickPlanner .quick-risk-row")');
- await evaluate('(()=>{const c=document.querySelector("#quickPlanner .is-expanded");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
- assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=stress]").readOnly'),true);
- assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=stress]").value'),"50");
+ await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
+ await evaluate('(()=>{const c=document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct])");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").readOnly'),true);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").value'),"50");
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
-  assert.equal(await evaluate('(()=>{const row=document.querySelector("#quickPlanner .is-expanded .quick-contract-row");return row.children.length===6&&row.scrollWidth<=row.clientWidth+1})()'),true);
+  await contractRow("#quickPlanner [data-draft-id]:has([name=plannedLossPct])","listedExpiry",width);
  }
  // All data and times below are synthetic, local-only.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const NativeDate=Date;class TestDate extends NativeDate{constructor(...a){super(...(a.length?a:[TestDate.now()]))}static now(){return Number(localStorage.getItem("qa-clock"))||NativeDate.now()}};window.Date=TestDate})()'});
  const day='2026-12-11',state={revision:1000,accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};
- const seed=async(stamp,fixture)=>{await evaluate('localStorage.setItem("qa-clock",'+JSON.stringify(String(Date.parse(stamp)))+');localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(fixture))+');localStorage.setItem("swing-risk-desk:last-portfolio:v1","day-test");true');await send('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayCapForm")');};
+ const seed=async(stamp,fixture)=>{await evaluate('localStorage.setItem("qa-clock",'+JSON.stringify(String(Date.parse(stamp)))+');localStorage.setItem("swing-risk-desk:data:v1",'+JSON.stringify(JSON.stringify(fixture))+');localStorage.setItem("swing-risk-desk:last-portfolio:v1","day-test");true');await loadPage('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayCapForm")');};
  const mode=async value=>evaluate('(()=>{const f=document.getElementById("intradayCapForm");f.elements.allocation.value='+JSON.stringify(value)+';f.elements.allocation.dispatchEvent(new Event("change"));f.requestSubmit();return true})()');
  const daily=async value=>evaluate('(()=>{document.querySelector("[data-tab=settings]").click();const f=document.getElementById("settingsForm");f.elements.riskPct.value='+JSON.stringify(value)+';f.requestSubmit();return true})()');
  const dashboard=()=>evaluate('document.querySelector("[data-tab=dashboard]").click();true');
@@ -134,17 +209,16 @@ try{
  await evaluate('document.querySelector("#intradayAttemptsPanel [data-action=view-position][data-id=weekend-exit]").click();true');
  assert.match(await evaluate('document.querySelector("[data-position=weekend-exit] .journal-timeline").textContent'),/QA thesis 390/);
  assert.match(await evaluate('document.querySelector("[data-position=weekend-exit] .plan-details").textContent'),/QA entryReason 390/);
- await send('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayEntryForm")');
+ await loadPage('Page.reload',{ignoreCache:true});await until('!!document.getElementById("intradayEntryForm")');
  for(const k of keys)assert.equal((await stored())[k],'QA '+k+' 390');
  assert.equal(await evaluate('document.getElementById("availableBig").textContent'),noteBudget);
  console.log('QA: 0DTE compact auto sizing');
  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.price.value="0.25";f.elements.plannedLossPct.value="20";f.elements.plannedLossPct.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=stressPct]").value'),"40");
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=stressPct]").readOnly'),true);
- assert.equal(await evaluate('document.querySelectorAll("#intradayEntryForm .quick-contract-row > label").length'),6);
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
-  assert.equal(await evaluate('(()=>{const row=document.querySelector("#intradayEntryForm .quick-contract-row");return row.scrollWidth<=row.clientWidth+1})()'),true);
+  await contractRow("#intradayEntryForm","expiry",width);
  }
  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.qty.value="7";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=qty]").value'),"7");
@@ -171,4 +245,4 @@ try{
  for(const width of [1280,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});assert.equal(await evaluate('document.getElementById("intradayCapForm").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);}
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
-}finally{ws?.close();chrome.kill();server.kill();await wait(300);await rm(profile,{recursive:true,force:true});}
+}catch(e){console.error('Browser smoke failed; Chromium output:\n'+(chrome?.logs()??'')+'\nFixture server output:\n'+(server?.logs()??''));throw e;}finally{ws?.close();closeJobs();await stop(chrome);await stop(server);if(profile)await rm(profile,{recursive:true,force:true});}

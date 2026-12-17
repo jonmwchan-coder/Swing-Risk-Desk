@@ -42,4 +42,9 @@ jobs:
       - name: Integration tests must pass independently
         run: node --test tests/linked*.test.mjs tests/risk-bridge-handler.test.mjs
       - name: Actual Chromium smoke (no production network or credentials)
-        run: node tests/integration-browser-smoke.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          "$CHROME_PATH" --version
+          node tests/integration-browser-smoke.mjs
