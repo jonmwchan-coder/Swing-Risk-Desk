@@ -208,6 +208,9 @@ try{
 
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
+ await evaluate('window.restoreCssSupports=CSS.supports;CSS.supports=(...args)=>args[1]==="base-select"?false:window.restoreCssSupports.apply(CSS,args);document.getElementById("accountSelect").dispatchEvent(new Event("change"));true');
+ assert.deepEqual(await evaluate(`(()=>{const picker=document.querySelector('#portfolioFallback'),trigger=picker.querySelector('summary'),closed=trigger.querySelector('.portfolio-bid-count');trigger.click();const option=picker.querySelector('button[aria-current=true]'),open=option.querySelector('.portfolio-bid-count'),right=(row,badge)=>row.getBoundingClientRect().right-badge.getBoundingClientRect().right<30;return [closed.textContent,getComputedStyle(closed).backgroundColor,getComputedStyle(open).backgroundColor,right(trigger,closed),right(option,open)]})()`),['1','rgb(8, 127, 121)','rgb(255, 255, 255)',true,true]);
+ await evaluate('document.querySelector("#portfolioFallbackOptions button[aria-current=true]").click();CSS.supports=window.restoreCssSupports;document.getElementById("accountSelect").dispatchEvent(new Event("change"));true');
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   const layout=await evaluate(`(()=>{const c=document.querySelector('.draft-idea'),i=c.querySelector('.draft-identity').getBoundingClientRect(),b=c.querySelector('.draft-bid-pill').getBoundingClientRect();return {rightGap:i.right-b.right,leftGap:b.left-i.left,width:innerWidth}})()`);
