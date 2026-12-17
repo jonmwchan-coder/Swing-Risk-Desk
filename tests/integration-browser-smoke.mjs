@@ -124,6 +124,13 @@ try{
   assert.equal(await evaluate('document.getElementById("cloudSignedIn").hidden'),true);
  }
  await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
+ // Check actual visible positions, not only HTML order, on every navigation layout.
+ const assertDeskNavOrder=async label=>{
+  const order=await evaluate(`(()=>{const nav=document.querySelector('#deskNav'),items=[...nav.querySelectorAll('.desk-nav-item')].filter(n=>!n.hidden),keys=items.map(n=>n.dataset.deskSection||n.dataset.tab),bounds=items.map(n=>n.getBoundingClientRect()),horizontal=getComputedStyle(nav).flexDirection==='row';return {keys,visible:bounds.every(r=>r.width>0&&r.height>0),ordered:bounds.every((r,i)=>i===0||(horizontal?r.left>=bounds[i-1].right-1:r.top>=bounds[i-1].bottom-1))}})()`);
+  assert.deepEqual(order.keys,['dashboard','open','size','capacity','positions','history','settings'],label+' DOM order');
+  assert.equal(order.visible,true,label+' visible buttons');
+  assert.equal(order.ordered,true,label+' rendered order');
+ };
  // Workspace navigation: real sticky layout, independent preferences and live budget mirror.
  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
  await until('document.querySelector("#deskNav").dataset.collapsed==="false"');
@@ -131,9 +138,11 @@ try{
  assert.equal(await evaluate('document.querySelector(".tabs")===null'),true);
  assert.equal(await evaluate('getComputedStyle(document.querySelector("#deskNav")).position'),"sticky");
  assert.equal(await evaluate('Array.from(document.querySelectorAll("#deskNav .desk-nav-label")).every(n=>getComputedStyle(n.parentElement).whiteSpace==="nowrap"&&n.scrollWidth<=n.clientWidth+1)'),true);
+ await assertDeskNavOrder('desktop expanded');
  const expandedWidth=await evaluate('document.querySelector("#deskNav").getBoundingClientRect().width');
  await evaluate('document.querySelector("#deskNavToggle").click();true');
  assert.ok(await evaluate('document.querySelector("#deskNav").getBoundingClientRect().width')<expandedWidth);
+ await assertDeskNavOrder('desktop collapsed');
  await loadPage('Page.reload',{ignoreCache:true});
  await until('document.querySelector("#deskNav").dataset.collapsed==="true"');
  await evaluate('document.querySelector("#deskNavToggle").click();true');
@@ -142,6 +151,14 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await until('getComputedStyle(document.querySelector("#deskNav")).position==="'+(width===390?'fixed':'sticky')+'"');
   if(width===820)await until('document.querySelector("#deskNav").dataset.collapsed==="true"');
+  await assertDeskNavOrder(width+'px default');
+  if(width===820){
+   await evaluate('document.querySelector("#deskNavToggle").click();true');
+   await until('document.querySelector("#deskNav").dataset.collapsed==="false"');
+   await assertDeskNavOrder('tablet expanded');
+   await evaluate('document.querySelector("#deskNavToggle").click();true');
+   await until('document.querySelector("#deskNav").dataset.collapsed==="true"');
+  }
   await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
   await until('window.scrollY<2 && document.querySelector("#compactRisk").getAttribute("aria-hidden")==="true"');
   await evaluate('document.querySelector("[data-desk-section=size]").click();true');

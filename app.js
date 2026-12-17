@@ -1680,6 +1680,8 @@ function toggleDeskNav(){
 function updateDeskMode(intra){
  const open=document.querySelector('[data-desk-section="open"]'),size=document.querySelector('[data-desk-section="size"]'),capacity=document.querySelector('[data-desk-section="capacity"]');
  if(!open||!size||!capacity)return;
+ // Keep the calculator immediately before capacity in the shared DOM order.
+ if(capacity.previousElementSibling!==size)capacity.before(size);
  for(const [button,label] of [[open,intra?'Open intraday':'Open swings'],[size,'Quick size check']]){
   button.querySelector('.desk-nav-label').textContent=label;button.title=label;button.setAttribute('aria-label',label);
  }

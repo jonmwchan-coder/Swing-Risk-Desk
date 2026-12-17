@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## Workspace navigation order
+
+Quick size check (calculator) must immediately precede Capacity outlook in the shared navigation DOM and rendered order on desktop, collapsed sidebar, tablet and mobile dock (left to right). Keep Capacity outlook hidden in 0DTE mode. Preserve icons, styling, focus order and risk behavior; test geometry as well as DOM order.
+
+
 ## Sticky navigation and compact risk summary (v3.62.0)
 
 All workspace views remain accessible via the single sticky rail/dock; labels never wrap when expanded, collapse preferences are local and viewport-specific. Dashboard links scroll with measured banner clearance. Compact risk uses the same displayed metrics and ring colors as the full dashboard; historical/preview/locked and exceeded states must remain explicit. Intraday quick sizing links to its own panel, not swing capacity. No risk or ledger mutations through navigation.

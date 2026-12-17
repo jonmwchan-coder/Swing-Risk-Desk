@@ -26,3 +26,12 @@ test('Analyze % brings the selected standalone preview into view, retaining quot
  assertCurrentRelease();
 
 });
+
+test('shared workspace navigation keeps calculator before capacity in DOM and focus order',()=>{
+ const nav=html.match(/<nav id="deskNav"[\s\S]*?<\/nav>/)?.[0];
+ assert.ok(nav);
+ const keys=[...nav.matchAll(/<button[^>]*data-(?:desk-section|tab)="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(keys,['dashboard','open','size','capacity','positions','history','settings']);
+ assert.match(app,/if\(capacity\.previousElementSibling!==size\)capacity\.before\(size\)/);
+ assertCurrentRelease();
+});

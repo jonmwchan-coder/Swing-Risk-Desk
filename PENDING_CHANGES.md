@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.62.1 — approved navigation order hotfix
+
+Production baseline v3.62.0 commit `1b9dccf40621a732d01d00c1dd85272bb0307f4d`, deployment `dpl_EfoqzQxQLJNeBP2W7wYtzXA9a5Kr` READY (rollback). Baseline markup already has the requested order; enforce the shared DOM order, refresh shell version, and assert rendered positions on all viewport variants. No risk/data changes. User explicitly approved production after regression checks.
+
+
 ## v3.62.0 — approved workspace navigation release
 
 User approved deployment of the sticky sidebar and compact risk dashboard. Baseline v3.61.3 production commit `99a5d9123bfc3cf723a9d3cf7e69b4e53f1a9a91` / `dpl_3i5KAqkL1g7VFnka28cAqFUnRNWJ` READY (rollback). No backend or stored trade changes. Require full Node, linked and actual Chromium regression, then verify the production alias. Prior v3.61.3 candidate note below is superseded by its successful release (PR #59).
