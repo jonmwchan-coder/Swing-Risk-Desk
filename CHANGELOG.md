@@ -1,5 +1,13 @@
 # Swing Risk Desk — production release history
 
+## v3.63.1 — Quick Size Check summary and bid display
+
+- Show Total Ideas Cost, Risk Used, Risk Left and Active Bids Total in CAD. Keep the yellow Active Bids count separate from the yellow CAD total. The bid total uses captured premiums and quantities before fees. Older markers use the idea's current quantity.
+- Keep all seven summary tiles visible without horizontal scrolling, with a compact Ideas tile and smaller CAD prefixes.
+- Show stressed loss beside planned loss in the right-aligned idea details. Highlight active bid tickers and align portfolio bid badges on the right.
+
+Includes PRs #64–#67. Prior production deployment for rollback: `dpl_CQi7Mu7FpZgUTdYhk5aCJY9mw51H`.
+
 ## v3.63.0 — Quick Size Check active bids
 
 Click the expanded contract banner to capture the current Buy Premium as an active bid. Collapsed ideas show the contract and yellow bid pill on the right. The portfolio picker displays a circled count. The fixed idea-cap callout stays visible while the full-card outline is removed.
