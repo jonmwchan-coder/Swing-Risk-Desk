@@ -1279,5 +1279,9 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 
 .planner-summary-bid-risk :is(span,strong){color:#ffdf78}
 
-.planner-summary-chip strong{font-size:clamp(12px,1.35vw,16px);line-height:1.2}
+.planner-summary-chip{container-type:inline-size}
+.planner-summary-chip > :is(span,strong){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planner-summary-chip > span{font-size:clamp(6px,9cqi,8px)}
+.planner-summary-chip > strong{font-size:clamp(8px,16cqi,16px);line-height:1.2}
+.planner-summary-bid-risk .planner-risk-negative{color:var(--red)}
 .planner-summary-chip .planner-currency{font-size:.68em;font-weight:700;color:inherit}
