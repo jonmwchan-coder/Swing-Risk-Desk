@@ -146,13 +146,13 @@ test('goal precedes available risk; attempts and daily import follow quick entry
  const {readFileSync}=await import('node:fs');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const risk=html.indexOf('id="availableBig"'),goal=html.indexOf('id="intradayGoalTop"'),metrics=html.indexOf('class="metric-grid"'),entry=html.indexOf('id="intradayPanel"'),open=html.indexOf('id="dashboardOpenSection"'),attempts=html.indexOf('id="intradayAttemptsPanel"');
- assert.ok(goal>=0&&goal<risk&&risk<metrics&&metrics<entry&&entry<open&&open<attempts);
+ assert.ok(goal>=0&&goal<risk&&risk<metrics&&metrics<open&&open<entry&&entry<attempts);
  assert.ok(html.indexOf('id="dashboardPositions"')>open&&html.indexOf('id="dashboardPositions"')<attempts);
  assert.equal((html.match(/id="dashboardPositions"/g)||[]).length,1);
- const workstation=html.indexOf('id="intradayWorkstation"');assert.ok(workstation>metrics&&workstation<entry);
+ const workstation=html.indexOf('id="intradayWorkstation"');assert.ok(workstation>metrics&&workstation<open);
  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
- assert.match(css,/#intradayWorkstation>#intradayPanel\{grid-column:1;grid-row:1/);
- assert.match(css,/#intradayWorkstation>#dashboardOpenSection\{grid-column:1;grid-row:2/);
+ assert.match(css,/#intradayWorkstation>#intradayPanel\{grid-column:1;grid-row:2/);
+ assert.match(css,/#intradayWorkstation>#dashboardOpenSection\{grid-column:1;grid-row:1/);
  assert.match(css,/#intradayWorkstation>#intradayAttemptsPanel\{grid-column:1;grid-row:3/);
  assert.doesNotMatch(app,/\$\('dashboardPositions'\)\.hidden=intra/);
  assert.match(app,/\$\('intradayWorkstation'\)\.classList\.toggle\('intraday-mode',intra\)/);

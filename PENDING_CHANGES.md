@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.62.2 — 0DTE dashboard order
+
+Open intraday positions precede Quick size check, then attempts/reconciliation, in DOM and visual order at every width. Swing layout and risk logic unchanged. Authorized for release after regression checks. Baseline v3.62.1 main 1e2340200bb7a487355258ab1e312574f63e2f77 / dpl_GjhdvtYZuzsiuJFg7EVpGwCbiWFD.
+
+
 ## v3.62.1 — approved navigation order hotfix
 
 Production baseline v3.62.0 commit `1b9dccf40621a732d01d00c1dd85272bb0307f4d`, deployment `dpl_EfoqzQxQLJNeBP2W7wYtzXA9a5Kr` READY (rollback). Baseline markup already has the requested order; enforce the shared DOM order, refresh shell version, and assert rendered positions on all viewport variants. No risk/data changes. User explicitly approved production after regression checks.

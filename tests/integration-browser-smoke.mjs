@@ -240,6 +240,10 @@ try{
  const allowance=async value=>until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes('+JSON.stringify(value)+')');
  // Saturday: preview Monday, dropdown and daily limit update immediately.
  await seed('2026-12-12T17:00:00Z',state);
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  assert.equal(await evaluate(`(()=>{const o=document.querySelector('#dashboardOpenSection').getBoundingClientRect(),q=document.querySelector('#intradayPanel').getBoundingClientRect(),a=document.querySelector('#intradayAttemptsPanel').getBoundingClientRect();return o.height>0&&q.height>0&&a.height>0&&o.bottom<=q.top&&q.bottom<=a.top})()`),true,'0DTE open positions precede sizing and attempts at '+width);
+ }
  assert.equal(await evaluate('document.querySelector("[data-desk-section=capacity]").hidden'),true);
  assert.equal(await evaluate('document.querySelector("[data-desk-section=open]").getAttribute("aria-label")'),"Open intraday");
  assert.match(await evaluate('document.querySelector("#compactRiskStatus").textContent'),/Preview.*not spendable/);
