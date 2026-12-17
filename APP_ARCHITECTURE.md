@@ -1,5 +1,10 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.61.3 — Quick Size Check idea presentation (candidate)
+
+Planner header uses independent expand/collapse and delete controls. The toggle changes transient expandedPlanId/selectedPreviewId only; active deletion uses the existing local draft deletion path after confirmation. No schema, sizing, account or brokerage changes.
+
+
 ## v3.61.1 — Quick entry sizing
 
 sizeIntradayDraft probes entryEstimate rather than swing basket; daily allowance is min(remaining daily risk, per-trade cap) and zero during lockout. Fees use existing estimate; expiry remains same-day. Missing loss disables automatic sizing; manual actual fill reporting retains account stress fallback. No schema/bridge changes.

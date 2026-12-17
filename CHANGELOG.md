@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.61.3 — Quick Size Check expansion controls (candidate)
+
+Replace Edit/Done with a stable left-side +/− button; keep deletion independently labeled at upper right and require explicit confirmation for active drafts. Idea names are 15px, with 17px ticker hierarchy and more spacing. Saved-idea workflow, risk calculations and data models unchanged.
+
+
 ## v3.61.2 — Quick Size Check idea management
 
 Collapse inactive swing draft cards into compact summaries, keep a single highlighted editor, and make Add idea prominent. Last modified is the default for browsers without a saved sort preference; recent changes are saved locally and do not reorder financial calculations. Saved ideas retain their existing storage and controls, with a themed deletion confirmation. The separate 0DTE sizing form remains intact.
