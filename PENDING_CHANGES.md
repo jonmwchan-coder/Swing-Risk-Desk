@@ -2,7 +2,7 @@
 
 ## Bid badge styling
 
-Pending production approval. Right-align solid teal bid counts in the portfolio trigger and white counts in the open picker. Active bid ideas show a yellow ticker in both layouts. Browsers without customizable select support retain the native circled count.
+Pending production approval. Right-align the idea summary and show stressed loss beside planned loss using the same combined exposure basis. Right-align solid teal bid counts in the portfolio trigger and white counts in the open picker. Active bid ideas show a yellow ticker in both layouts. Browsers without customizable select support retain the native circled count.
 
 ## v3.63.0 — Quick Size Check active bids
 

@@ -480,11 +480,11 @@ html,body{max-width:100%}
 .draft-actions button{min-height:32px}
 .draft-edit-btn{border:1px solid #496974;border-radius:8px;background:#1a3946;color:#daf1ee;padding:5px 11px;font-weight:770;font-size:11px}
 .draft-edit-btn[aria-expanded="true"]{background:#205c4d;color:#d3f9e7;border-color:#60ae91}
-.draft-compact-line{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:#95b1bb}
+.draft-compact-line{display:flex;align-items:center;justify-content:flex-end;text-align:right;gap:7px 13px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:#95b1bb}
 .draft-mini-field{white-space:nowrap}
 .draft-mini-field strong{color:#e9f5f1;font-variant-numeric:tabular-nums;margin-left:3px}
 .draft-mini-field small{font-size:9px;color:#8aa7b2}
-.draft-mini-quote{margin-left:auto;font-size:10px;color:#a2c8d9;min-width:0;overflow-wrap:anywhere}
+.draft-mini-quote{flex-basis:100%;font-size:10px;color:#a2c8d9;min-width:0;overflow-wrap:anywhere}
 .draft-mini-quote[data-tone="indicative"]{color:#a6e6cb}
 .draft-mini-quote[data-tone="warning"]{color:#f3b6a0}
 .draft-mini-quote[data-tone="manual"]{color:#e7ca92}
