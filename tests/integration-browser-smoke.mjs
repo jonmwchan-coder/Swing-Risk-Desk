@@ -249,9 +249,10 @@ try{
  await until('!!document.querySelector("#quickPlanner .draft-idea")');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),firstIdea);
  assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),0);
+ await evaluate('(()=>{document.querySelector("#quickPlanner [data-action=toggle-plan-details]").click();const idea=document.querySelector(".draft-idea.is-expanded");for(const name of ["price","qty"]){const input=idea.querySelector("[name="+name+"]");input.value="1";input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
  const ideaCost=()=>evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:nth-child(2) strong").textContent');
  assert.notEqual(await ideaCost(),"CAD $0.00");
- await evaluate('document.querySelector("#quickPlanner [data-action=toggle-plan-details]").click();document.querySelector(".draft-idea.is-expanded [data-action=park-plan-idea]").click();document.querySelector("[data-action=open-saved-ideas]").click();document.querySelector("[data-action=delete-saved-idea]").click();true');
+ await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=park-plan-idea]").click();document.querySelector("[data-action=open-saved-ideas]").click();document.querySelector("[data-action=delete-saved-idea]").click();true');
  assert.equal(await ideaCost(),"CAD $0.00","saved ideas are excluded immediately");
  assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
  await evaluate('document.querySelector("#ideaDeleteDialog button[value=cancel]").click();true');
