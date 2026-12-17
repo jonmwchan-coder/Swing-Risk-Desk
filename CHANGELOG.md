@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.62.2 — 0DTE dashboard order
+
+Open intraday positions precede Quick size check, then attempts/reconciliation, in DOM and visual order at every width. Swing layout and risk logic unchanged. Authorized for release after regression checks. Baseline v3.62.1 main 1e2340200bb7a487355258ab1e312574f63e2f77 / dpl_GjhdvtYZuzsiuJFg7EVpGwCbiWFD.
+
+
 ## v3.62.1 — calculator navigation order
 
 Preserve Quick size check immediately before Capacity outlook in the shared navigation DOM, even on account-mode refresh; 0DTE continues to hide Capacity outlook. Renew shell cache and add actual rendered-order tests at desktop (expanded/collapsed), tablet (expanded/collapsed), and phone widths. No icons, styling, calculations, backend or trade data changed.
