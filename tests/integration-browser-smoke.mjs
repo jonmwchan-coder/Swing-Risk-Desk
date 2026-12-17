@@ -204,6 +204,8 @@ try{
  assert.equal(await evaluate('document.querySelector("#accountSelect selectedcontent .portfolio-bid-count").textContent'),"1");
  assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"1");
  assert.equal(await evaluate('document.getElementById("plannerActiveBidPremium").textContent'),"CAD $728.00");
+ assert.equal(await evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:last-child").textContent'),"RISK LEFT AFTER BIDSCAD $225.00");
+
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
  for(const width of [1280,820,390]){
