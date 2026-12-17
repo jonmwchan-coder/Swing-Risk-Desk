@@ -1260,3 +1260,19 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 @media(max-width:690px){
  .draft-bid-toggle{min-height:44px}
 }
+
+.draft-idea:has(.draft-bid-pill) .draft-ticker{color:#ffdf78}
+@supports (appearance:base-select){
+ #accountSelect,#accountSelect::picker(select){appearance:base-select}
+ #accountSelect{align-items:center;gap:8px}
+ #accountSelect>button{flex:1;min-width:0;color:inherit;font:inherit}
+ #accountSelect selectedcontent,#accountSelect option{display:flex;align-items:center;gap:10px;min-width:0;width:100%}
+ #accountSelect .portfolio-option-name{margin:0;font:inherit;letter-spacing:normal;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #accountSelect .portfolio-bid-count{display:grid;place-items:center;flex:none;margin:0 0 0 auto;width:20px;height:20px;border-radius:50%;background:#087f79;color:white;font-size:11px;font-weight:800;letter-spacing:0}
+ #accountSelect::picker(select){background:#10232d;color:#e6f4f5;border:1px solid #42636b;border-radius:9px;margin-top:4px;padding:4px}
+ #accountSelect option{padding:7px 10px;min-height:37px}
+ #accountSelect option:hover,#accountSelect option:focus-visible{background:#23464f}
+ #accountSelect option::checkmark{display:none}
+ #accountSelect option:checked .portfolio-option-name{color:#aaf2d1}
+ #accountSelect option .portfolio-bid-count{background:white;color:#10232d}
+}

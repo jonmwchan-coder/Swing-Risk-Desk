@@ -344,10 +344,13 @@ function confirmRiskCloudSave(label,accountId,check=()=>true){
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
 function renderPortfolioOptions(selectedId){
  const day=today();
- $('accountSelect').innerHTML=state.accounts.map(a=>{
+ const styled=globalThis.CSS?.supports('appearance','base-select');
+ const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
+ $('accountSelect').innerHTML=trigger+state.accounts.map(a=>{
   const count=(plannerDrafts[a.id]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
-  const badge=count?String.fromCodePoint(0x245f+count):'';
-  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${esc(a.name)}${count?' '+badge:''}</option>`;
+  const badge=count?(styled?`<span class="portfolio-bid-count" aria-hidden="true">${count}</span>`:' '+String.fromCodePoint(0x245f+count)):'';
+  const name=styled?`<span class="portfolio-option-name">${esc(a.name)}</span>`:esc(a.name);
+  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${name}${badge}</option>`;
  }).join('');
 }
 function render(){const a=account();if(!a)return;
