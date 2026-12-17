@@ -369,12 +369,26 @@ function renderPortfolioOptions(selectedId){
  if(summaryPremium)summaryPremium.textContent=cad(totals.premiumUsd*account().fx);
  const styled=globalThis.CSS?.supports('appearance','base-select');
  const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
- $('accountSelect').innerHTML=trigger+state.accounts.map(a=>{
+ const options=state.accounts.map(a=>{
   const count=activeBidTotals(a.id,day).count;
-  const badge=count?(styled?`<span class="portfolio-bid-count" aria-hidden="true">${count}</span>`:' '+String.fromCodePoint(0x245f+count)):'';
-  const name=styled?`<span class="portfolio-option-name">${esc(a.name)}</span>`:esc(a.name);
-  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${name}${badge}</option>`;
- }).join('');
+  const badge=count?`<span class="portfolio-bid-count" aria-label="${count} active ${count===1?'bid':'bids'}">${count}</span>`:'';
+  const label=`<span class="portfolio-option-name">${esc(a.name)}</span>${badge}`;
+  return {id:a.id,name:a.name,count,label};
+ });
+ const select=$('accountSelect'),fallback=$('portfolioFallback');
+ select.hidden=!styled;
+ fallback.hidden=Boolean(styled);
+ select.innerHTML=trigger+options.map(({id,name,count,label})=>
+  `<option value="${esc(id)}" ${id===selectedId?'selected':''} ${count?`aria-label="${esc(name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${styled?label:esc(name)}</option>`
+ ).join('');
+ if(!styled){
+  const current=options.find(a=>a.id===selectedId);
+  const menu=$('portfolioFallbackOptions'),summary=$('portfolioFallbackTrigger');
+  const selectedMarkup=(current?.label||'')+'<span class="portfolio-caret" aria-hidden="true"></span>';
+  const menuMarkup=options.map(({id,label})=>`<button type="button" data-portfolio-id="${esc(id)}" ${id===selectedId?'aria-current="true"':''}>${label}</button>`).join('');
+  if(summary.innerHTML!==selectedMarkup)summary.innerHTML=selectedMarkup;
+  if(menu.dataset.markup!==menuMarkup){menu.innerHTML=menuMarkup;menu.dataset.markup=menuMarkup;}
+ }
 }
 function render(){const a=account();if(!a)return;
   renderPortfolioOptions(a.id);
@@ -2564,6 +2578,24 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
 document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);if(tab.dataset.tab==='dashboard')window.scrollTo?.({top:0,behavior:'smooth'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
+$('portfolioFallbackOptions').addEventListener('click',event=>{
+ const option=event.target.closest('button[data-portfolio-id]');
+ if(!option)return;
+ const select=$('accountSelect');
+ select.value=option.dataset.portfolioId;
+ $('portfolioFallback').open=false;
+ select.dispatchEvent(new Event('change'));
+ $('portfolioFallbackTrigger').focus();
+});
+$('portfolioFallback').addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||!$('portfolioFallback').open)return;
+ $('portfolioFallback').open=false;
+ $('portfolioFallbackTrigger').focus();
+});
+document.addEventListener('pointerdown',event=>{
+ const picker=$('portfolioFallback');
+ if(picker.open&&!picker.contains(event.target))picker.open=false;
+});
 $('accountSelect').addEventListener('change',e=>{activeAccountId=e.target.value;selectedPreviewId=null;expandedPlanId=null;tickerInputOrigins.clear();rememberAccount();render();});
 $('asOfDate').addEventListener('change',e=>{const d=e.target.value;if(parseDay(d)){asOfOverride=d===today()?null:d;render();}else showToast('Enter a valid date.');});
 // Browser tabs share the latest sizing ideas. A change in another tab is not a trade.
