@@ -358,6 +358,7 @@ function render(){const a=account();if(!a)return;
   renderSettings(a);
   for(const t of document.querySelectorAll('.tab')){t.classList.toggle('active',t.dataset.tab===activeTab);t.setAttribute('aria-current',t.dataset.tab===activeTab?'page':'false');}
   for(const v of document.querySelectorAll('.view'))v.hidden=v.id!==`view-${activeTab}`;
+  updateDeskScroll();
   if(!m.intraday)schedulePositionQuotes(m);
 }
 
@@ -696,6 +697,20 @@ function renderOverview(m,actual=m){
    $('equityTracker').innerHTML=tplIntradayEquity(actual)+(upcoming?' <span class="equity-tracker-detail">Next-session opening equity preview: '+cad(m.startEquityCad)+'</span>':'');
    if(locked){$('heroBadge').className='pill pill-alert';$('heroBadge').textContent='LOCKED OUT';$('heroSubtitle').textContent='New risk locked until '+lockoutEndsLabel(lock)+'. Remaining budget shown for reference only. Manage or exit existing positions.';}
   }
+  // Present the exact same display metrics, including locked/preview status.
+  $('compactAvailable').innerHTML=availableRiskMarkup(m);
+  $('compactPortfolio').textContent=m.account.name+' · Available risk';
+  $('compactLoss').textContent=cad(m.realizedLossCad);
+  $('compactReserved').textContent=cad(m.reserveCad);
+  $('compactUsed').textContent=$('usedPct').textContent;
+  $('compactUsed').style.color=ringColor;
+  $('compactRiskRing').style.background=$('riskRing').style.background;
+  $('compactRiskRing').setAttribute('aria-label','Capacity used: '+$('usedPct').textContent);
+  $('compactRisk').dataset.tone=locked?'locked':isOver?'over':used>=60||m.availableCad<25?'warning':'good';
+  const miniStatus=locked?'Locked out · not spendable':upcoming?(isOver?'Over budget · ':'')+'Preview '+fmtDate(m.asOf)+' · not spendable':asOfOverride?'Selected '+fmtDate(m.asOf)+(isOver?' · over budget':''):isOver?'Over budget':m.availableCad<=0?'No new risk':intra&&!isSession(m.asOf,state.customClosed)?'Market closed':'';
+  $('compactRiskStatus').textContent=miniStatus;
+  $('compactRiskStatus').hidden=!miniStatus;
+  updateDeskMode(intra);
   updateBackupBadge();
   const alerts=[];
   if(isOver)alerts.push({kind:'danger',title:`Budget exceeded by ${money(-m.availableCad)}.`,desc:intra?'Stop opening positions for this session. Reconcile actual fills and reduce existing risk.':'Stop opening positions. Reduce existing exposure or wait for eligible realized losses to roll out.'});
@@ -1640,7 +1655,85 @@ async function refreshOptionQuote(){
  return refreshDraftPremium(idea,{verifyContract:false});
 }
 
-function switchTab(tab){if(!['dashboard','positions','history','settings'].includes(tab))return;activeTab=tab;render();}
+// Navigation is presentation-only: never changes accounts, draft risk or the ledger.
+const DESK_NAV_PREFERENCE='swing-risk-desk:nav:';
+let deskNavigationIntent=null;
+function deskNavKey(){return DESK_NAV_PREFERENCE+(window.innerWidth>1100?'wide':'compact');}
+function applyDeskNavPreference(){
+ const nav=$('deskNav');if(!nav?.getBoundingClientRect)return;
+ let collapsed=window.innerWidth<=1100;
+ try{const saved=localStorage.getItem(deskNavKey());if(saved==='true'||saved==='false')collapsed=saved==='true';}catch{}
+ nav.dataset.collapsed=String(collapsed);
+ const button=$('deskNavToggle'),label=collapsed?'Expand navigation':'Collapse navigation';
+ button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',label);button.title=label;
+}
+function toggleDeskNav(){
+ const nav=$('deskNav');if(!nav?.getBoundingClientRect)return;
+ try{localStorage.setItem(deskNavKey(),String(nav.dataset.collapsed!=='true'));}catch{
+  nav.dataset.collapsed=String(nav.dataset.collapsed!=='true');
+  const button=$('deskNavToggle'),label=nav.dataset.collapsed==='true'?'Expand navigation':'Collapse navigation';
+  button.setAttribute('aria-expanded',String(nav.dataset.collapsed!=='true'));button.setAttribute('aria-label',label);button.title=label;
+  updateDeskScroll();return;
+ }
+ applyDeskNavPreference();updateDeskScroll();
+}
+function updateDeskMode(intra){
+ const open=document.querySelector('[data-desk-section="open"]'),size=document.querySelector('[data-desk-section="size"]'),capacity=document.querySelector('[data-desk-section="capacity"]');
+ if(!open||!size||!capacity)return;
+ for(const [button,label] of [[open,intra?'Open intraday':'Open swings'],[size,'Quick size check']]){
+  button.querySelector('.desk-nav-label').textContent=label;button.title=label;button.setAttribute('aria-label',label);
+ }
+ capacity.hidden=intra;
+}
+function deskSectionTargets(){
+ return {open:$('openPositionsSectionHead'),size:isIntraday(account())?$('intradayPanel'):$('swingQuickSize'),capacity:$('swingRunwayPanel')};
+}
+function updateDeskScroll(){
+ const banner=$('compactRisk'),hero=$('riskHero');if(!banner?.getBoundingClientRect||!hero?.getBoundingClientRect)return;
+ const dashboard=activeTab==='dashboard',heroBottom=hero.getBoundingClientRect().bottom;
+ const top=dashboard?banner.parentElement.getBoundingClientRect().top:8;
+ const show=dashboard&&heroBottom<=top;
+ banner.classList.toggle('is-visible',show);banner.setAttribute('aria-hidden',String(!show));
+ const clearance=show?Math.ceil(top+banner.getBoundingClientRect().height+8):8;
+ document.documentElement.style.setProperty('--desk-risk-clearance',clearance+'px');
+ let section='dashboard';
+ if(dashboard){
+  const targets=Object.entries(deskSectionTargets()).filter(([,el])=>el?.getClientRects().length).map(([key,el])=>({key,top:el.getBoundingClientRect().top})).sort((a,b)=>a.top-b.top);
+  if(show){
+   for(const item of targets)if(item.top<=clearance+24)section=item.key;
+   if(targets.length&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-4)section=targets.at(-1).key;
+  }
+  // A short final section may not reach the sticky top because the document
+  // cannot scroll farther. Retain the explicitly chosen visible destination.
+  if(deskNavigationIntent?.accountId===account().id){
+   const item=targets.find(x=>x.key===deskNavigationIntent.key);
+   if(item&&item.top>=clearance-3&&item.top<window.innerHeight-48)section=item.key;
+  }
+ }
+ for(const item of document.querySelectorAll('#deskNav .desk-nav-item')){
+  const page=item.dataset.tab,current=page?activeTab===page:(dashboard&&section===item.dataset.deskSection);
+  const selected=current&&(page!=='dashboard'||section==='dashboard');
+  item.classList.toggle('active',selected);
+  item.setAttribute('aria-current',selected?(page?'page':'location'):'false');
+ }
+}
+function navigateDeskSection(key){
+ if(activeTab!=='dashboard')switchTab('dashboard');
+ const target=deskSectionTargets()[key];if(!target?.getClientRects().length)return;
+ const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+ // Always reserve the banner's actual height, even before it becomes visible.
+ const stickyTop=parseFloat(getComputedStyle($('compactRisk').parentElement).top)||8;
+ const offset=$('compactRisk').getBoundingClientRect().height+stickyTop+12;
+ deskNavigationIntent={key,accountId:account().id};
+ window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset),behavior});
+ updateDeskScroll();
+}
+function switchTab(tab){
+ if(!['dashboard','positions','history','settings'].includes(tab))return;
+ const changed=activeTab!==tab;deskNavigationIntent=null;activeTab=tab;render();
+ if(changed)window.scrollTo?.({top:0,behavior:'instant'});
+ updateDeskScroll();
+}
 function field(label,name,type='text',value='',opts={}){const attr=Object.entries(opts).map(([k,v])=>` ${k}="${esc(v)}"`).join('');return `<label class="${opts.full?'span-2':''}"><span>${esc(label)}</span><input name="${esc(name)}" type="${type}" value="${esc(value??'')}"${attr}></label>`;}
 const TRADE_PLAN_NOTE_KEYS=['thesis','catalyst','entryReason','managementPlan','notes'];
 function tradePlanNotesMarkup(p={}){return ` <label class="span-2"><span>THESIS / TRADE IDEA</span><textarea name="thesis" rows="3" maxlength="4000" placeholder="Why this direction? What's the structure or fundamental idea?">${esc(p.thesis||'')}</textarea></label>
@@ -2380,7 +2473,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  default:break;
  }}catch(err){console.error(err);showToast(err.message||'Unexpected error.');}}
 
-document.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
+document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);if(tab.dataset.tab==='dashboard')window.scrollTo?.({top:0,behavior:'smooth'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
 $('accountSelect').addEventListener('change',e=>{activeAccountId=e.target.value;selectedPreviewId=null;expandedPlanId=null;tickerInputOrigins.clear();rememberAccount();render();});
@@ -2563,6 +2656,17 @@ $('cloudSyncNow').addEventListener('click',async()=>{try{await cloudController.s
 $('closedDayForm').addEventListener('submit',e=>{e.preventDefault();const date=e.currentTarget.elements.date.value;if(!parseDay(date)){showToast('Enter a valid closure date.');return;}if(state.positions.some(p=>[...p.fills,...p.exits].some(t=>t.date===date))||state.adjustments.some(x=>x.date===date)){showToast('An execution is already recorded on this date; cannot mark it closed.');return;}if(!state.customClosed.includes(date)){state.customClosed.push(date);state.customClosed.sort();save();render();showToast('Closure added to session calendar.');}});
 $('ibkrFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const raw=await file.text();if(raw.length>20e6)throw new Error('File exceeds 20 MB.');if(!isIbkrCsv(raw))throw new Error('Not an IBKR Flex-style trade export. Select a CSV with ClientAccountID, Symbol, Buy/Sell, etc.');previewIBKR(raw,file.name);}catch(err){console.error(err);showToast(`IBKR import failed: ${err.message}`);}finally{e.target.value='';}});
 $('importFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importFile(file);}catch(err){console.error(err);showToast(`Import failed: ${err.message}`);}finally{e.target.value='';}});
+applyDeskNavPreference();
+$('deskNavToggle')?.addEventListener('click',toggleDeskNav);
+window.addEventListener('scroll',updateDeskScroll,{passive:true});
+window.addEventListener('resize',()=>{deskNavigationIntent=null;applyDeskNavPreference();updateDeskScroll();},{passive:true});
+// Manual scrolling releases click intent and resumes ordinary section tracking.
+for(const event of ['wheel','touchstart','pointerdown'])window.addEventListener(event,()=>{deskNavigationIntent=null;},{passive:true});
+window.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))deskNavigationIntent=null;});
+if(typeof ResizeObserver==='function'&&$('compactRisk')?.getBoundingClientRect){
+ const observer=new ResizeObserver(updateDeskScroll);
+ observer.observe($('compactRisk'));observer.observe($('riskHero'));observer.observe($('view-dashboard'));
+}
 render();
 const lockoutTicker=setInterval(updateRiskLockoutClock,1000);
 lockoutTicker?.unref?.(); // Browser timers are numeric; Node smoke tests can exit.

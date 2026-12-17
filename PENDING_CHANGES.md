@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.62.0 — approved workspace navigation release
+
+User approved deployment of the sticky sidebar and compact risk dashboard. Baseline v3.61.3 production commit `99a5d9123bfc3cf723a9d3cf7e69b4e53f1a9a91` / `dpl_3i5KAqkL1g7VFnka28cAqFUnRNWJ` READY (rollback). No backend or stored trade changes. Require full Node, linked and actual Chromium regression, then verify the production alias. Prior v3.61.3 candidate note below is superseded by its successful release (PR #59).
+
+
 ## v3.61.3 — Quick Size Check controls (implementation requested, deployment not authorized)
 
 Base production v3.61.2, commit `4a07f400d4d3be09464dfdb485f58868a84e8958`, Vercel `dpl_9FnEX972aw7BC2qDsr9CDZ9X2Lxt` READY. Separate expansion from deletion, keep compact rows aligned, increase idea-name prominence below ticker, retain one active card and existing saved ideas. Active draft X uses the existing confirmation dialog. No database or risk-engine changes. Verify full regression, linked integration and Chromium before any authorized release.

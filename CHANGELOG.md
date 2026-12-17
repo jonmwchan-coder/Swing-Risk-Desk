@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.62.0 — workspace navigation and compact risk summary
+
+Single sticky, content-width navigation rail replaces the top tabs, with per-viewport collapse preferences, dashboard section links and mobile bottom dock. Compact sticky risk banner reuses the original dashboard metrics, donut and warning states (including intraday preview/lockout). The Quick Size Check summary sticks below the measured banner. No calculation, brokerage, database or authentication changes. Release authorization received Dec 16 ET; candidate verification required.
+
+
 ## v3.61.3 — Quick Size Check expansion controls (candidate)
 
 Replace Edit/Done with a stable left-side +/− button; keep deletion independently labeled at upper right and require explicit confirmation for active drafts. Idea names are 15px, with 17px ticker hierarchy and more spacing. Saved-idea workflow, risk calculations and data models unchanged.
