@@ -1285,3 +1285,6 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .planner-summary-chip > strong{font-size:clamp(8px,16cqi,16px);line-height:1.2}
 .planner-summary-bid-risk .planner-risk-negative{color:var(--red)}
 .planner-summary-chip .planner-currency{font-size:.68em;font-weight:700;color:inherit}
+
+.planner-summary-chip:first-child > strong,
+#plannerActiveBidCount{font-size:clamp(18px,2vw,24px);line-height:1}
