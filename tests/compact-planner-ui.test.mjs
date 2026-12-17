@@ -17,12 +17,12 @@ test('sticky summary shows correctly labeled currencies, capacity, active bids a
  assert.match(html,/id="plannerSummaryStrip"/);
  assert.match(css,/\.planner-summary-strip\{position:sticky/);
  // Each current label must bind the right amount to the right currency conversion.
- for(const [label,amount] of [['TOTAL CASH','result.plannedDebitUsd*m.account.fx'],['RISK USED','result.plannedReserveCad'],['RISK LEFT','result.remainingCad'],['PREMIUMS','result.plannedPremiumUsd*m.account.fx']]){
+ for(const [label,amount] of [['TOTAL CASH','result.plannedDebitUsd*m.account.fx'],['RISK USED','result.plannedReserveCad'],['RISK LEFT','result.remainingCad'],['TOTAL PREMIUMS BIDS','bids.premiumUsd*m.account.fx']]){
   assert.ok(app.includes("['"+label+"',cad("+amount+")]"),'Incorrect CAD summary binding: '+label);
  }
  assert.ok(app.includes("['IDEAS',String(result.total)]"));
  assert.ok(app.includes("['STATUS',status]"));
- assert.ok(app.includes("['ACTIVE BIDS',String(countActiveBids(m.account.id))]"));
+ assert.ok(app.includes("['ACTIVE BIDS',String(bids.count)]"));
  assert.match(app,/result\.overBudget\?'OVER BUDGET'/);
  assert.match(app,/result\.overIdeaCap\?'CAP REVIEW'/);
 });
