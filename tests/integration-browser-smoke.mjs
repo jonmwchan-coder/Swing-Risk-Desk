@@ -198,6 +198,7 @@ try{
  assert.equal(await evaluate('document.querySelector(".draft-bid-pill").textContent'),"Bid 5.20");
  assert.equal(await evaluate('document.querySelectorAll("#accountSelect option .portfolio-bid-count").length'),1);
  assert.equal(await evaluate('document.querySelector("#accountSelect selectedcontent .portfolio-bid-count").textContent'),"1");
+ assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"1");
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
  for(const width of [1280,820,390]){
@@ -210,6 +211,7 @@ try{
  await evaluate('document.querySelector(".draft-idea .draft-toggle").click();document.querySelector(".draft-bid-toggle").click();true');
  assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"false");
  assert.equal(await evaluate('!!document.querySelector("#accountSelect selectedcontent .portfolio-bid-count")'),false);
+ assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"0");
  // Draft management stays on the local board; none of these actions records a trade.
  assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
  assert.ok(await evaluate('document.querySelector("[data-action=add-plan-idea]").getBoundingClientRect().height>=44'));

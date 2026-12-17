@@ -13,15 +13,16 @@ test('all ideas start collapsed with exactly one editable card at a time',()=>{
  assert.match(app,/data-action="toggle-plan-details"/);
  assert.match(app,/\$\{editing\?\x60<div class="draft-editor"/);
 });
-test('sticky summary shows correctly labeled currencies, capacity, fees and explicit status',()=>{
+test('sticky summary shows correctly labeled currencies, capacity, active bids and explicit status',()=>{
  assert.match(html,/id="plannerSummaryStrip"/);
  assert.match(css,/\.planner-summary-strip\{position:sticky/);
  // Each current label must bind the right amount to the right currency conversion.
- for(const [label,formatter,field] of [['TOTAL CASH','usdWithCad','plannedDebitUsd'],['RISK USED','cadWithUsd','plannedReserveCad'],['RISK LEFT','cadWithUsd','remainingCad'],['PREMIUMS','usdWithCad','plannedPremiumUsd'],['FEES','usdWithCad','plannedBuyFeesUsd']]){
+ for(const [label,formatter,field] of [['TOTAL CASH','usdWithCad','plannedDebitUsd'],['RISK USED','cadWithUsd','plannedReserveCad'],['RISK LEFT','cadWithUsd','remainingCad'],['PREMIUMS','usdWithCad','plannedPremiumUsd']]){
   assert.ok(app.includes("['"+label+"',"+formatter+"(result."+field+",m.account.fx)]"),'Incorrect summary binding: '+label);
  }
  assert.ok(app.includes("['IDEAS',String(result.total)]"));
  assert.ok(app.includes("['STATUS',status]"));
+ assert.ok(app.includes("['ACTIVE BIDS',String(countActiveBids(m.account.id))]"));
  assert.match(app,/result\.overBudget\?'OVER BUDGET'/);
  assert.match(app,/result\.overIdeaCap\?'CAP REVIEW'/);
 });

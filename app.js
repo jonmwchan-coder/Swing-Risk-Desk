@@ -342,12 +342,17 @@ function confirmRiskCloudSave(label,accountId,check=()=>true){
  })();
 }
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
+function countActiveBids(accountId,day=today()){
+ return (plannerDrafts[accountId]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
+}
 function renderPortfolioOptions(selectedId){
  const day=today();
+ const summaryCount=$('plannerActiveBidCount');
+ if(summaryCount)summaryCount.textContent=String(countActiveBids(selectedId,day));
  const styled=globalThis.CSS?.supports('appearance','base-select');
  const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
  $('accountSelect').innerHTML=trigger+state.accounts.map(a=>{
-  const count=(plannerDrafts[a.id]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
+  const count=countActiveBids(a.id,day);
   const badge=count?(styled?`<span class="portfolio-bid-count" aria-hidden="true">${count}</span>`:' '+String.fromCodePoint(0x245f+count)):'';
   const name=styled?`<span class="portfolio-option-name">${esc(a.name)}</span>`:esc(a.name);
   return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${name}${badge}</option>`;
@@ -1223,8 +1228,8 @@ function updatePlannerMetrics(m){
  if(strip){
   const status=result.overBudget?'OVER BUDGET':!result.complete?'INCOMPLETE':result.overIdeaCap?'CAP REVIEW':'FITS';
   strip.dataset.status=result.overBudget?'danger':!result.complete||result.overIdeaCap?'warning':'good';
-  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',usdWithCad(result.plannedDebitUsd,m.account.fx)],['RISK USED',cadWithUsd(result.plannedReserveCad,m.account.fx)],['RISK LEFT',cadWithUsd(result.remainingCad,m.account.fx)],['STATUS',status],['PREMIUMS',usdWithCad(result.plannedPremiumUsd,m.account.fx)],['FEES',usdWithCad(result.plannedBuyFeesUsd,m.account.fx)]];
-  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index>4?'planner-summary-secondary':''}"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',usdWithCad(result.plannedDebitUsd,m.account.fx)],['RISK USED',cadWithUsd(result.plannedReserveCad,m.account.fx)],['RISK LEFT',cadWithUsd(result.remainingCad,m.account.fx)],['STATUS',status],['PREMIUMS',usdWithCad(result.plannedPremiumUsd,m.account.fx)],['ACTIVE BIDS',String(countActiveBids(m.account.id))]];
+  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index===6?'planner-summary-active-bids':index===5?'planner-summary-secondary':''}"><span>${label}</span><strong${index===6?' id="plannerActiveBidCount"':''}>${value}</strong></div>`).join('');
  }
  $('planIdeaCount').textContent=`${result.total} of ${MAX_PLAN_IDEAS} drafts · ${result.priced} priced`;
  plannerSavedStatus();
