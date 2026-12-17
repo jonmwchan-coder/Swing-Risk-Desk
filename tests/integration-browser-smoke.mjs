@@ -180,7 +180,7 @@ try{
  // Swing planner: exercise real editor controls and automatic sizing.
  for(const width of [1280,1024,820,768,690,390,320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<=390});
-  assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===8&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1})})()`),true,'all summary tiles fit at '+width);
+  assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===8&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1&&[...item.children].every(text=>getComputedStyle(text).whiteSpace==="nowrap")})})()`),true,'all summary tiles fit at '+width);
  }
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
  await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
@@ -204,7 +204,7 @@ try{
  assert.equal(await evaluate('document.querySelector("#accountSelect selectedcontent .portfolio-bid-count").textContent'),"1");
  assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"1");
  assert.equal(await evaluate('document.getElementById("plannerActiveBidPremium").textContent'),"CAD $728.00");
- assert.equal(await evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:last-child").textContent'),"RISK LEFT AFTER BIDSCAD $225.00");
+ assert.equal(await evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:last-child").textContent'),"ACTUAL RISK LEFTCAD $225.00");
 
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
@@ -219,6 +219,10 @@ try{
  assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"false");
  assert.equal(await evaluate('!!document.querySelector("#accountSelect selectedcontent .portfolio-bid-count")'),false);
  assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"0");
+ await evaluate('(()=>{const idea=document.querySelector(".draft-idea.is-expanded");for(const [name,value] of [["price","50"],["qty","1"]]){const input=idea.querySelector("[name="+name+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}idea.querySelector(".draft-bid-toggle").click();return true})()');
+ assert.equal(await evaluate('(()=>{const amount=document.querySelector("#plannerSummaryStrip .planner-risk-negative");return amount?.textContent.startsWith("CAD -$")&&getComputedStyle(amount).color===getComputedStyle(document.querySelector(".planner-summary-strip")).getPropertyValue("--red").trim().replace(/^#([a-f0-9]{6})$/i,(_,hex)=>"rgb("+hex.match(/../g).map(x=>parseInt(x,16)).join(", ")+")")})()'),true);
+ await evaluate('document.querySelector(".draft-bid-toggle").click();true');
+
  // Draft management stays on the local board; none of these actions records a trade.
  assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
  assert.ok(await evaluate('document.querySelector("[data-action=add-plan-idea]").getBoundingClientRect().height>=44'));

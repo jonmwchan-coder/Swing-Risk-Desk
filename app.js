@@ -1246,8 +1246,8 @@ function updatePlannerMetrics(m){
   }));
   const bidBasket=calculatePlanBasket(bidDrafts,m.account,m.availableCad,m.positions);
   const bidRiskLeft=bidBasket.complete?cad(bidBasket.remainingCad):'Review bids';
-  const stats=[['IDEAS',String(result.total)],['TOTAL IDEAS COST',cad(result.plannedDebitUsd*m.account.fx)],['IDEA RISK USED',cad(result.plannedReserveCad)],['IDEA RISK LEFT',cad(result.remainingCad)],['STATUS',status],['ACTIVE BIDS',String(bids.count)],['ACTIVE BIDS TOTAL',cad(bids.premiumUsd*m.account.fx)],['RISK LEFT AFTER BIDS',bidRiskLeft]];
-  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index>=5?'planner-summary-bid-risk':''}"><span>${label}</span><strong${index===5?' id="plannerActiveBidCount"':index===6?' id="plannerActiveBidPremium"':''}>${value.startsWith('CAD ')?'<small class="planner-currency">CAD</small> '+esc(value.slice(4)):value}</strong></div>`).join('');
+  const stats=[['IDEAS',String(result.total)],['TOTAL IDEAS COST',cad(result.plannedDebitUsd*m.account.fx)],['IDEA RISK USED',cad(result.plannedReserveCad)],['IDEA RISK LEFT',cad(result.remainingCad)],['STATUS',status],['ACTIVE BIDS',String(bids.count)],['ACTIVE BIDS TOTAL',cad(bids.premiumUsd*m.account.fx)],['ACTUAL RISK LEFT',bidRiskLeft]];
+  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index>=5?'planner-summary-bid-risk':''}"><span>${label}</span><strong${index===5?' id="plannerActiveBidCount"':index===6?' id="plannerActiveBidPremium"':index===7&&bidBasket.complete&&bidBasket.remainingCad<0?' class="planner-risk-negative"':''}>${value.startsWith('CAD ')?'<small class="planner-currency">CAD</small> '+esc(value.slice(4)):value}</strong></div>`).join('');
  }
  $('planIdeaCount').textContent=`${result.total} of ${MAX_PLAN_IDEAS} drafts · ${result.priced} priced`;
  plannerSavedStatus();

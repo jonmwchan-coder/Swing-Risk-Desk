@@ -69,7 +69,7 @@ test('sticky summary reflects exact CAD portfolio totals without a ledger write'
  assert.match(strip,/<span>IDEA RISK USED<\/span><strong><small class="planner-currency">CAD<\/small> \$350\.00<\/strong>/);
  assert.match(strip,/<span>IDEA RISK LEFT<\/span><strong><small class="planner-currency">CAD<\/small> \$250\.00<\/strong>/);
  assert.match(strip,/<span>ACTIVE BIDS TOTAL<\/span><strong id="plannerActiveBidPremium"><small class="planner-currency">CAD<\/small> \$0\.00<\/strong>/);
- assert.match(strip,/<span>RISK LEFT AFTER BIDS<\/span><strong><small class="planner-currency">CAD<\/small> \$600\.00<\/strong>/);
+ assert.match(strip,/<span>ACTUAL RISK LEFT<\/span><strong><small class="planner-currency">CAD<\/small> \$600\.00<\/strong>/);
  assert.doesNotMatch(strip,/USD/);
  assert.match(strip,/<span>STATUS<\/span><strong>CAP REVIEW<\/strong>/);
  assert.equal(storage.get('swing-risk-desk:data:v1'),original);
