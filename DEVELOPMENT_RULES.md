@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## Quick Size Check idea controls (v3.61.3 candidate)
+
+Keep expand/collapse in a consistent left-side +/− column; never use the delete X to collapse. Keep X separate at upper right with explicit deletion confirmation. Idea-name hierarchy must remain below ticker; collapsed cards stay compact and accessible. Preserve stored drafts, sizing, saved ideas and actual positions when toggling.
+
+
 ## v3.61.1 — shared sizing UI
 
 Both entry modes share visual layout but not risk windows. No auto-sizing for missing/invalid loss. Actual execution recording is advisory outside manual lockout; preserve broker truth. Test desktop/tablet/mobile and both risk modes.

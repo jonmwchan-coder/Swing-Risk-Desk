@@ -133,6 +133,8 @@ try{
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await contractRow("#quickPlanner [data-draft-id]:has([name=plannedLossPct])","listedExpiry",width);
+  assert.equal(await evaluate(`(()=>{const c=document.querySelector('.draft-idea.is-expanded'),t=c.querySelector('.draft-toggle'),i=c.querySelector('.draft-ticker'),n=c.querySelector('.draft-idea-name'),x=c.querySelector('.draft-remove');const tr=t.getBoundingClientRect(),ir=i.getBoundingClientRect(),xr=x.getBoundingClientRect();return t.textContent==='−'&&t.getAttribute('aria-expanded')==='true'&&tr.right<=ir.left&&xr.left>tr.right&&Math.abs(tr.top-xr.top)<2&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(i).fontSize)&&xr.right<=c.getBoundingClientRect().right})()`),true,'separate left collapse and upper-right delete controls at '+width);
+
  }
  // Draft management stays on the local board; none of these actions records a trade.
  assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
@@ -146,7 +148,19 @@ try{
  await evaluate('Array.from(document.querySelectorAll("[data-action=toggle-plan-details]")).find(b=>b.dataset.planId==='+JSON.stringify(firstIdea)+').click();true');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea.is-expanded").dataset.draftId'),firstIdea);
  await evaluate('(()=>{const n=document.querySelector(".draft-idea.is-expanded input[name=name]");n.value="Synthetic updated idea";n.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ // Deleting an active idea requires a separate explicit confirmation.
+ await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=remove-plan-idea]").click();true');
+ assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
+ await evaluate('document.querySelector("#ideaDeleteDialog button[value=cancel]").click();true');
+ await until('!document.querySelector("#ideaDeleteDialog").open');
+ assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea").length'),2);
+ const toggleLeft=await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").getBoundingClientRect().left');
  await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=toggle-plan-details]").click();true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").textContent'),"+");
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getAttribute("aria-expanded")'),"false");
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getBoundingClientRect().left'),toggleLeft);
+ assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea").length'),2);
+
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),firstIdea);
  assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),0);
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-collapsed .draft-metrics")).display'),"none");

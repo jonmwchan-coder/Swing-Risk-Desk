@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.61.3 — Quick Size Check controls (implementation requested, deployment not authorized)
+
+Base production v3.61.2, commit `4a07f400d4d3be09464dfdb485f58868a84e8958`, Vercel `dpl_9FnEX972aw7BC2qDsr9CDZ9X2Lxt` READY. Separate expansion from deletion, keep compact rows aligned, increase idea-name prominence below ticker, retain one active card and existing saved ideas. Active draft X uses the existing confirmation dialog. No database or risk-engine changes. Verify full regression, linked integration and Chromium before any authorized release.
+
+
 ## v3.61.1 — approved candidate
 
 User approved deployment after verification of both account modes. Local targeted tests pass; full regression and Chromium checks required. Base production 2593642 / dpl_7DPHUgQ7dZ51dnHorvzf4GqqUP4s. No database changes.
