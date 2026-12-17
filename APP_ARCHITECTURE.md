@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.63.0 — Quick Size Check active bids
+
+Quick Size Check stores an optional active bid with the device-local planner draft, keyed to ticker, expiration, strike and side. It stores the Buy Premium at activation. Portfolio counts derive from matching, unexpired drafts. This metadata never enters the ledger, sizing engine or Supabase sync.
+
 ## v3.62.0 — sticky workspace navigation
 
 The workspace grid holds the existing page views alongside a sticky navigation rail. A zero-height sticky slot overlays the compact dashboard summary only once the main hero passes out of view; renderOverview supplies its existing planning/actual metrics and colors. Scroll tracking and the measured banner offset coordinate navigation and planner summary. Device-local navigation preference is separate from ledger and draft storage. Phone bottom dock preserves content width; account mode changes update links and preview/lockout text. No backend dependency changes.

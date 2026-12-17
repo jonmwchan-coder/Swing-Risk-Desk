@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## v3.63.0 — Quick Size Check active bids
+
+Keep bid premium fixed through quote refreshes and premium edits. Clear the marker on a contract change. Clear an active bid before parking the idea. Portfolio copies start without a bid marker. These markers are user-managed and never represent brokerage order status.
+
 ## v3.62.2 — 0DTE dashboard order
 
 Open intraday positions precede Quick size check, then attempts/reconciliation, in DOM and visual order at every width. Swing layout and risk logic unchanged. Authorized for release after regression checks. Baseline v3.62.1 main 1e2340200bb7a487355258ab1e312574f63e2f77 / dpl_GjhdvtYZuzsiuJFg7EVpGwCbiWFD.

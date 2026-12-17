@@ -1,6 +1,6 @@
 {
   "name": "swing-risk-desk",
-  "version": "3.62.2",
+  "version": "3.63.0",
   "private": true,
   "type": "module",
   "description": "Private, optional cloud-synced rolling five-session options swing risk calculator",

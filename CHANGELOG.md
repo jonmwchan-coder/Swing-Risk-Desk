@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.63.0 — Quick Size Check active bids
+
+Click the expanded contract banner to capture the current Buy Premium as an active bid. Collapsed ideas show the contract and yellow bid pill on the right. The portfolio picker displays a circled count. The fixed idea-cap callout stays visible while the full-card outline is removed.
+
 ## v3.62.2 — 0DTE dashboard order
 
 Open intraday positions precede Quick size check, then attempts/reconciliation, in DOM and visual order at every width. Swing layout and risk logic unchanged. Authorized for release after regression checks. Baseline v3.62.1 main 1e2340200bb7a487355258ab1e312574f63e2f77 / dpl_GjhdvtYZuzsiuJFg7EVpGwCbiWFD.

@@ -189,6 +189,22 @@ try{
   assert.equal(await evaluate(`(()=>{const c=document.querySelector('.draft-idea.is-expanded'),t=c.querySelector('.draft-toggle'),i=c.querySelector('.draft-ticker'),n=c.querySelector('.draft-idea-name'),x=c.querySelector('.draft-remove');const tr=t.getBoundingClientRect(),ir=i.getBoundingClientRect(),xr=x.getBoundingClientRect();return t.textContent==='−'&&t.getAttribute('aria-expanded')==='true'&&tr.right<=ir.left&&xr.left>tr.right&&Math.abs(tr.top-xr.top)<2&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(i).fontSize)&&xr.right<=c.getBoundingClientRect().right})()`),true,'separate left collapse and upper-right delete controls at '+width);
 
  }
+ // A bid snapshots the premium and stays visible until manually cleared.
+ await evaluate('(()=>{const c=document.querySelector(".draft-idea.is-expanded"),p=c.querySelector("[name=price]");for(const [name,value] of [["ticker","TSLA"],["expiry","2099-12-31"],["strike","390"]]){const input=c.querySelector("input[name="+name+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}p.value="5.20";p.dispatchEvent(new Event("input",{bubbles:true}));c.querySelector(".draft-bid-toggle").click();p.value="6.25";p.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"true");
+ assert.equal(await evaluate('document.querySelector(".draft-bid-pill").textContent'),"Bid 5.20");
+ assert.equal(await evaluate('Array.from(document.querySelector("#accountSelect").options).filter(o=>o.textContent.endsWith("①")).length'),1);
+ await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  const layout=await evaluate(`(()=>{const c=document.querySelector('.draft-idea'),i=c.querySelector('.draft-identity').getBoundingClientRect(),b=c.querySelector('.draft-bid-pill').getBoundingClientRect();return {rightGap:i.right-b.right,leftGap:b.left-i.left,width:innerWidth}})()`);
+  assert.ok(Math.abs(layout.rightGap)<2&&layout.leftGap>=0,'collapsed bid ends at the right edge at '+width+' '+JSON.stringify(layout));
+ }
+ await loadPage('Page.reload',{ignoreCache:true});
+ await until('document.querySelector(".draft-bid-pill")?.textContent==="Bid 5.20"');
+ await evaluate('document.querySelector(".draft-idea .draft-toggle").click();document.querySelector(".draft-bid-toggle").click();true');
+ assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"false");
+ assert.equal(await evaluate('document.querySelector("#accountSelect").selectedOptions[0].textContent.endsWith("①")'),false);
  // Draft management stays on the local board; none of these actions records a trade.
  assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
  assert.ok(await evaluate('document.querySelector("[data-action=add-plan-idea]").getBoundingClientRect().height>=44'));

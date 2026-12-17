@@ -686,8 +686,6 @@ html,body{max-width:100%}
 }
 .planner-cap-offenders button span{font-weight:500;text-decoration:underline;text-underline-offset:3px;margin-left:6px}
 .planner-cap-offenders button:hover{background:#634735;border-color:#e1b888}
-.draft-idea.is-over-idea-cap{border-color:#bd9165;box-shadow:inset 3px 0 0 #dfa56b,0 0 0 1px #b98a5a36}
-.draft-idea.is-over-idea-cap.is-active{border-color:#b9a578;box-shadow:inset 3px 0 0 #79d5b6,0 0 0 1px #b98a5a8c}
 .draft-cap-alert{
  display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap;
  padding:8px 10px;margin:10px 0 4px;border:1px solid #a98258;border-radius:8px;background:#392b267d
@@ -1240,4 +1238,25 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  .compact-risk strong{font-size:10px}
  .compact-risk-number .hero-available-cad{font-size:13px}
  .compact-risk-number .hero-ceiling-cad{font-size:9px}
+}
+
+/* Bid markers share the contract row and leave the idea's risk styling independent. */
+.draft-contract-group{display:flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;flex-wrap:wrap}
+.draft-idea.is-collapsed .draft-contract-group{margin-left:auto;justify-content:flex-end}
+.draft-idea.is-collapsed:not(.is-active) .draft-identity{flex-wrap:nowrap}
+.draft-idea.is-collapsed:not(.is-active) .draft-idea-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.draft-idea.is-collapsed:not(.is-active) .draft-contract-group{flex:none}
+@media(max-width:480px){
+ .draft-idea.is-collapsed:not(.is-active) .draft-identity{flex-wrap:wrap}
+ .draft-idea.is-collapsed:not(.is-active) .draft-contract-group{flex:1 0 100%}
+ .draft-idea.is-collapsed:not(.is-active) .draft-idea-name{flex:1}
+}
+.draft-contract-hero [data-idea-contract]{display:inline-flex;align-items:center;flex-wrap:wrap;gap:inherit}
+.draft-bid-toggle{min-height:36px}
+.draft-bid-toggle small{color:#afd0cc;font-size:10px;font-weight:700}
+.draft-bid-pill,.draft-bid-toggle[aria-pressed="true"]{border:1px solid #bba04b;background:#4f421c;color:#ffdf78}
+.draft-bid-toggle[aria-pressed="true"] :is(.draft-contract-expiry,.draft-contract-strike,.draft-contract-separator){color:inherit}
+.draft-bid-pill{border-radius:999px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap}
+@media(max-width:690px){
+ .draft-bid-toggle{min-height:44px}
 }

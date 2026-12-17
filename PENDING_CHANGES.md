@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.63.0 — Quick Size Check active bids
+
+Production release authorized for the Quick Size Check bid marker and fixed idea-cap styling. Rollback baseline is v3.62.2 at Vercel deployment `dpl_JBt9tRWpPE9GJi9zHk4ZKXeNBVFW`. GitHub Actions and the Vercel production alias track verification and deployment.
+
 ## v3.62.2 — 0DTE dashboard order
 
 Open intraday positions precede Quick size check, then attempts/reconciliation, in DOM and visual order at every width. Swing layout and risk logic unchanged. Authorized for release after regression checks. Baseline v3.62.1 main 1e2340200bb7a487355258ab1e312574f63e2f77 / dpl_GjhdvtYZuzsiuJFg7EVpGwCbiWFD.
