@@ -23,7 +23,7 @@
   </header>
 
   <section class="context-bar" aria-label="Portfolio and date">
-    <label class="context-field"><span>PORTFOLIO</span><select id="accountSelect" aria-label="Portfolio"><option>Sample Swing Account</option></select></label>
+    <div class="context-field"><span id="portfolioLabel">PORTFOLIO</span><select id="accountSelect" aria-labelledby="portfolioLabel"><option>Sample Swing Account</option></select><details id="portfolioFallback" hidden><summary id="portfolioFallbackTrigger"></summary><div id="portfolioFallbackOptions" aria-label="Portfolios"></div></details></div>
     <label class="context-field date-field"><span>AS OF (EASTERN)</span><input id="asOfDate" type="date" aria-label="As of date"></label>
     <button class="btn btn-subtle btn-today" data-action="today" type="button">Today</button>
     <div class="calendar-caption"><span class="calendar-indicator"></span><span id="asOfCaption">NYSE sessions / US equity options</span></div>
