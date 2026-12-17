@@ -1276,3 +1276,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  #accountSelect option:checked .portfolio-option-name{color:#aaf2d1}
  #accountSelect option .portfolio-bid-count{background:white;color:#10232d}
 }
+
+.planner-summary-active-bids :is(span,strong){color:#ffdf78}
+
+.planner-summary-chip strong{font-size:16px}

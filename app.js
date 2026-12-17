@@ -342,12 +342,27 @@ function confirmRiskCloudSave(label,accountId,check=()=>true){
  })();
 }
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
+function activeBidTotals(accountId,day=today()){
+ let count=0,premiumUsd=0;
+ for(const idea of plannerDrafts[accountId]||[]){
+  const premium=activeBidPremium(idea);
+  if(premium===null||idea.expiry<day)continue;
+  const quantity=idea.activeBid.quantity??Number(idea.qty);
+  count++;
+  if(Number.isSafeInteger(quantity)&&quantity>0)premiumUsd+=premium*quantity*100;
+ }
+ return {count,premiumUsd};
+}
 function renderPortfolioOptions(selectedId){
  const day=today();
+ const totals=activeBidTotals(selectedId,day);
+ const summaryCount=$('plannerActiveBidCount'),summaryPremium=$('plannerActiveBidPremium');
+ if(summaryCount)summaryCount.textContent=String(totals.count);
+ if(summaryPremium)summaryPremium.textContent=cad(totals.premiumUsd*account().fx);
  const styled=globalThis.CSS?.supports('appearance','base-select');
  const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
  $('accountSelect').innerHTML=trigger+state.accounts.map(a=>{
-  const count=(plannerDrafts[a.id]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
+  const count=activeBidTotals(a.id,day).count;
   const badge=count?(styled?`<span class="portfolio-bid-count" aria-hidden="true">${count}</span>`:' '+String.fromCodePoint(0x245f+count)):'';
   const name=styled?`<span class="portfolio-option-name">${esc(a.name)}</span>`:esc(a.name);
   return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${name}${badge}</option>`;
@@ -1223,8 +1238,9 @@ function updatePlannerMetrics(m){
  if(strip){
   const status=result.overBudget?'OVER BUDGET':!result.complete?'INCOMPLETE':result.overIdeaCap?'CAP REVIEW':'FITS';
   strip.dataset.status=result.overBudget?'danger':!result.complete||result.overIdeaCap?'warning':'good';
-  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',usdWithCad(result.plannedDebitUsd,m.account.fx)],['RISK USED',cadWithUsd(result.plannedReserveCad,m.account.fx)],['RISK LEFT',cadWithUsd(result.remainingCad,m.account.fx)],['STATUS',status],['PREMIUMS',usdWithCad(result.plannedPremiumUsd,m.account.fx)],['FEES',usdWithCad(result.plannedBuyFeesUsd,m.account.fx)]];
-  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index>4?'planner-summary-secondary':''}"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  const bids=activeBidTotals(m.account.id);
+  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',cad(result.plannedDebitUsd*m.account.fx)],['RISK USED',cad(result.plannedReserveCad)],['RISK LEFT',cad(result.remainingCad)],['STATUS',status],['TOTAL PREMIUMS BIDS',cad(bids.premiumUsd*m.account.fx)],['ACTIVE BIDS',String(bids.count)]];
+  strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index===6?'planner-summary-active-bids':index===5?'planner-summary-secondary':''}"><span>${label}</span><strong${index===6?' id="plannerActiveBidCount"':index===5?' id="plannerActiveBidPremium"':''}>${value}</strong></div>`).join('');
  }
  $('planIdeaCount').textContent=`${result.total} of ${MAX_PLAN_IDEAS} drafts · ${result.priced} priced`;
  plannerSavedStatus();
@@ -2442,7 +2458,11 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
    if(!contractKey||idea.expiry<today()||!Number.isFinite(premium)||premium<0.01){
     showToast('Select a current contract and enter a valid Buy Premium first.');break;
    }
-   idea.activeBid={contractKey,premium};
+   const quantity=Number(idea.qty);
+   if(!Number.isSafeInteger(quantity)||quantity<1){
+    showToast('Enter the bid quantity in Additional Qty first.');break;
+   }
+   idea.activeBid={contractKey,premium,quantity};
   }
   persistPlannerDrafts();
   if(!plannerStorageHealthy){

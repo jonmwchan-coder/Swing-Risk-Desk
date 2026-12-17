@@ -63,11 +63,13 @@ test('multi-entry summary separates USD premiums, USD fees, total USD cash, and 
  assert.equal(storage.get('swing-risk-desk:data:v1'),original,'planning views never write trade records');
 });
 
-test('sticky summary reflects exact dual-currency portfolio totals without a ledger write',()=>{
+test('sticky summary reflects exact CAD portfolio totals without a ledger write',()=>{
  const strip=getElementById('plannerSummaryStrip').innerHTML;
- assert.match(strip,/<span>TOTAL CASH<\/span><strong><span class="pos-usd">USD \$352\.31<\/span> <span class="pos-cad">\(CAD \$493\.23\)<\/span>/);
- assert.match(strip,/<span>RISK USED<\/span><strong><span class="pos-usd">USD \$250\.00<\/span> <span class="pos-cad">\(CAD \$350\.00\)<\/span>/);
- assert.match(strip,/<span>RISK LEFT<\/span><strong><span class="pos-usd">USD \$178\.57<\/span> <span class="pos-cad">\(CAD \$250\.00\)<\/span>/);
+ assert.match(strip,/<span>TOTAL CASH<\/span><strong>CAD \$493\.23<\/strong>/);
+ assert.match(strip,/<span>RISK USED<\/span><strong>CAD \$350\.00<\/strong>/);
+ assert.match(strip,/<span>RISK LEFT<\/span><strong>CAD \$250\.00<\/strong>/);
+ assert.match(strip,/<span>TOTAL PREMIUMS BIDS<\/span><strong id="plannerActiveBidPremium">CAD \$0\.00<\/strong>/);
+ assert.doesNotMatch(strip,/USD/);
  assert.match(strip,/<span>STATUS<\/span><strong>CAP REVIEW<\/strong>/);
  assert.equal(storage.get('swing-risk-desk:data:v1'),original);
 });
