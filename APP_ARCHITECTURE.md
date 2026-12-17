@@ -2,7 +2,7 @@
 
 ## v3.63.0 — Quick Size Check active bids
 
-Quick Size Check stores an optional active bid with the device-local planner draft, keyed to ticker, expiration, strike and side. It stores the Buy Premium at activation. Portfolio counts derive from matching, unexpired drafts. This metadata never enters the ledger, sizing engine or Supabase sync.
+Quick Size Check keeps a local planner board for offline edits. Signed-in browsers reconcile active ideas, saved ideas, and bid markers against a separate owner-scoped Supabase board using revision-checked saves. The first nonempty board initializes cloud storage. A browser with an empty board waits for the source device and cannot replace it. The last shared board lets browsers reconcile independent edits and propagate deletions. Concurrent edits to the same idea pause sync with both versions retained. Planner sync never updates the trade ledger or reserves risk.
 
 ## v3.62.0 — sticky workspace navigation
 
@@ -142,7 +142,7 @@ Swing risk uses the configured trading-session window (default five), including 
 ## Storage and ownership
 
 - Local ledger key: `swing-risk-desk:data:v1`; recovery IndexedDB: `swing-risk-desk-recovery-v1`. Preserve accounts, positions, adjustments, closed sessions, broker inbox/import log, conflicts, archive, revision metadata and unknown compatible fields.
-- Draft/saved-idea board: `swing-risk-desk:planning-board:v3`, with older v2 retained as migration/recovery evidence. This is local draft state, outside ordinary ledger cloud sync. Complete backup coverage must explicitly include it and relevant device-local preferences/recovery state.
+- Draft/saved-idea board: `swing-risk-desk:planning-board:v3`, with older v2 retained as migration/recovery evidence. This is the offline draft board, with independent owner-scoped cloud sync outside the trade ledger. Ledger backups exclude the planner board and device-local preferences.
 - Cloud Supabase project: `qgfahvkcbdqfmjbpxgec`. `desk_snapshots` and `desk_snapshot_history` use existing revision/history protections. Cloud is the merge base; combine stable-ID additions and preserve stronger verified evidence, session freezes and lockouts. Do not equate a local technical revision with cloud recency.
 - Market State remains on its separate `lcmyjxalriloybgbiwpx` database and owns append-only source planning/journal/candle records. Only eligible, explicitly linked Options/0DTE accounts use the bridge. Desk owns financial ledger, reserves, exits and lockouts; account names alone are not authorization.
 - Journal archive is visibility-only. Explicit erroneous provisional-entry return requires source/receipt/mapping/ledger consistency, no protected verified fill/exit or unresolved broker evidence, and an atomic acknowledged Desk transition retaining full audit lineage. Restore does not automatically resubmit. SQL history protection must also defeat generic delete/remove and stale archive tombstones.

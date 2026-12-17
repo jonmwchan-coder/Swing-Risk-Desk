@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.64.0 — cross-device Quick Size Check
+
+Sync active ideas, saved ideas and active-bid markers between signed-in browsers. Planner updates use a separate Supabase board and leave the ledger and risk calculations unchanged. Migration and production deployment are pending.
+
 ## v3.63.1 — Quick Size Check summary and bid display
 
 - Show Total Ideas Cost, Risk Used, Risk Left and Active Bids Total in CAD. Keep the yellow Active Bids count separate from the yellow CAD total. The bid total uses captured premiums and quantities before fees. Older markers use the idea's current quantity.

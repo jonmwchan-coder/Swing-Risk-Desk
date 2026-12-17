@@ -1,5 +1,9 @@
 # Pending changes
 
+## Cross-device Quick Size Check sync
+
+Active ideas, saved ideas and manual bid markers share an authenticated planner board independently of the ledger. Apply `supabase/2026-12-17-planner-board-sync.sql` before releasing the frontend. Verify owner isolation and revision conflicts in a disposable database before production. The first nonempty signed-in device initializes the board. An empty iPad never uploads over a desktop board.
+
 ## Quick Size Check summary and bid display
 
 PRs #64–#67 are in production. The v3.63.1 version update is tracked in the changelog and release pull request.
