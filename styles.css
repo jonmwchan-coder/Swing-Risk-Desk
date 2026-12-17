@@ -1277,7 +1277,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  #accountSelect option .portfolio-bid-count{background:white;color:#10232d}
 }
 
-.planner-summary-active-bids :is(span,strong){color:#ffdf78}
+:is(.planner-summary-active-bids,.planner-summary-secondary) :is(span,strong){color:#ffdf78}
 
 .planner-summary-chip strong{font-size:clamp(12px,1.35vw,16px);line-height:1.2}
 .planner-summary-chip .planner-currency{font-size:.68em;font-weight:700;color:inherit}

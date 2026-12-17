@@ -65,7 +65,7 @@ test('multi-entry summary separates USD premiums, USD fees, total USD cash, and 
 
 test('sticky summary reflects exact CAD portfolio totals without a ledger write',()=>{
  const strip=getElementById('plannerSummaryStrip').innerHTML;
- assert.match(strip,/<span>TOTAL CASH<\/span><strong><small class="planner-currency">CAD<\/small> \$493\.23<\/strong>/);
+ assert.match(strip,/<span>TOTAL IDEAS COST<\/span><strong><small class="planner-currency">CAD<\/small> \$493\.23<\/strong>/);
  assert.match(strip,/<span>RISK USED<\/span><strong><small class="planner-currency">CAD<\/small> \$350\.00<\/strong>/);
  assert.match(strip,/<span>RISK LEFT<\/span><strong><small class="planner-currency">CAD<\/small> \$250\.00<\/strong>/);
  assert.match(strip,/<span>TOTAL PREMIUMS BIDS<\/span><strong id="plannerActiveBidPremium"><small class="planner-currency">CAD<\/small> \$0\.00<\/strong>/);
