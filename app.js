@@ -344,10 +344,13 @@ function confirmRiskCloudSave(label,accountId,check=()=>true){
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
 function renderPortfolioOptions(selectedId){
  const day=today();
- $('accountSelect').innerHTML=state.accounts.map(a=>{
+ const styled=globalThis.CSS?.supports('appearance','base-select');
+ const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
+ $('accountSelect').innerHTML=trigger+state.accounts.map(a=>{
   const count=(plannerDrafts[a.id]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
-  const badge=count?String.fromCodePoint(0x245f+count):'';
-  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${esc(a.name)}${count?' '+badge:''}</option>`;
+  const badge=count?(styled?`<span class="portfolio-bid-count" aria-hidden="true">${count}</span>`:' '+String.fromCodePoint(0x245f+count)):'';
+  const name=styled?`<span class="portfolio-option-name">${esc(a.name)}</span>`:esc(a.name);
+  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${name}${badge}</option>`;
  }).join('');
 }
 function render(){const a=account();if(!a)return;
@@ -1131,7 +1134,7 @@ function renderPlanner(m){
   return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}">
     <div class="draft-head"><button type="button" class="draft-toggle" data-action="toggle-plan-details" data-plan-id="${esc(idea.id)}" aria-expanded="${active}" aria-label="${active?'Collapse':'Expand'} ${esc(symbol)} ${esc(name)}" title="${active?'Collapse idea':'Expand idea'}">${active?'−':'+'}</button><div class="draft-identity"><strong class="draft-ticker" data-idea-ticker>${esc(symbol)}</strong><span class="draft-idea-name" data-idea-name>${esc(name)}</span><div class="draft-contract-group">${bidContractMarkup(idea,editing)}</div><span data-listing-badge class="draft-listing-indicator">${listingBadge(idea)}</span></div>
       <div class="draft-actions"><button type="button" class="draft-preview-btn" data-action="analyze-idea" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='analyze'}">${selectedPreviewId===idea.id&&optionPanelMode==='analyze'?'Hide %':'Analyze %'}</button><button type="button" class="draft-chain-btn" data-action="view-option-chain" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='chain'}" title="Compare call and put volume, open interest and indicative quotes for this expiration">${selectedPreviewId===idea.id&&optionPanelMode==='chain'?'Hide chain':'View chain'}</button><button type="button" class="draft-edit-btn" data-action="copy-planner-idea" data-plan-id="${esc(idea.id)}" title="Copy only this idea to another portfolio" ${state.accounts.length<2||isEmptyPlannerPlaceholder(idea)?'disabled':''}>Copy to portfolio…</button><button type="button" class="draft-edit-btn draft-park-btn" data-action="park-plan-idea" data-plan-id="${esc(idea.id)}" title="Save the idea and all its targets for later" ${isEmptyPlannerPlaceholder(idea)?'disabled':''}>Save for later</button><button type="button" class="draft-record" data-action="plan-to-position" data-plan-id="${esc(idea.id)}" ${riskRow?.valid&&riskRow.qty>0&&draftContract(idea)?'':'disabled'}>${riskRow?.existingQty?'Record add':'Record'}</button></div><button type="button" class="draft-remove" data-action="remove-plan-idea" data-plan-id="${esc(idea.id)}" title="Delete idea" aria-label="Delete ${esc(symbol)} ${esc(name)}">×</button></div>
-    <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
+    <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-field" data-idea-stressed-loss></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
     ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
@@ -1163,6 +1166,11 @@ function updatePlannerMetrics(m){
    updateDraftQuoteButton(card,idea);
    if(lossInput)lossInput.placeholder=r.positionId&&r.plannedLossPct!=null?String(r.plannedLossPct):'Not set';
    const lossLabel=card?.querySelector('[data-idea-loss]');if(lossLabel){lossLabel.hidden=!r.valid||r.plannedLossPct==null;lossLabel.innerHTML=r.valid&&r.plannedLossPct!=null?`Planned loss ${Math.round(r.plannedLossPct)}% · ${usdWithCad(r.plannedLossUsd,m.account.fx)}`:'';}
+   const stressedLoss=card?.querySelector('[data-idea-stressed-loss]');
+   if(stressedLoss){
+    stressedLoss.hidden=!r.valid;
+    stressedLoss.innerHTML=r.valid?`Stressed loss ${m.account.mode==='strict'?100:r.stress}% · ${usdWithCad(r.totalReserveCad/m.account.fx,m.account.fx)}`:'';
+   }
    if(held)held.textContent=r.existingQty?`${r.existingQty} held${r.valid?` / ${r.existingQty+r.qty} planned ·`:' ·'}`:'';
    if(record){record.disabled=!r.valid||!r.qty||!draftContract(idea);record.textContent=r.existingQty?'Record add':'Record';}
    const meta=sizing.get(idea.id);

@@ -183,6 +183,7 @@ try{
  await evaluate('(()=>{const c=document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct])");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
  assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").readOnly'),true);
  assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").value'),"50");
+ assert.match(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-compact-line")).justifyContent'),/^(flex|flow)-end$/);
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await contractRow("#quickPlanner [data-draft-id]:has([name=plannedLossPct])","listedExpiry",width);
@@ -192,8 +193,12 @@ try{
  // A bid snapshots the premium and stays visible until manually cleared.
  await evaluate('(()=>{const c=document.querySelector(".draft-idea.is-expanded"),p=c.querySelector("[name=price]");for(const [name,value] of [["ticker","TSLA"],["expiry","2099-12-31"],["strike","390"]]){const input=c.querySelector("input[name="+name+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}p.value="5.20";p.dispatchEvent(new Event("input",{bubbles:true}));c.querySelector(".draft-bid-toggle").click();p.value="6.25";p.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
  assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"true");
+ assert.match(await evaluate('document.querySelector(".draft-idea.is-expanded [data-idea-stressed-loss]").textContent'),/^Stressed loss 50% · USD .*CAD /);
+
  assert.equal(await evaluate('document.querySelector(".draft-bid-pill").textContent'),"Bid 5.20");
- assert.equal(await evaluate('Array.from(document.querySelector("#accountSelect").options).filter(o=>o.textContent.endsWith("①")).length'),1);
+ assert.equal(await evaluate('document.querySelectorAll("#accountSelect option .portfolio-bid-count").length'),1);
+ assert.equal(await evaluate('document.querySelector("#accountSelect selectedcontent .portfolio-bid-count").textContent'),"1");
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
@@ -204,7 +209,7 @@ try{
  await until('document.querySelector(".draft-bid-pill")?.textContent==="Bid 5.20"');
  await evaluate('document.querySelector(".draft-idea .draft-toggle").click();document.querySelector(".draft-bid-toggle").click();true');
  assert.equal(await evaluate('document.querySelector(".draft-bid-toggle").getAttribute("aria-pressed")'),"false");
- assert.equal(await evaluate('document.querySelector("#accountSelect").selectedOptions[0].textContent.endsWith("①")'),false);
+ assert.equal(await evaluate('!!document.querySelector("#accountSelect selectedcontent .portfolio-bid-count")'),false);
  // Draft management stays on the local board; none of these actions records a trade.
  assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
  assert.ok(await evaluate('document.querySelector("[data-action=add-plan-idea]").getBoundingClientRect().height>=44'));

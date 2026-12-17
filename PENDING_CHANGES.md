@@ -1,5 +1,9 @@
 # Pending changes
 
+## Bid badge styling
+
+Pending production approval. Right-align the idea summary and show stressed loss beside planned loss using the same combined exposure basis. Right-align solid teal bid counts in the portfolio trigger and white counts in the open picker. Active bid ideas show a yellow ticker in both layouts. Browsers without customizable select support retain the native circled count.
+
 ## v3.63.0 — Quick Size Check active bids
 
 Production release authorized for the Quick Size Check bid marker and fixed idea-cap styling. Rollback baseline is v3.62.2 at Vercel deployment `dpl_JBt9tRWpPE9GJi9zHk4ZKXeNBVFW`. GitHub Actions and the Vercel production alias track verification and deployment.

@@ -480,11 +480,11 @@ html,body{max-width:100%}
 .draft-actions button{min-height:32px}
 .draft-edit-btn{border:1px solid #496974;border-radius:8px;background:#1a3946;color:#daf1ee;padding:5px 11px;font-weight:770;font-size:11px}
 .draft-edit-btn[aria-expanded="true"]{background:#205c4d;color:#d3f9e7;border-color:#60ae91}
-.draft-compact-line{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:#95b1bb}
+.draft-compact-line{display:flex;align-items:center;justify-content:flex-end;text-align:right;gap:7px 13px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:#95b1bb}
 .draft-mini-field{white-space:nowrap}
 .draft-mini-field strong{color:#e9f5f1;font-variant-numeric:tabular-nums;margin-left:3px}
 .draft-mini-field small{font-size:9px;color:#8aa7b2}
-.draft-mini-quote{margin-left:auto;font-size:10px;color:#a2c8d9;min-width:0;overflow-wrap:anywhere}
+.draft-mini-quote{flex-basis:100%;font-size:10px;color:#a2c8d9;min-width:0;overflow-wrap:anywhere}
 .draft-mini-quote[data-tone="indicative"]{color:#a6e6cb}
 .draft-mini-quote[data-tone="warning"]{color:#f3b6a0}
 .draft-mini-quote[data-tone="manual"]{color:#e7ca92}
@@ -1259,4 +1259,20 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .draft-bid-pill{border-radius:999px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap}
 @media(max-width:690px){
  .draft-bid-toggle{min-height:44px}
+}
+
+.draft-idea:has(.draft-bid-pill) .draft-ticker{color:#ffdf78}
+@supports (appearance:base-select){
+ #accountSelect,#accountSelect::picker(select){appearance:base-select}
+ #accountSelect{align-items:center;gap:8px}
+ #accountSelect>button{flex:1;min-width:0;color:inherit;font:inherit}
+ #accountSelect selectedcontent,#accountSelect option{display:flex;align-items:center;gap:10px;min-width:0;width:100%}
+ #accountSelect .portfolio-option-name{margin:0;font:inherit;letter-spacing:normal;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #accountSelect .portfolio-bid-count{display:grid;place-items:center;flex:none;margin:0 0 0 auto;width:20px;height:20px;border-radius:50%;background:#087f79;color:white;font-size:11px;font-weight:800;letter-spacing:0}
+ #accountSelect::picker(select){background:#10232d;color:#e6f4f5;border:1px solid #42636b;border-radius:9px;margin-top:4px;padding:4px}
+ #accountSelect option{padding:7px 10px;min-height:37px}
+ #accountSelect option:hover,#accountSelect option:focus-visible{background:#23464f}
+ #accountSelect option::checkmark{display:none}
+ #accountSelect option:checked .portfolio-option-name{color:#aaf2d1}
+ #accountSelect option .portfolio-bid-count{background:white;color:#10232d}
 }
