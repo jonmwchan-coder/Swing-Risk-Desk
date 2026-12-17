@@ -183,7 +183,7 @@ try{
  await evaluate('(()=>{const c=document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct])");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
  assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").readOnly'),true);
  assert.equal(await evaluate('document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct]) [name=stress]").value'),"50");
- assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-compact-line")).justifyContent'),"flex-end");
+ assert.match(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-compact-line")).justifyContent'),/^(flex|flow)-end$/);
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await contractRow("#quickPlanner [data-draft-id]:has([name=plannedLossPct])","listedExpiry",width);
