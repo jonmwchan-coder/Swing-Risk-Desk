@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.62.1 — calculator navigation order
+
+Preserve Quick size check immediately before Capacity outlook in the shared navigation DOM, even on account-mode refresh; 0DTE continues to hide Capacity outlook. Renew shell cache and add actual rendered-order tests at desktop (expanded/collapsed), tablet (expanded/collapsed), and phone widths. No icons, styling, calculations, backend or trade data changed.
+
+
 ## v3.62.0 — workspace navigation and compact risk summary
 
 Single sticky, content-width navigation rail replaces the top tabs, with per-viewport collapse preferences, dashboard section links and mobile bottom dock. Compact sticky risk banner reuses the original dashboard metrics, donut and warning states (including intraday preview/lockout). The Quick Size Check summary sticks below the measured banner. No calculation, brokerage, database or authentication changes. Release authorization received Dec 16 ET; candidate verification required.
