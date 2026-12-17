@@ -13,7 +13,7 @@ import {buildSingleTradeHandoff,singleTradeExportFilename,TRADE_HANDOFF_SCHEMA} 
 import {emptyPreview,normalizePreview,projectOptionReturns,buildOCCSymbol,MAX_PREVIEW_DATES,MAX_PREVIEW_TARGETS,easternClockMs,easternCloseMs,sessionCloseLabel,intradayTiming,intradayMinutes,parseIntradayMinutes,parseExpiryDayTimes,expiryDayTimeSelection,scenarioProjectionGroups,sortScenarioRows,sortScenarioTargets,availablePreviewDate,previewDateIssue} from './lib/option-preview.mjs';
 import {nextSession} from './lib/calendar.mjs';
 import {captureDraftAnalysis,positionAnalysisEvents,currentAnalysisBasis,workingAnalysisPreview,appendAnalysisRevision,modelPositionAnalysis} from './lib/position-analysis.mjs';
-import {draftContract,draftContractKey,normalizeTicker,sortPlanIdeas,PLAN_SORT_MODES} from './lib/planner-contract.mjs';
+import {activeBidPremium,draftContract,draftContractKey,normalizeTicker,sortPlanIdeas,PLAN_SORT_MODES} from './lib/planner-contract.mjs';
 import {expirationLookupKey,normalizeListedDates,expirationListingStatus,nearestListedExpirations,regularExpirationKind} from './lib/expiry-listings.mjs';
 import {renderChainPanel} from './lib/chain-view.mjs';
 import {copyPlannerIdea,isEmptyPlannerPlaceholder,isUneditedTickerScenario,tickerScenarioKey,hydrateTickerScenario,broadcastTickerScenario,visibleTickerDates,parkPlannerIdea,restorePlannerIdea,deleteSavedPlannerIdea,applyDraftMarketQuote,markDraftQuoteFailed,seedDraftFromChainQuote} from './lib/planner-workflows.mjs';
@@ -342,8 +342,16 @@ function confirmRiskCloudSave(label,accountId,check=()=>true){
  })();
 }
 function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
+function renderPortfolioOptions(selectedId){
+ const day=today();
+ $('accountSelect').innerHTML=state.accounts.map(a=>{
+  const count=(plannerDrafts[a.id]||[]).filter(idea=>idea.expiry>=day&&activeBidPremium(idea)!==null).length;
+  const badge=count?String.fromCodePoint(0x245f+count):'';
+  return `<option value="${esc(a.id)}" ${a.id===selectedId?'selected':''} ${count?`aria-label="${esc(a.name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${esc(a.name)}${count?' '+badge:''}</option>`;
+ }).join('');
+}
 function render(){const a=account();if(!a)return;
-  $('accountSelect').innerHTML=state.accounts.map(x=>`<option value="${esc(x.id)}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('');
+  renderPortfolioOptions(a.id);
   const day=asOf();
   $('asOfDate').value=day;
   const m=calculateAccount(state,a.id,day);
@@ -1087,7 +1095,15 @@ function compactContractMarkup(idea){
   '<span class="draft-contract-separator" aria-hidden="true">·</span>'+
   '<strong class="draft-contract-piece draft-contract-strike'+(c.hasStrike?'':' is-missing')+'">'+esc(c.strike)+'</strong>';
 }
+function bidContractMarkup(idea,editing){
+ const bid=idea.expiry>=today()?activeBidPremium(idea):null;
+ const badge=bid===null?'':`<span class="draft-bid-pill" title="Active bid · USD per share">Bid ${bid.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4})}</span>`;
+ const contract=`<span data-idea-contract>${compactContractMarkup(idea)}</span>`;
+ if(!editing)return `<span class="draft-contract-hero">${contract}</span>${badge}`;
+ return `<button type="button" class="draft-contract-hero draft-bid-toggle" data-action="toggle-idea-bid" data-plan-id="${esc(idea.id)}" aria-pressed="${bid!==null}" title="${bid===null?'Save the current Buy Premium as an active bid':'Clear this active bid'}">${contract}${badge||'<small>Mark bid active</small>'}</button>`;
+}
 function renderPlanner(m){
+ renderPortfolioOptions(m.account.id);
  const ideas=plannerIdeas(m.account.id);
  if($('planSortSelect'))$('planSortSelect').value=planSortMode;
  let changed=false;
@@ -1113,7 +1129,7 @@ function renderPlanner(m){
   const quote=busy?'Fetching quote…':idea.quoteStatus==='unavailable'?'Quote unavailable · verify planned premium':idea.priceManual?`Manual premium${mid!=='—'?' · Mid '+mid:''}`:idea.quoteStatus==='indicative'?`Indicative mid ${mid}`:idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'Saved indicative quote · refresh':'Quote not loaded';
   const quoteTone=busy?'loading':idea.quoteStatus==='unavailable'?'warning':idea.priceManual?'manual':idea.quoteStatus==='indicative'?'indicative':idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'warning':'empty';
   return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}">
-    <div class="draft-head"><button type="button" class="draft-toggle" data-action="toggle-plan-details" data-plan-id="${esc(idea.id)}" aria-expanded="${active}" aria-label="${active?'Collapse':'Expand'} ${esc(symbol)} ${esc(name)}" title="${active?'Collapse idea':'Expand idea'}">${active?'−':'+'}</button><div class="draft-identity"><strong class="draft-ticker" data-idea-ticker>${esc(symbol)}</strong><span class="draft-idea-name" data-idea-name>${esc(name)}</span><span class="draft-contract-hero" data-idea-contract aria-label="Selected expiration and strike">${compactContractMarkup(idea)}</span><span data-listing-badge class="draft-listing-indicator">${listingBadge(idea)}</span></div>
+    <div class="draft-head"><button type="button" class="draft-toggle" data-action="toggle-plan-details" data-plan-id="${esc(idea.id)}" aria-expanded="${active}" aria-label="${active?'Collapse':'Expand'} ${esc(symbol)} ${esc(name)}" title="${active?'Collapse idea':'Expand idea'}">${active?'−':'+'}</button><div class="draft-identity"><strong class="draft-ticker" data-idea-ticker>${esc(symbol)}</strong><span class="draft-idea-name" data-idea-name>${esc(name)}</span><div class="draft-contract-group">${bidContractMarkup(idea,editing)}</div><span data-listing-badge class="draft-listing-indicator">${listingBadge(idea)}</span></div>
       <div class="draft-actions"><button type="button" class="draft-preview-btn" data-action="analyze-idea" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='analyze'}">${selectedPreviewId===idea.id&&optionPanelMode==='analyze'?'Hide %':'Analyze %'}</button><button type="button" class="draft-chain-btn" data-action="view-option-chain" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='chain'}" title="Compare call and put volume, open interest and indicative quotes for this expiration">${selectedPreviewId===idea.id&&optionPanelMode==='chain'?'Hide chain':'View chain'}</button><button type="button" class="draft-edit-btn" data-action="copy-planner-idea" data-plan-id="${esc(idea.id)}" title="Copy only this idea to another portfolio" ${state.accounts.length<2||isEmptyPlannerPlaceholder(idea)?'disabled':''}>Copy to portfolio…</button><button type="button" class="draft-edit-btn draft-park-btn" data-action="park-plan-idea" data-plan-id="${esc(idea.id)}" title="Save the idea and all its targets for later" ${isEmptyPlannerPlaceholder(idea)?'disabled':''}>Save for later</button><button type="button" class="draft-record" data-action="plan-to-position" data-plan-id="${esc(idea.id)}" ${riskRow?.valid&&riskRow.qty>0&&draftContract(idea)?'':'disabled'}>${riskRow?.existingQty?'Record add':'Record'}</button></div><button type="button" class="draft-remove" data-action="remove-plan-idea" data-plan-id="${esc(idea.id)}" title="Delete idea" aria-label="Delete ${esc(symbol)} ${esc(name)}">×</button></div>
     <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
@@ -1333,6 +1349,10 @@ function pickChainContract(el){
   const p=ensurePreview(idea),fresh=emptyPreview(today(),state.customClosed||[]);
   p.targets=fresh.targets;p.dates=fresh.dates;p.tickerLinked=true;
   p.tickerLinkEstablished=false;p.tickerPlanEditedAt='';
+ }
+ if(idea.activeBid){
+  delete idea.activeBid;
+  showToast('Bid marker cleared because the contract changed.');
  }
  idea.strike=String(strike);idea.optionType=side;
  const p=ensurePreview(idea);
@@ -2386,7 +2406,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'add-plan-idea':{const ideas=plannerIdeas();if(ideas.length>=MAX_PLAN_IDEAS){showToast(`Maximum ${MAX_PLAN_IDEAS} draft ideas.`);break;}const idea=defaultPlanIdea(uid(),account().stressPct,false);idea.modifiedAt=new Date().toISOString();ideas.push(idea);expandedPlanId=idea.id;selectedPreviewId=null;persistPlannerDrafts();renderPlanner(analytics());[...document.querySelectorAll('.draft-idea')].find(x=>x.dataset.draftId===idea.id)?.querySelector('[name="ticker"]')?.focus();break;}
  case 'remove-plan-idea':{
   const id=el.dataset.planId,accountId=account().id,idea=plannerIdeas().find(i=>i.id===id);
-  if(idea)confirmIdeaDeletion('Delete active idea?',idea,'This removes the active draft and its scenario. Saved ideas, recorded trades and open positions are not affected.',()=>{if(account().id===accountId)dropPlannerIdea(id);});
+  if(idea)confirmIdeaDeletion('Delete active idea?',idea,'This removes the active draft and its scenario.'+(activeBidPremium(idea)!==null?' It also removes the bid marker. Review your broker order separately.':'')+' Saved ideas, recorded trades and open positions are not affected.',()=>{if(account().id===accountId)dropPlannerIdea(id);});
   break;
  }
  case 'open-saved-ideas':openSavedIdeas();break;
@@ -2404,7 +2424,30 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   break;
  }
  case 'copy-planner-idea':copySinglePlannerIdea(el.dataset.planId);break;
-  case 'toggle-plan-details':{
+ case 'toggle-idea-bid':{
+  const idea=plannerIdeas().find(i=>i.id===el.dataset.planId);
+  if(!idea||expandedPlanId!==idea.id)break;
+  const previous=idea.activeBid,clearing=idea.expiry>=today()&&activeBidPremium(idea)!==null;
+  if(clearing)delete idea.activeBid;
+  else{
+   const contractKey=draftContractKey(idea),premium=Number(idea.price);
+   if(!contractKey||idea.expiry<today()||!Number.isFinite(premium)||premium<0.01){
+    showToast('Select a current contract and enter a valid Buy Premium first.');break;
+   }
+   idea.activeBid={contractKey,premium};
+  }
+  persistPlannerDrafts();
+  if(!plannerStorageHealthy){
+   if(previous)idea.activeBid=previous;else delete idea.activeBid;
+   showToast('Could not save your bid status in this browser.');break;
+  }
+  const group=el.closest('.draft-contract-group');
+  group.innerHTML=bidContractMarkup(idea,true);
+  group.querySelector('button').focus({preventScroll:true});
+  renderPortfolioOptions(account().id);
+  break;
+ }
+ case 'toggle-plan-details':{
    const id=el.dataset.planId,closing=expandedPlanId===id||selectedPreviewId===id;
    expandedPlanId=closing?null:id;
    if(selectedPreviewId){selectedPreviewId=null;chainFetchToken++;quoteRefreshMessage='';}
@@ -2538,6 +2581,12 @@ $('quickPlanner').addEventListener('input',e=>{
  const changed=['ticker','expiry','strike','optionType'].includes(name)&&before!==draftContractKey(idea);
  if(changed){
   cancelDraftQuote(idea);
+  if(idea.activeBid){
+   delete idea.activeBid;
+   el.querySelector('.draft-contract-group').innerHTML=bidContractMarkup(idea,true);
+   renderPortfolioOptions(account().id);
+   showToast('Bid marker cleared because the contract changed.');
+  }
   const p=ensurePreview(idea);p.spot='';p.ivPct='';p.ivManual=false;p.bid='';p.ask='';p.quoteAt='';p.quoteSource='New contract requires new quote';
   idea.marketMid='';idea.contractSymbol='';idea.quoteStatus='';idea.quoteMessage='Contract changed — Analyze % to refresh quote.';
   if(!idea.priceManual){idea.price='';const price=el.querySelector('[name="price"]');if(price)price.value='';}

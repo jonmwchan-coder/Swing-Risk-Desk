@@ -37,7 +37,8 @@ test('quote details and portfolio breakdown are expandable, no calculations dele
 test('selected expiration and strike stand out in a structured, responsive contract label',()=>{
  assert.match(app,/function contractDisplayParts\(idea\)/);
  assert.match(app,/function compactContractMarkup\(idea\)/);
- assert.match(app,/class="draft-contract-hero" data-idea-contract/);
+ assert.match(app,/class="draft-contract-hero">\$\{contract\}/);
+ assert.match(app,/data-idea-contract>\$\{compactContractMarkup\(idea\)\}/);
  assert.match(app,/innerHTML=compactContractMarkup\(idea\)/,'edits preserve date and strike styling');
  assert.match(css,/\.draft-contract-expiry\{font-size:16px/);
  assert.match(css,/\.draft-contract-strike\{font-size:18px/);
