@@ -1184,3 +1184,60 @@ html,body{max-width:100%}
  .draft-idea.is-collapsed:not(.is-active) .draft-head{grid-template-columns:44px minmax(0,1fr)}
  .draft-toggle,.draft-idea .draft-head>.draft-remove{width:44px;height:44px}
 }
+
+/* Workspace navigation: one compact rail, with a bottom dock on phones. */
+.app-shell{width:min(1340px,100%)}
+.desk-workspace{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:15px;align-items:start;min-width:0}
+.desk-workspace>main{min-width:0}
+.desk-nav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);align-self:start;z-index:24;display:flex;flex-direction:column;gap:2px;width:max-content;max-height:calc(100dvh - 20px);overflow:auto;padding:5px;border:1px solid #29444e;border-radius:11px;background:#10232d;scrollbar-width:thin}
+.desk-nav .desk-nav-item,.desk-nav-toggle{display:flex;align-items:center;gap:8px;min-width:0;width:100%;min-height:40px;border:0;border-radius:7px;padding:8px 9px;background:transparent;color:#a4bac4;white-space:nowrap;text-align:left;font-size:12px;font-weight:700}
+.desk-nav .desk-nav-sub{padding-left:13px;font-size:11px}
+.desk-nav svg{width:18px;height:18px;flex:none}
+.desk-nav .desk-nav-item:hover,.desk-nav-toggle:hover{background:#193643;color:#ddf5ef}
+.desk-nav .desk-nav-item.active{background:#205044;color:#b5f6dc}
+.desk-nav .tab.active:after{display:none}
+.desk-nav-toggle{justify-content:flex-end;min-height:34px;color:#8eb8bf}
+.desk-nav-divider{height:1px;background:#29444e;margin:5px}
+.desk-nav .desk-nav-item[hidden]{display:none}
+.desk-nav[data-collapsed="true"] .desk-nav-label{display:none}
+.desk-nav[data-collapsed="true"] .desk-nav-item,.desk-nav[data-collapsed="true"] .desk-nav-toggle{justify-content:center;min-width:40px;padding:8px}
+.desk-nav[data-collapsed="true"] .desk-nav-toggle svg{transform:scaleX(-1)}
+/* Zero-height sticky slot: showing the banner never shifts the risk hero or scroll position. */
+.compact-risk-anchor{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);height:0;z-index:22}
+.compact-risk{display:grid;grid-template-columns:44px minmax(0,1.8fr) repeat(2,minmax(0,1fr));align-items:center;gap:10px;background:#13313a;border:1px solid #42636b;border-radius:10px;padding:8px 12px;box-shadow:0 5px 18px #0008;visibility:hidden;pointer-events:none}
+.compact-risk.is-visible{visibility:visible;pointer-events:auto}
+.compact-risk>div{min-width:0}
+.compact-risk-ring{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#35515b}
+.compact-risk-ring span{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;background:#112935;font-weight:850;font-size:12px;font-variant-numeric:tabular-nums}
+.compact-risk-label{display:block;font-size:10px;color:#a7c0c6;line-height:1.25;overflow-wrap:anywhere}
+.compact-risk strong{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.compact-risk-number{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;line-height:1.2;min-width:0}
+.compact-risk-number .hero-available-cad{font-size:20px;font-weight:850;color:var(--mint);overflow-wrap:anywhere}
+.compact-risk-number .hero-ceiling-cad{font-size:11px;color:#a7c0c6;overflow-wrap:anywhere}
+.compact-risk-loss strong{color:var(--red)}
+.compact-risk[data-tone="over"] .hero-available-cad,.compact-risk[data-tone="locked"] .compact-risk-status{color:var(--red)}
+.compact-risk[data-tone="warning"] .hero-available-cad{color:var(--gold)}
+.compact-risk-status{font-size:10px;font-weight:750;color:var(--gold);overflow-wrap:anywhere;line-height:1.2}
+.compact-risk-status[hidden]{display:none}
+html{scroll-padding-top:var(--desk-risk-clearance,8px)}
+.planner-summary-strip{top:var(--desk-risk-clearance,8px)}
+@media(max-width:1100px){
+ .desk-nav:not([data-collapsed]) .desk-nav-label{display:none}
+ .desk-nav:not([data-collapsed]) .desk-nav-item,.desk-nav:not([data-collapsed]) .desk-nav-toggle{justify-content:center;min-width:40px;padding:8px}
+}
+@media(max-width:690px){
+ .desk-workspace{display:block}
+ .desk-nav{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;max-height:none;flex-direction:row;align-items:center;justify-content:space-evenly;gap:0;padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));border-radius:12px 12px 0 0;overflow-x:auto;overflow-y:hidden;z-index:27}
+ .desk-nav .desk-nav-toggle,.desk-nav .desk-nav-divider,.desk-nav .desk-nav-label{display:none}
+ .desk-nav .desk-nav-item,.desk-nav[data-collapsed="true"] .desk-nav-item{flex:1 0 44px;width:44px;min-width:44px;min-height:44px;justify-content:center;padding:8px}
+ .desk-nav .desk-nav-item svg{width:20px;height:20px}
+ .app-shell{padding-bottom:calc(75px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+ .compact-risk{grid-template-columns:32px minmax(0,1.45fr) repeat(2,minmax(0,1fr));gap:5px;padding:7px 6px}
+ .compact-risk-ring{width:32px;height:32px}
+ .compact-risk-ring span{width:24px;height:24px;font-size:9px}
+ .compact-risk-label,.compact-risk-status{font-size:9px}
+ .compact-risk strong{font-size:10px}
+ .compact-risk-number .hero-available-cad{font-size:13px}
+ .compact-risk-number .hero-ceiling-cad{font-size:9px}
+}

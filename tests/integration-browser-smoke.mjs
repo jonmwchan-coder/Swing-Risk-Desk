@@ -124,6 +124,40 @@ try{
   assert.equal(await evaluate('document.getElementById("cloudSignedIn").hidden'),true);
  }
  await evaluate('document.querySelector("[data-tab=dashboard]").click();true');
+ // Workspace navigation: real sticky layout, independent preferences and live budget mirror.
+ await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+ await until('document.querySelector("#deskNav").dataset.collapsed==="false"');
+ assert.equal(await evaluate('document.querySelectorAll("#deskNav .desk-nav-item").length'),7);
+ assert.equal(await evaluate('document.querySelector(".tabs")===null'),true);
+ assert.equal(await evaluate('getComputedStyle(document.querySelector("#deskNav")).position'),"sticky");
+ assert.equal(await evaluate('Array.from(document.querySelectorAll("#deskNav .desk-nav-label")).every(n=>getComputedStyle(n.parentElement).whiteSpace==="nowrap"&&n.scrollWidth<=n.clientWidth+1)'),true);
+ const expandedWidth=await evaluate('document.querySelector("#deskNav").getBoundingClientRect().width');
+ await evaluate('document.querySelector("#deskNavToggle").click();true');
+ assert.ok(await evaluate('document.querySelector("#deskNav").getBoundingClientRect().width')<expandedWidth);
+ await loadPage('Page.reload',{ignoreCache:true});
+ await until('document.querySelector("#deskNav").dataset.collapsed==="true"');
+ await evaluate('document.querySelector("#deskNavToggle").click();true');
+ await until('document.querySelector("#deskNav").dataset.collapsed==="false"');
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await until('getComputedStyle(document.querySelector("#deskNav")).position==="'+(width===390?'fixed':'sticky')+'"');
+  if(width===820)await until('document.querySelector("#deskNav").dataset.collapsed==="true"');
+  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
+  await until('window.scrollY<2 && document.querySelector("#compactRisk").getAttribute("aria-hidden")==="true"');
+  await evaluate('document.querySelector("[data-desk-section=size]").click();true');
+  await until('document.querySelector("#compactRisk").getAttribute("aria-hidden")==="false" && document.querySelector("[data-desk-section=size]").getAttribute("aria-current")==="location"');
+  assert.equal(await evaluate(`(()=>{const b=document.querySelector('#compactRisk'),h=document.querySelector('#swingQuickSize'),r=b.getBoundingClientRect(),n=document.querySelector('#deskNav').getBoundingClientRect();return r.top>=0&&r.top<30&&r.right<=document.documentElement.clientWidth+1&&r.left>=0&&h.getBoundingClientRect().top>=r.bottom-2&&n.left>=0&&n.right<=document.documentElement.clientWidth+1})()`),true,'sticky banner and target clear at '+width);
+  assert.equal(await evaluate(`document.querySelector('#compactAvailable').textContent===document.querySelector('#availableBig').textContent&&document.querySelector('#compactUsed').textContent===document.querySelector('#usedPct').textContent&&document.querySelector('#compactRiskRing').style.background===document.querySelector('#riskRing').style.background`),true);
+  assert.equal(await evaluate(`(()=>{const b=document.querySelector('#compactRisk'),r=b.getBoundingClientRect();return [...b.children].every(c=>c.getBoundingClientRect().right<=r.right+1)})()`),true);
+  await evaluate('document.querySelector("[data-desk-section=capacity]").click();true');
+  await until('document.querySelector("[data-desk-section=capacity]").getAttribute("aria-current")==="location"');
+  await evaluate('document.querySelector("#deskNav [data-tab=history]").click();true');
+  await until('!document.querySelector("#view-history").hidden&&document.querySelector("#compactRisk").getAttribute("aria-hidden")==="true"');
+  await evaluate('document.querySelector("[data-desk-section=open]").click();true');
+  await until('!document.querySelector("#view-dashboard").hidden&&document.querySelector("[data-desk-section=open]").getAttribute("aria-current")==="location"');
+ }
+ await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
+ await until('window.scrollY<2');
  // Swing planner: exercise real editor controls and automatic sizing.
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
  await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
@@ -187,6 +221,11 @@ try{
  const allowance=async value=>until('document.querySelector(".intraday-trade-allowance strong")?.textContent.includes('+JSON.stringify(value)+')');
  // Saturday: preview Monday, dropdown and daily limit update immediately.
  await seed('2026-12-12T17:00:00Z',state);
+ assert.equal(await evaluate('document.querySelector("[data-desk-section=capacity]").hidden'),true);
+ assert.equal(await evaluate('document.querySelector("[data-desk-section=open]").getAttribute("aria-label")'),"Open intraday");
+ assert.match(await evaluate('document.querySelector("#compactRiskStatus").textContent'),/Preview.*not spendable/);
+ assert.equal(await evaluate('document.querySelector("#compactAvailable").textContent===document.querySelector("#availableBig").textContent'),true);
+
  await budget('105.00');await allowance('52.50');
  await mode('pool');await allowance('105.00');
  assert.equal(await evaluate('JSON.parse(localStorage.getItem("swing-risk-desk:data:v1")).accounts[0].fixedPerTradeRiskPct'),1.5);

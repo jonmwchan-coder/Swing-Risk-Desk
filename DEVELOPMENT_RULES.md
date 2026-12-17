@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## Sticky navigation and compact risk summary (v3.62.0)
+
+All workspace views remain accessible via the single sticky rail/dock; labels never wrap when expanded, collapse preferences are local and viewport-specific. Dashboard links scroll with measured banner clearance. Compact risk uses the same displayed metrics and ring colors as the full dashboard; historical/preview/locked and exceeded states must remain explicit. Intraday quick sizing links to its own panel, not swing capacity. No risk or ledger mutations through navigation.
+
+
 ## Quick Size Check idea controls (v3.61.3 candidate)
 
 Keep expand/collapse in a consistent left-side +/− column; never use the delete X to collapse. Keep X separate at upper right with explicit deletion confirmation. Idea-name hierarchy must remain below ticker; collapsed cards stay compact and accessible. Preserve stored drafts, sizing, saved ideas and actual positions when toggling.

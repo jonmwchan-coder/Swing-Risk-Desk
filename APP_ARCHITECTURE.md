@@ -1,5 +1,10 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.62.0 — sticky workspace navigation
+
+The workspace grid holds the existing page views alongside a sticky navigation rail. A zero-height sticky slot overlays the compact dashboard summary only once the main hero passes out of view; renderOverview supplies its existing planning/actual metrics and colors. Scroll tracking and the measured banner offset coordinate navigation and planner summary. Device-local navigation preference is separate from ledger and draft storage. Phone bottom dock preserves content width; account mode changes update links and preview/lockout text. No backend dependency changes.
+
+
 ## v3.61.3 — Quick Size Check idea presentation (candidate)
 
 Planner header uses independent expand/collapse and delete controls. The toggle changes transient expandedPlanId/selectedPreviewId only; active deletion uses the existing local draft deletion path after confirmation. No schema, sizing, account or brokerage changes.
