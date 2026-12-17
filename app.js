@@ -5,6 +5,7 @@ import {SCHEMA,normalizeLedger,importIbkrTrades,mergeFullBackup,makeJournalEntry
 import {isIbkrCsv,parseIbkrTrades} from './lib/ibkr.mjs';
 import {isIntraday,entryEstimate,startIntradaySession,reconcileIntradayImport,intradayHistoryStatus,undoneIntradayPositions,applyIntradayHistory,discardIntradayRedo,dailyGoalProgress,isIntradayRiskLocked,lockIntradayRisk,mergeIntradayLockouts,activeIntradayLockout,intradayLockoutEnd,lockoutCountdown} from './lib/intraday.mjs';
 import {createCloudController} from './lib/cloud.mjs';
+import {createPlannerSync} from './lib/planner-sync.mjs';
 import {intradayRiskPolicy,intradayPolicyPatch,intradayRiskClock,intradayPlanningMetrics,freezeBeforeIntradayRuleEdit} from './lib/intraday-risk-policy.mjs';
 import {calculatePlanBasket,defaultPlanIdea,parsePlannedContract,MAX_PLAN_IDEAS,activeIdeaCapCad,openContractMatches,remainingDraftQuantity} from './lib/planner.mjs';
 import {PLANNER_LOCAL_KEY,loadPlannerDrafts,savePlannerDrafts,clearPlannerDraftStorage} from './lib/planner-storage.mjs';
@@ -94,17 +95,22 @@ let plannerDrafts=restoredPlanner.drafts;
 let plannerSavedIdeas=restoredPlanner.savedIdeas;
 let plannerDraftSavedAt=restoredPlanner.savedAt;
 let plannerStorageHealthy=restoredPlanner.persisted;
+let plannerCloudStatus='';
 function plannerSavedStatus(){
  const el=$('plannerSavedStatus');if(!el)return;
  if(!plannerStorageHealthy){el.textContent='Could not save drafts in this browser';el.dataset.tone='warning';return;}
  const time=plannerDraftSavedAt?new Date(plannerDraftSavedAt):null;
  const stamp=time&&Number.isFinite(time.valueOf())?new Intl.DateTimeFormat('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(time):'';
+ if(plannerCloudStatus){el.textContent=plannerCloudStatus;el.dataset.tone=plannerCloudStatus==='Ideas synced across devices'?'good':'warning';return;}
  el.textContent=stamp?`Saved on this device · ${stamp}`:'Auto-saved on this device';el.dataset.tone='good';
 }
 function persistPlannerDrafts(){
  const at=new Date().toISOString();
  plannerStorageHealthy=savePlannerDrafts(globalThis.localStorage,plannerDrafts,at,plannerSavedIdeas);
- if(plannerStorageHealthy)plannerDraftSavedAt=at;
+ if(plannerStorageHealthy){
+  plannerDraftSavedAt=at;
+  if(plannerCloudStatus==='Ideas synced across devices')plannerCloudStatus='';
+ }
  plannerSavedStatus();
 }
 function plannerIdeas(accountId=account().id){
@@ -126,6 +132,7 @@ function applyPlannerMove(result){
   plannerStorageHealthy=false;plannerSavedStatus();showToast('Could not save the idea in this browser. Nothing moved.');return false;
  }
  plannerDrafts=result.drafts;plannerSavedIdeas=result.savedIdeas;plannerDraftSavedAt=at;plannerStorageHealthy=true;
+ if(plannerCloudStatus==='Ideas synced across devices')plannerCloudStatus='';
  plannerSavedStatus();return true;
 }
 function saveIdeaForLater(id,closeRecordDialog=false){
@@ -2738,7 +2745,7 @@ $('cloudLinkGoogle').addEventListener('click',async()=>{if(cloudAuthBusy)return;
  try{await cloudController.linkGoogle();}
  catch(err){showToast(err.message||'Google account linking failed. Email sign-in remains available.');cloudAuthBusy=false;btn.disabled=!cloudController.ready;}});
 $('cloudSignOut').addEventListener('click',async()=>{try{await cloudController.signOut();}catch(err){showToast(err.message||'Sign-out failed');}});
-$('cloudSyncNow').addEventListener('click',async()=>{try{await cloudController.syncNow();showToast('Cloud sync checked.');}catch(err){showToast(err.message||'Cloud unavailable');}});
+$('cloudSyncNow').addEventListener('click',async()=>{try{await cloudController.syncNow();await plannerCloud.check();showToast('Cloud sync checked.');}catch(err){showToast(err.message||'Cloud unavailable');}});
 
 $('closedDayForm').addEventListener('submit',e=>{e.preventDefault();const date=e.currentTarget.elements.date.value;if(!parseDay(date)){showToast('Enter a valid closure date.');return;}if(state.positions.some(p=>[...p.fills,...p.exits].some(t=>t.date===date))||state.adjustments.some(x=>x.date===date)){showToast('An execution is already recorded on this date; cannot mark it closed.');return;}if(!state.customClosed.includes(date)){state.customClosed.push(date);state.customClosed.sort();save();render();showToast('Closure added to session calendar.');}});
 $('ibkrFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const raw=await file.text();if(raw.length>20e6)throw new Error('File exceeds 20 MB.');if(!isIbkrCsv(raw))throw new Error('Not an IBKR Flex-style trade export. Select a CSV with ClientAccountID, Symbol, Buy/Sell, etc.');previewIBKR(raw,file.name);}catch(err){console.error(err);showToast(`IBKR import failed: ${err.message}`);}finally{e.target.value='';}});
@@ -2767,7 +2774,36 @@ cloudController=createCloudController({
  notify:showToast,
  updateStatus:updateCloudStatus
 });
-void recoverFromIndexedDb().then(()=>cloudController.configure());
+const plannerCloud=createPlannerSync({
+ access:()=>cloudController.plannerAccess(),
+ readLocal(){
+  try{
+   const raw=localStorage.getItem(PLANNER_LOCAL_KEY);
+   if(!raw)return {board:null,sync:null};
+   const board=JSON.parse(raw);
+   if(!loadPlannerDrafts(localStorage).persisted)return null;
+   return {board,sync:board.sync};
+  }catch{return null;}
+ },
+ writeLocal(board,sync,changed){
+  const savedAt=new Date().toISOString();
+  if(!savePlannerDrafts(localStorage,board.accounts,savedAt,board.savedIdeas,sync))return false;
+  if(changed){
+   for(const ideas of Object.values(plannerDrafts))for(const idea of ideas)cancelDraftQuote(idea);
+   plannerDrafts=board.accounts;
+   plannerSavedIdeas=board.savedIdeas;
+   plannerDraftSavedAt=savedAt;
+   plannerStorageHealthy=true;
+   if(activeTab==='dashboard')renderPlanner(analytics());
+  }
+  return true;
+ },
+ status(message){plannerCloudStatus=message;plannerSavedStatus();}
+});
+const plannerCloudTimer=setInterval(()=>{if(!document.hidden)void plannerCloud.check();},4000);
+plannerCloudTimer?.unref?.();
+window.addEventListener('focus',()=>void plannerCloud.check());
+void recoverFromIndexedDb().then(()=>cloudController.configure()).then(()=>plannerCloud.check());
 
 
 // Optional private cloud sync is configured separately; local data remains available offline.
