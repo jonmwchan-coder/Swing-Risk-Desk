@@ -86,7 +86,7 @@ try{
   try{await Promise.all([send(method,params),loaded])}finally{clearTimeout(timer);events.removeEventListener('Page.loadEventFired',listener)}
  };
  await loadPage('Page.navigate',{url:base+'/'});
- const until=async expression=>{const deadline=Date.now()+30000;while(Date.now()<deadline){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression+'; viewport: '+JSON.stringify(await evaluate('({width:innerWidth,scrollY,active:[...document.querySelectorAll("#deskNav .active")].map(x=>x.dataset),hero:document.querySelector("#riskHero").getBoundingClientRect().bottom,open:document.querySelector("#dashboardOpenSection").getBoundingClientRect().top,banner:document.querySelector("#compactRisk").getBoundingClientRect().bottom})')));};
+ const until=async expression=>{const deadline=Date.now()+30000;while(Date.now()<deadline){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression+'; viewport: '+JSON.stringify(await evaluate('({width:innerWidth,scrollY,active:[...document.querySelectorAll("#deskNav .active")].map(x=>x.dataset),hero:document.querySelector("#riskHero").getBoundingClientRect().bottom,open:document.querySelector("#openPositionsSectionHead").getBoundingClientRect().top,banner:document.querySelector("#compactRisk").getBoundingClientRect().bottom})')));};
  // Assert actual six field groups, semantic order and lack of row overflow.
  const contractRow=async(scope,expiry,width)=>{
   const result=await evaluate(`(()=>{const scope=document.querySelector(${JSON.stringify(scope)});if(!scope)return {error:'contract scope missing'};const fields=['ticker','optionType',${JSON.stringify(expiry)},'strike','price','fee'].map(n=>scope.querySelector('[name="'+n+'"]'));if(fields.some(f=>!f))return {error:'contract field missing'};let row=fields[0].parentElement;while(row&&!fields.every(f=>row.contains(f)))row=row.parentElement;if(!row)return {error:'contract row missing'};const groups=fields.map(f=>{while(f.parentElement!==row)f=f.parentElement;return f});return {count:row.children.length,ordered:groups.every((g,i)=>row.children[i]===g),fits:row.scrollWidth<=row.clientWidth+1,visible:fields.every(f=>f.getBoundingClientRect().width>0),desktopAligned:groups.every(g=>Math.abs(g.getBoundingClientRect().top-groups[0].getBoundingClientRect().top)<2)}})()`);
@@ -155,7 +155,7 @@ try{
   await until('!document.querySelector("#view-history").hidden&&document.querySelector("#compactRisk").getAttribute("aria-hidden")==="true"');
   await evaluate('document.querySelector("[data-desk-section=open]").click();true');
   await until('!document.querySelector("#view-dashboard").hidden&&document.querySelector("[data-desk-section=open]").getAttribute("aria-current")==="location"');
-  await until('(()=>{const r=document.querySelector("#dashboardOpenSection").getBoundingClientRect(),b=document.querySelector("#compactRisk");return r.top>= (b.classList.contains("is-visible")?b.getBoundingClientRect().bottom-2:0)&&r.top<innerHeight-48})()');
+  await until('(()=>{const r=document.querySelector("#openPositionsSectionHead").getBoundingClientRect(),b=document.querySelector("#compactRisk");return r.top>= (b.classList.contains("is-visible")?b.getBoundingClientRect().bottom-2:0)&&r.top<innerHeight-48})()');
   console.log('Workspace navigation passed at '+width+'px');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');

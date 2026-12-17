@@ -1686,7 +1686,7 @@ function updateDeskMode(intra){
  capacity.hidden=intra;
 }
 function deskSectionTargets(){
- return {open:$('dashboardOpenSection'),size:isIntraday(account())?$('intradayPanel'):$('swingQuickSize'),capacity:$('swingRunwayPanel')};
+ return {open:$('openPositionsSectionHead'),size:isIntraday(account())?$('intradayPanel'):$('swingQuickSize'),capacity:$('swingRunwayPanel')};
 }
 function updateDeskScroll(){
  const banner=$('compactRisk'),hero=$('riskHero');if(!banner?.getBoundingClientRect||!hero?.getBoundingClientRect)return;
