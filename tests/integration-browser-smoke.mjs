@@ -134,6 +134,34 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await contractRow("#quickPlanner [data-draft-id]:has([name=plannedLossPct])","listedExpiry",width);
  }
+ // Draft management stays on the local board; none of these actions records a trade.
+ assert.equal(await evaluate('document.querySelector("#planSortSelect").value'),"modified");
+ assert.ok(await evaluate('document.querySelector("[data-action=add-plan-idea]").getBoundingClientRect().height>=44'));
+ const ledgerBefore=await evaluate('localStorage.getItem("swing-risk-desk:data:v1")');
+ const firstIdea=await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId');
+ await evaluate('document.querySelector("[data-action=add-plan-idea]").click();true');
+ const secondIdea=await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId');
+ assert.notEqual(secondIdea,firstIdea);
+ assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),1);
+ await evaluate('Array.from(document.querySelectorAll("[data-action=toggle-plan-details]")).find(b=>b.dataset.planId==='+JSON.stringify(firstIdea)+').click();true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea.is-expanded").dataset.draftId'),firstIdea);
+ await evaluate('(()=>{const n=document.querySelector(".draft-idea.is-expanded input[name=name]");n.value="Synthetic updated idea";n.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=toggle-plan-details]").click();true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),firstIdea);
+ assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),0);
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-collapsed .draft-metrics")).display'),"none");
+ await loadPage('Page.reload',{ignoreCache:true});
+ await until('!!document.querySelector("#quickPlanner .draft-idea")');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),firstIdea);
+ assert.equal(await evaluate('document.querySelectorAll("#quickPlanner .draft-idea.is-expanded").length'),0);
+ await evaluate('document.querySelector("#quickPlanner [data-action=toggle-plan-details]").click();document.querySelector(".draft-idea.is-expanded [data-action=park-plan-idea]").click();document.querySelector("[data-action=open-saved-ideas]").click();document.querySelector("[data-action=delete-saved-idea]").click();true');
+ assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
+ await evaluate('document.querySelector("#ideaDeleteDialog button[value=cancel]").click();true');
+ await until('!document.querySelector("#ideaDeleteDialog").open');
+ assert.ok(await evaluate('!!document.querySelector("[data-action=delete-saved-idea]")'));
+ await evaluate('document.querySelector("[data-action=delete-saved-idea]").click();document.querySelector("#ideaDeleteDialog button[value=delete]").click();true');
+ await until('!document.querySelector("[data-action=delete-saved-idea]")');
+ assert.equal(await evaluate('localStorage.getItem("swing-risk-desk:data:v1")'),ledgerBefore);
  // All data and times below are synthetic, local-only.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:'(()=>{const NativeDate=Date;class TestDate extends NativeDate{constructor(...a){super(...(a.length?a:[TestDate.now()]))}static now(){return Number(localStorage.getItem("qa-clock"))||NativeDate.now()}};window.Date=TestDate})()'});
  const day='2026-12-11',state={revision:1000,accounts:[{id:'day-test',name:'QA Day',portfolioType:'0dte',equityCad:3500,riskPct:3,perTradeRiskPct:1.5,fx:1.4,roundStep:0,window:1,stressPct:40,mode:'stress',equityCheckpoints:[{date:day,equityCad:3500,realizedPnlCad:0}],intradaySessions:[]}],positions:[],adjustments:[],customClosed:[]};

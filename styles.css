@@ -1149,3 +1149,18 @@ html,body{max-width:100%}
 .draft-editor .quick-contract-row .draft-expiration-field .expiry-field-heading{min-height:25px;margin-bottom:4px}
 .draft-editor .quick-contract-row .draft-expiration-field select:disabled{background:#091a24;border-color:#41616e;color:#8da5ae;opacity:1}
 @media(min-width:851px){.intraday-entry-form .quick-contract-row{grid-template-columns:minmax(0,.85fr) minmax(0,.75fr) minmax(0,1.3fr) minmax(0,.85fr) minmax(0,1.15fr) minmax(0,1fr)}}
+
+/* Compact planner rows; open Edit to access the complete existing toolset. */
+.draft-toolbar .draft-add-btn{min-height:44px;padding:8px 17px;font-size:14px;font-weight:800;border-style:solid}
+.draft-ideas:has(.is-collapsed){gap:8px}
+.draft-idea.is-collapsed:not(.is-active){padding:6px 10px}
+.draft-idea.is-collapsed:not(.is-active) .draft-head{gap:4px 9px}
+.draft-idea.is-collapsed:not(.is-active) .draft-identity{flex:1 1 160px;gap:4px 7px}
+.draft-idea.is-collapsed:not(.is-active) .draft-contract-hero{padding:2px 6px;gap:4px}
+.draft-idea.is-collapsed:not(.is-active) :is(.draft-contract-expiry,.draft-contract-strike,.draft-contract-separator){font-size:11px}
+.draft-idea.is-collapsed:not(.is-active) .draft-actions button:not([data-action="toggle-plan-details"]),
+.draft-idea.is-collapsed:not(.is-active) :is(.draft-metrics,.draft-quote-detail,.draft-mini-quote,.draft-listing-indicator,.draft-compact-line button){display:none}
+.draft-idea.is-collapsed:not(.is-active) .draft-compact-line{margin-top:2px;gap:2px 8px}
+.idea-delete-dialog{max-width:min(420px,calc(100vw - 24px))}
+.idea-delete-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.idea-delete-confirm{background:#713746;border:1px solid #ae5968;color:#fff}

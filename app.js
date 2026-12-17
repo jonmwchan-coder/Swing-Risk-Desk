@@ -88,7 +88,7 @@ let quoteRefreshMessage='';
 let quoteConnectionState='unknown'; // Never imply unconfigured or failed data are live quotes.
 
 const PLAN_SORT_KEY='swing-risk-desk:idea-sort:v1';
-let planSortMode=(()=>{try{const v=localStorage.getItem(PLAN_SORT_KEY);return PLAN_SORT_MODES.includes(v)?v:'created';}catch{return 'created';}})();
+let planSortMode=(()=>{try{const v=localStorage.getItem(PLAN_SORT_KEY);return PLAN_SORT_MODES.includes(v)?v:'modified';}catch{return 'modified';}})();
 const restoredPlanner=loadPlannerDrafts(globalThis.localStorage,globalThis.sessionStorage);
 let plannerDrafts=restoredPlanner.drafts;
 let plannerSavedIdeas=restoredPlanner.savedIdeas;
@@ -167,9 +167,22 @@ function restoreSavedIdea(id,accountId){
 function removeSavedIdea(id,accountId){
  if(account().id!==accountId)return showToast('Portfolio changed. Reopen Saved ideas.');
  const idea=(plannerSavedIdeas[accountId]||[]).find(x=>x.id===id);
- if(!idea||!confirm('Permanently delete this saved idea and its scenario? Recorded positions are unaffected.'))return;
- if(!applyPlannerMove(deleteSavedPlannerIdea(plannerDrafts,plannerSavedIdeas,accountId,id)))return;
- $('dialogBody').innerHTML=savedIdeasMarkup(account());renderPlanner(analytics());
+ if(!idea)return;
+ confirmIdeaDeletion('Delete saved idea?',idea,'This permanently removes this saved idea and its scenario. Recorded trades and open positions are not affected.',()=>{
+  if(account().id!==accountId)return showToast('Portfolio changed. Reopen Saved ideas.');
+  if(!applyPlannerMove(deleteSavedPlannerIdea(plannerDrafts,plannerSavedIdeas,accountId,id)))return;
+  $('dialogBody').innerHTML=savedIdeasMarkup(account());renderPlanner(analytics());
+  $('dialogBody').querySelector('button:not(:disabled)')?.focus();
+ });
+}
+function confirmIdeaDeletion(title,idea,message,onDelete){
+ const box=$('ideaDeleteDialog');
+ $('ideaDeleteTitle').textContent=title;
+ $('ideaDeleteIdentity').textContent=[normalizeTicker(idea.ticker)||idea.name||'Untitled idea',idea.expiry,idea.strike?money(idea.strike)+' '+(idea.optionType||'Call'):''].filter(Boolean).join(' · ');
+ $('ideaDeleteMessage').textContent=message;
+ box.returnValue='';
+ box.addEventListener('close',()=>{if(box.returnValue==='delete')onDelete();},{once:true});
+ box.showModal();
 }
 function dropPlannerIdea(draftId,renderAfter=true){
  const ideas=plannerIdeas();const index=ideas.findIndex(x=>x.id===draftId);
@@ -1070,7 +1083,7 @@ function renderPlanner(m){
  if(changed)persistPlannerDrafts();
  const priorSizes=JSON.stringify(ideas);sizeDrafts(ideas,m);if(priorSizes!==JSON.stringify(ideas))persistPlannerDrafts();
  const sortedIdeas=sortPlanIdeas(ideas,planSortMode);
- const basket=calculatePlanBasket(sortedIdeas,m.account,m.availableCad,m.positions);
+ const basket=calculatePlanBasket(planSortMode==='modified'?ideas:sortedIdeas,m.account,m.availableCad,m.positions);
  const byId=new Map(basket.rows.map(x=>[x.id,x]));
  const fixedIdeaCap=activeIdeaCapCad(m.account);
  $('quickPlanner').innerHTML=sortedIdeas.map((idea,index)=>{
@@ -1109,7 +1122,7 @@ function updatePlannerMetrics(m){
  const drafts=plannerIdeas(m.account.id),beforeSizing=JSON.stringify(drafts);
  const sizing=sizeDrafts(drafts,m);
  if(JSON.stringify(drafts)!==beforeSizing)persistPlannerDrafts();
- const ideas=sortPlanIdeas(plannerIdeas(m.account.id),planSortMode);const result=calculatePlanBasket(ideas,m.account,m.availableCad,m.positions);
+ const ideas=planSortMode==='modified'?drafts:sortPlanIdeas(drafts,planSortMode);const result=calculatePlanBasket(ideas,m.account,m.availableCad,m.positions);
  const activeCap=activeIdeaCapCad(m.account);
  for(const r of result.rows){const el=[...document.querySelectorAll('[data-plan-status]')].find(x=>x.dataset.planStatus===r.id);if(!el)continue;
    const card=el.closest?.('.draft-idea'),idea=ideas.find(i=>i.id===r.id);
@@ -2275,7 +2288,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'today':asOfOverride=null;render();break;
  case 'view-completed-intraday':{const clock=intradayRiskClock(Date.now(),state.customClosed);if(isIntraday(account())&&clock.session&&clock.planningDay!==clock.day){asOfOverride=clock.day;render();}break;}
  case 'plan-to-position':beginPlannedPosition(el.dataset.planId);break;
- case 'add-plan-idea':{const ideas=plannerIdeas();if(ideas.length>=MAX_PLAN_IDEAS){showToast(`Maximum ${MAX_PLAN_IDEAS} draft ideas.`);break;}const idea=defaultPlanIdea(uid(),account().stressPct,false);ideas.push(idea);expandedPlanId=idea.id;selectedPreviewId=null;persistPlannerDrafts();renderPlanner(analytics());[...document.querySelectorAll('.draft-idea')].find(x=>x.dataset.draftId===idea.id)?.querySelector('[name="ticker"]')?.focus();break;}
+ case 'add-plan-idea':{const ideas=plannerIdeas();if(ideas.length>=MAX_PLAN_IDEAS){showToast(`Maximum ${MAX_PLAN_IDEAS} draft ideas.`);break;}const idea=defaultPlanIdea(uid(),account().stressPct,false);idea.modifiedAt=new Date().toISOString();ideas.push(idea);expandedPlanId=idea.id;selectedPreviewId=null;persistPlannerDrafts();renderPlanner(analytics());[...document.querySelectorAll('.draft-idea')].find(x=>x.dataset.draftId===idea.id)?.querySelector('[name="ticker"]')?.focus();break;}
  case 'remove-plan-idea':dropPlannerIdea(el.dataset.planId);break;
  case 'open-saved-ideas':openSavedIdeas();break;
  case 'park-plan-idea':saveIdeaForLater(el.dataset.planId);break;
@@ -2335,8 +2348,8 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'refresh-option-quote':void refreshOptionQuote();break;
  case 'refresh-draft-premium':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea&&canRefreshDraftQuote(idea))void refreshDraftPremium(idea,{useMidpoint:true,verifyContract:false});break;}
  case 'enter-manual-iv':{const panel=$('optionPreview');const details=panel?.querySelector('.preview-manual');if(details)details.open=true;panel?.querySelector('input[name="ivPct"]')?.focus();break;}
- case 'auto-size':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){idea.autoQty=true;persistPlannerDrafts();renderPlanner(analytics());}break;}
- case 'reset-draft-fee':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){idea.feeManual=false;idea.fee=estimateOrderFee(account(),'BUY',idea.qty).toFixed(2);persistPlannerDrafts();renderPlanner(analytics());}break;}
+ case 'auto-size':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){if(idea.autoQty!==true)idea.modifiedAt=new Date().toISOString();idea.autoQty=true;persistPlannerDrafts();renderPlanner(analytics());}break;}
+ case 'reset-draft-fee':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){if(idea.feeManual)idea.modifiedAt=new Date().toISOString();idea.feeManual=false;idea.fee=estimateOrderFee(account(),'BUY',idea.qty).toFixed(2);persistPlannerDrafts();renderPlanner(analytics());}break;}
  case 'export-trade':exportTrade(id);break;
  case 'export-backup':exportBackup();break;
  case 'export-csv':exportCsv();break;
@@ -2409,7 +2422,9 @@ $('quickPlanner').addEventListener('input',e=>{
  if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','fee','stressMultiple','plannedLossPct'].includes(name))return;
  const before=draftContractKey(idea);
  if(['ticker','optionType'].includes(name)&&!tickerInputOrigins.has(idea.id))tickerInputOrigins.set(idea.id,tickerScenarioKey(idea));
- idea[name]=name==='ticker'?normalizeTicker(e.target.value):e.target.value;
+ const updated=name==='ticker'?normalizeTicker(e.target.value):e.target.value;
+ if(String(idea[name]??'')!==String(updated))idea.modifiedAt=new Date().toISOString();
+ idea[name]=updated;
  // Manual date choice applies only to this contract; changing ticker, strike
  // or direction returns the new contract to the verified-only dropdown.
  if(['ticker','optionType'].includes(name))manualExpiryIds.delete(idea.id);
@@ -2513,7 +2528,7 @@ $('positionSortSelect')?.addEventListener('change',e=>{
  renderPositions(analytics());
 });
 $('planSortSelect')?.addEventListener('change',e=>{
- planSortMode=PLAN_SORT_MODES.includes(e.target.value)?e.target.value:'created';
+ planSortMode=PLAN_SORT_MODES.includes(e.target.value)?e.target.value:'modified';
  try{localStorage.setItem(PLAN_SORT_KEY,planSortMode);}catch{}
  renderPlanner(analytics());
 });
