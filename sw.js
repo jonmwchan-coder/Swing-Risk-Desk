@@ -1,6 +1,6 @@
 // Optional offline shell for the local-first risk calculator.
 // NEVER caches transaction data, FX API responses or private JSON imports.
-const CACHE = 'swing-risk-desk-shell-v3.61.1-sizing';
+const CACHE = 'swing-risk-desk-shell-v3.61.2-sizing';
 const SHELL = ['/', '/index.html', '/styles.css?v=3-61-1-quick-entry', '/app.js?v=3-61-1-quick-entry', '/lib/risk.mjs','/lib/intraday.mjs','/lib/intraday-risk-policy.mjs', '/lib/calendar.mjs', '/lib/ibkr.mjs', '/lib/ledger.mjs', '/lib/planner.mjs','/lib/quick-size.mjs','/lib/planner-contract.mjs','/lib/expiry-listings.mjs','/lib/chain-view.mjs','/lib/planner-workflows.mjs','/lib/option-preview.mjs', '/lib/position-analysis.mjs', '/lib/planner-storage.mjs', '/lib/fees.mjs', '/lib/cloud.mjs', '/lib/trade-export.mjs', '/manifest.webmanifest', '/icons/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));

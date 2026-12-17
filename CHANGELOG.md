@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.61.2 — Quick Size Check idea management
+
+Collapse inactive swing draft cards into compact summaries, keep a single highlighted editor, and make Add idea prominent. Last modified is the default for browsers without a saved sort preference; recent changes are saved locally and do not reorder financial calculations. Saved ideas retain their existing storage and controls, with a themed deletion confirmation. The separate 0DTE sizing form remains intact.
+
 ## v3.61.1 — compact sizing in both modes (candidate)
 
 Shared six-field contract row and five-field sizing row. 0DTE uses existing entryEstimate with daily cap, stressed loss, commissions and rounding; editable QTY and Auto, read-only stress, CAD capacity and next-unit shortfall. Swing retains existing basket engine.
