@@ -197,7 +197,8 @@ try{
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
-  assert.equal(await evaluate(`(()=>{const c=document.querySelector('.draft-idea'),i=c.querySelector('.draft-identity').getBoundingClientRect(),b=c.querySelector('.draft-bid-pill').getBoundingClientRect();return Math.abs(i.right-b.right)<2&&b.left>=i.left})()`),true,'collapsed bid ends at the right edge at '+width);
+  const layout=await evaluate(`(()=>{const c=document.querySelector('.draft-idea'),i=c.querySelector('.draft-identity').getBoundingClientRect(),b=c.querySelector('.draft-bid-pill').getBoundingClientRect();return {rightGap:i.right-b.right,leftGap:b.left-i.left,width:innerWidth}})()`);
+  assert.ok(Math.abs(layout.rightGap)<2&&layout.leftGap>=0,'collapsed bid ends at the right edge at '+width+' '+JSON.stringify(layout));
  }
  await loadPage('Page.reload',{ignoreCache:true});
  await until('document.querySelector(".draft-bid-pill")?.textContent==="Bid 5.20"');

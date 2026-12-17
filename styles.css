@@ -1246,7 +1246,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .draft-idea.is-collapsed:not(.is-active) .draft-identity{flex-wrap:nowrap}
 .draft-idea.is-collapsed:not(.is-active) .draft-idea-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .draft-idea.is-collapsed:not(.is-active) .draft-contract-group{flex:none}
-@media(max-width:360px){
+@media(max-width:480px){
  .draft-idea.is-collapsed:not(.is-active) .draft-identity{flex-wrap:wrap}
  .draft-idea.is-collapsed:not(.is-active) .draft-contract-group{flex:1 0 100%}
  .draft-idea.is-collapsed:not(.is-active) .draft-idea-name{flex:1}
