@@ -1,8 +1,8 @@
 # Pending changes
 
-## Bid badge styling
+## Quick Size Check summary and bid display
 
-Pending production approval. Right-align the idea summary and show stressed loss beside planned loss using the same combined exposure basis. Right-align solid teal bid counts in the portfolio trigger and white counts in the open picker. Active bid ideas show a yellow ticker in both layouts. Browsers without customizable select support retain the native circled count.
+PRs #64–#67 are in production. The v3.63.1 version update is tracked in the changelog and release pull request.
 
 ## v3.63.0 — Quick Size Check active bids
 
