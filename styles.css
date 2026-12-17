@@ -1278,3 +1278,5 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 }
 
 .planner-summary-active-bids :is(span,strong){color:#ffdf78}
+
+.planner-summary-chip strong{font-size:16px}

@@ -1228,7 +1228,7 @@ function updatePlannerMetrics(m){
  if(strip){
   const status=result.overBudget?'OVER BUDGET':!result.complete?'INCOMPLETE':result.overIdeaCap?'CAP REVIEW':'FITS';
   strip.dataset.status=result.overBudget?'danger':!result.complete||result.overIdeaCap?'warning':'good';
-  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',usdWithCad(result.plannedDebitUsd,m.account.fx)],['RISK USED',cadWithUsd(result.plannedReserveCad,m.account.fx)],['RISK LEFT',cadWithUsd(result.remainingCad,m.account.fx)],['STATUS',status],['PREMIUMS',usdWithCad(result.plannedPremiumUsd,m.account.fx)],['ACTIVE BIDS',String(countActiveBids(m.account.id))]];
+  const stats=[['IDEAS',String(result.total)],['TOTAL CASH',cad(result.plannedDebitUsd*m.account.fx)],['RISK USED',cad(result.plannedReserveCad)],['RISK LEFT',cad(result.remainingCad)],['STATUS',status],['PREMIUMS',cad(result.plannedPremiumUsd*m.account.fx)],['ACTIVE BIDS',String(countActiveBids(m.account.id))]];
   strip.innerHTML=stats.map(([label,value],index)=>`<div class="planner-summary-chip ${index===3?'planner-summary-left':index===4?'planner-summary-status':index===6?'planner-summary-active-bids':index===5?'planner-summary-secondary':''}"><span>${label}</span><strong${index===6?' id="plannerActiveBidCount"':''}>${value}</strong></div>`).join('');
  }
  $('planIdeaCount').textContent=`${result.total} of ${MAX_PLAN_IDEAS} drafts · ${result.priced} priced`;
