@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.67.3 — Carry idea names into trade plans
+
+- Prefill the editable Thesis / Trade Idea field when recording a named Quick Size Check idea as a new position. The confirmed thesis is saved with the plan and included in the single-trade export.
+
 ## v3.67.2 — Compact idea and projection layout
 
 - Group planned and stressed loss, omit the manual premium banner, and show the one-contract CAD shortfall beside the quantity field.
