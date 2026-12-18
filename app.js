@@ -2042,7 +2042,7 @@ function addPosition(){if(isIntraday(account())){mergeStoredLockouts();if(isIntr
  ${field('EST. LOSS % OF TOTAL ENTRY COST','plannedLossPct','number',pref?.plannedLossPct??'',{min:0,max:100,step:.1})}
  ${field('UNDERLYING TARGETS / TP LEVELS','targetLevels','text','',{maxlength:220})}
  ${field('REVIEW DATE / TIME STOP','reviewBy','date','')}
- ${tradePlanNotesMarkup()}
+ ${tradePlanNotesMarkup({thesis:pref?.name?.trim()})}
  </div><div id="newPreview" class="modal-summary"></div>${formEnd('Record position')}</form>`;
  const f=dialog('New swing position','ENTRY / QUOTE',body,(d)=>{
  const ticker=getText(d,'ticker').toUpperCase().replace(/[^A-Z0-9.\-]/g,'');if(!ticker)throw new Error('Enter a ticker.');

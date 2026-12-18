@@ -324,7 +324,7 @@ try{
  await until('!!document.querySelector("[data-action=close-position][data-id=weekend-exit]")');
  const swingFixture=structuredClone(weekend);
  swingFixture.revision=1400;
- swingFixture.accounts.push({...state.accounts[0],id:'swing-test',name:'QA Swing',portfolioType:'swing'});
+ swingFixture.accounts.push({...state.accounts[0],id:'swing-test',name:'QA Swing',portfolioType:'swing',riskPct:10});
  const partial={...weekend.positions[0],id:'partial-swing',accountId:'swing-test',expiry:'2026-12-18'};
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
   const original=window.fetch.bind(window);
@@ -396,6 +396,21 @@ try{
  assert.deepEqual(await evaluate(`(()=>{const p=JSON.parse(localStorage.getItem('swing-risk-desk:data:v1')).positions.find(p=>p.id==='partial-swing');return [p.fills[0].price,p.exits[0].qty,p.journalEntries.at(-1).kind]})()`),[1.5,1,'Buy fill correction']);
  await evaluate(`document.querySelector('[data-desk-section="size"]').click();true`);
  await until('document.getElementById("compactRisk").classList.contains("is-visible")');
+ await evaluate(`(()=>{
+  document.querySelector('[data-action="add-plan-idea"]').click();
+  const card=document.querySelector('#quickPlanner .draft-idea.is-expanded');
+  for(const [name,value] of Object.entries({ticker:'IWM',expiry:'2026-12-18',strike:'200',price:'.5',qty:'1',name:'Reclaim & hold the opening range'})){
+   const input=card.querySelector('[name="'+name+'"]');
+   input.value=value;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  card.querySelector('[data-action="plan-to-position"]').click();
+  return true;
+ })()`);
+ assert.equal(await evaluate('document.querySelector("#dialogBody [name=thesis]").value'),'Reclaim & hold the opening range');
+ await evaluate('document.querySelector("#dialogBody form").requestSubmit();true');
+ assert.equal(await evaluate(`JSON.parse(localStorage.getItem('swing-risk-desk:data:v1')).positions.find(p=>p.ticker==='IWM')?.thesis`),'Reclaim & hold the opening range');
+ await evaluate('document.querySelector("#dialogBody [data-action=close-recorded-idea]").click();true');
  await evaluate(`document.getElementById('compactPortfolioTrigger').click();document.querySelector('#compactPortfolioOptions [data-portfolio-id="day-test"]').click();true`);
  assert.equal(await evaluate(`document.getElementById('compactPortfolioTrigger').title`),'QA Day');
  assert.equal(await evaluate(`document.getElementById('accountSelect').value`),'day-test');
