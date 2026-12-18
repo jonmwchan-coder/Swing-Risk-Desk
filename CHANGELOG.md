@@ -1,5 +1,11 @@
 # Swing Risk Desk — production release history
 
+## v3.67.4 — Fill corrections and IBKR partial reconciliation
+
+- Use corrected manual swing entries and exits across ledger load, sync, position and risk calculations, and single-trade exports.
+- Replace uniquely matched provisional executions with their IBKR partial fills and retain originals in the audit history. Hold ambiguous overlaps for review.
+- No database migration. Production verification is tracked on the release pull request.
+
 ## v3.67.3 — Carry idea names into trade plans
 
 - Prefill the editable Thesis / Trade Idea field when recording a named Quick Size Check idea as a new position. The confirmed thesis is saved with the plan and included in the single-trade export.

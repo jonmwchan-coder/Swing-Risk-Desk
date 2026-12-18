@@ -1,5 +1,13 @@
 # Pending changes
 
+## IBKR manual fill overlap
+
+Unreleased candidate. A unique manual execution can be replaced with the matching IBKR execution group when the account, contract, side, trade date and combined quantity agree and the price evidence identifies the group. The individual IBKR rows, commissions, times and source IDs are retained. The manual row remains in archived reconciliation history, and ambiguous overlaps stay in the broker inbox. Replayed duplicated VZ and SPCX using the source rows retained in the backup. Both reconciled to the expected quantities without adding exposure; repeat import added zero. Twelve targeted tests passed. Full release checks and production authorization are pending.
+
+## Individual trade export fill precedence
+
+Unreleased candidate. Manual swing buy and sell corrections feed the shared ledger on load and sync, so current account risk, position basis, P&L and exports use the same executions. Edit sell is available under Fills / corrections. Existing broker net P&L overrides remain explicit inputs and can be removed in that editor. Historical analysis snapshots retain their saved inputs. Broker-linked and Market State executions use existing reconciliation. No schema migration. Eleven targeted tests and app syntax passed locally. Full release checks and production authorization are pending.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.
