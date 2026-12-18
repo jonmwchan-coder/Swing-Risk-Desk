@@ -331,7 +331,7 @@ try{
   window.fetch=(url,...args)=>{
    if(typeof url!=='string'||!url.startsWith('/api/option-quote?'))return original(url,...args);
    const symbol=new URL(url,location.href).searchParams.get('symbol');
-   return Promise.resolve(Response.json({symbol,optionBidUsd:1.4,optionAskUsd:1.6,quoteAt:'2026-12-11T20:59:00Z'}));
+   return Promise.resolve(Response.json({symbol,optionBidUsd:1.4,optionAskUsd:1.6,spotUsd:495,ivPct:40,quoteAt:'2026-12-11T20:59:00Z'}));
   };
  })()`});
  const sale={id:'swing-exit',date:day,time:'11:00:00',qty:1,price:1,fee:.8,fx:1.4};
@@ -346,6 +346,34 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate(`(()=>{
+  document.querySelector('#quickPlanner .draft-toggle').click();
+  const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','500'],['price','1.50'],['qty','0']]){
+   const input=card.querySelector('input[name="'+name+'"]');
+   input.value=value;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  card.querySelector('[data-action="analyze-idea"]').click();
+  return true;
+ })()`);
+ await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
+ await evaluate(`(()=>{
+  const target=document.querySelector('#optionPreview [name="target-price"]');
+  target.value='510';target.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+ })()`);
+ assert.match(await evaluate('document.querySelector("#optionPreviewResults .preview-return")?.textContent'),/%$/);
+ assert.match(await evaluate('document.querySelector("#optionPreviewResults").textContent'),/USD \$100\.40/);
+ for(const close of ['analyze-idea','close-option-preview']){
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getAttribute("aria-expanded")'),'false');
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").textContent'),'Hide %');
+  assert.ok(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").getBoundingClientRect().width>0'));
+  await evaluate(`document.querySelector('[data-action="${close}"]').click();true`);
+  assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]")!==null'),true);
+  if(close==='analyze-idea')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ }
  await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');
  assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger .portfolio-swing-count").textContent'),'1');
  for(const width of [1280,820,390]){

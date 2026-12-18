@@ -21,7 +21,7 @@ test('ledger, sizing, and projection occur in this order as three full-width das
 });
 test('Analyze % brings the selected standalone preview into view, retaining quote request',()=>{
  assert.match(app,/\$\('optionPreview'\)\?\.scrollIntoView\(\{block:'start',behavior:'smooth'\}\)/);
- assert.match(app,/if\(opening\)\$\('optionPreview'\)\?\.scrollIntoView/);
+ assert.match(app,/case 'analyze-idea':[\s\S]*?\$\('optionPreview'\)\?\.scrollIntoView/);
  assert.match(app,/void refreshOptionQuote\(\)/);
  assertCurrentRelease();
 

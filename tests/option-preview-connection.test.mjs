@@ -5,7 +5,7 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const server=fs.readFileSync(new URL('../api/option-quote.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 test('Analyze % automatically requests only the selected idea quote once, not all ideas',()=>{
- assert.match(app,/case 'analyze-idea':\{const opening=.*?if\(opening\)\{void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\}break;\}/);
+ assert.match(app,/case 'analyze-idea':\{[\s\S]*?closeIdeaAnalysis\(\);break;\}[\s\S]*?void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\s*break;\s*\}/);
  assert.match(app,/const isSelected=\(\)=>account\(\)\.id===accountId&&selectedPreviewId===idea\.id&&optionPanelMode==='analyze'/);
  assert.match(app,/if\(!\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\)\)return;/);
  assert.match(app,/if\(prior\?\.key===key\)\{[\s\S]*?return;\s*\}/,'an in-flight exact-contract request is deduplicated');

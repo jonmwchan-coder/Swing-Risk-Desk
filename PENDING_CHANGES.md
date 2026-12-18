@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.67.1 — Quick idea analysis
+
+Analyze % collapses the editor and keeps Hide % accessible. Hide % and the panel close button restore the selected idea. A zero-add draft uses the matching holding’s remaining cost basis, or a labeled one-contract scenario when there is no holding. Frontend only. Production release awaits authorization.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.
