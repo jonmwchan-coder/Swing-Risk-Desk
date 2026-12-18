@@ -202,6 +202,10 @@ try{
  assert.equal(await evaluate('document.querySelector(".draft-bid-pill").textContent'),"Bid 5.20");
  assert.equal(await evaluate('document.querySelectorAll("#accountSelect option .portfolio-bid-count").length'),1);
  assert.equal(await evaluate('document.querySelector("#accountSelect selectedcontent .portfolio-bid-count").textContent'),"1");
+ assert.deepEqual(await evaluate(`['selectedcontent','option[selected]'].map(selector=>{
+  const style=getComputedStyle(document.querySelector('#accountSelect '+selector+' .portfolio-bid-count'));
+  return [style.backgroundColor,style.color];
+ })`),[['rgb(184, 128, 0)','rgb(255, 255, 255)'],['rgb(184, 128, 0)','rgb(16, 35, 45)']]);
  assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"1");
  assert.equal(await evaluate('document.getElementById("plannerActiveBidPremium").textContent'),"CAD $728.00");
  assert.equal(await evaluate('document.querySelector("#plannerSummaryStrip .planner-summary-chip:last-child").textContent'),"ACTUAL RISK LEFTCAD $225.00");
@@ -209,7 +213,7 @@ try{
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".draft-idea.is-expanded .draft-ticker")).color'),"rgb(255, 223, 120)");
  await evaluate('document.querySelector(".draft-idea.is-expanded .draft-toggle").click();true');
  await evaluate('window.restoreCssSupports=CSS.supports;CSS.supports=(...args)=>args[1]==="base-select"?false:window.restoreCssSupports.apply(CSS,args);document.getElementById("accountSelect").dispatchEvent(new Event("change"));true');
- assert.deepEqual(await evaluate(`(()=>{const picker=document.querySelector('#portfolioFallback'),trigger=picker.querySelector('summary'),closed=trigger.querySelector('.portfolio-bid-count');trigger.click();const option=picker.querySelector('button[aria-current=true]'),open=option.querySelector('.portfolio-bid-count'),right=(row,badge)=>row.getBoundingClientRect().right-badge.getBoundingClientRect().right<30;return [closed.textContent,getComputedStyle(closed).backgroundColor,getComputedStyle(open).backgroundColor,right(trigger,closed),right(option,open)]})()`),['1','rgb(8, 127, 121)','rgb(255, 255, 255)',true,true]);
+ assert.deepEqual(await evaluate(`(()=>{const picker=document.querySelector('#portfolioFallback'),trigger=picker.querySelector('summary'),closed=trigger.querySelector('.portfolio-bid-count');trigger.click();const option=picker.querySelector('button[aria-current=true]'),open=option.querySelector('.portfolio-bid-count'),right=(row,badge)=>row.getBoundingClientRect().right-badge.getBoundingClientRect().right<30;return [closed.textContent,getComputedStyle(closed).backgroundColor,getComputedStyle(open).backgroundColor,getComputedStyle(closed).color,getComputedStyle(open).color,right(trigger,closed),right(option,open)]})()`),['1','rgb(184, 128, 0)','rgb(184, 128, 0)','rgb(255, 255, 255)','rgb(16, 35, 45)',true,true]);
  await evaluate('document.querySelector("#portfolioFallbackOptions button[aria-current=true]").click();CSS.supports=window.restoreCssSupports;document.getElementById("accountSelect").dispatchEvent(new Event("change"));true');
  for(const width of [1280,820,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
@@ -317,7 +321,7 @@ try{
  await evaluate(`document.querySelector('#portfolioFallbackTrigger').click();document.querySelector('[data-portfolio-id="swing-test"]').click();document.querySelector('#portfolioFallbackTrigger').click();true`);
  assert.deepEqual(await evaluate(`['#portfolioFallbackTrigger','#portfolioFallbackOptions [aria-current="true"]'].map(selector=>{const badge=document.querySelector(selector+' .portfolio-swing-count'),style=getComputedStyle(badge);return [badge.textContent,style.backgroundColor,style.color,style.width]})`),[
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
-  ['1','rgb(255, 255, 255)','rgb(20, 117, 71)','20px']
+  ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
  await seed('2026-12-12T17:00:00Z',weekend);
  const openExit=()=>evaluate('document.querySelector("[data-action=close-position][data-id=weekend-exit]").click();true');
