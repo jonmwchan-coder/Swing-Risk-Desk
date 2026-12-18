@@ -32,7 +32,7 @@ test('missing-IV response is explained and manual IV is retained on quote refres
  assert.match(app,/data-action="enter-manual-iv"/);
  assert.match(app,/case 'enter-manual-iv'/);
  const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
- assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint,initialPrice,initialManual,verified\}\)/);
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified\}\)/);
  assert.match(quotePolicy,/if\(!\(p\.ivManual&&Number\(p\.ivPct\)>0\)\)\{p\.ivManual=false;p\.ivPct=iv!==null&&iv>0\?String\(iv\):'';\}/);
  assert.match(app,/if\(name==='ivPct'\)\{p\.ivManual=Number\(p\.ivPct\)>0/);
  assert.match(app,/p\.spot='';p\.ivPct='';p\.ivManual=false;/);

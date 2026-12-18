@@ -1,3 +1,4 @@
+import {quickPremiumModel,impliedQuickUnderlying} from './lib/quick-premium.mjs';
 import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
@@ -1044,6 +1045,73 @@ function draftQuoteUnavailableReason(idea){
  return timing&&(!timing.session||timing.expired)?'Same-day model session is closed.':'';
 }
 function canRefreshDraftQuote(idea){return !draftQuoteUnavailableReason(idea);}
+const underlyingTrades=new Map();
+function underlyingTrade(idea){
+ return underlyingTrades.get(normalizeTicker(idea.ticker))?.trade;
+}
+function quickUnderlyingValues(idea){
+ const contract=draftContract(idea),trade=underlyingTrade(idea);
+ const model=quickPremiumModel(contract,idea,new Date(),state.customClosed||[]);
+ if(idea.premiumDriver==='price'){
+  const implied=impliedQuickUnderlying(model,contract,idea.price);
+  return {spot:implied===null?'':implied.toFixed(2),source:implied===null?'Estimate unavailable':'Implied underlying'};
+ }
+ if(idea.premiumDriver==='underlying')return {spot:idea.scenarioSpot,source:'Manual',model};
+ if(!trade)return {spot:'',source:'',model};
+ const time=new Date(trade.at),day=torontoToday(time),current=day===today();
+ const session=!current?'Prior trade':+time<easternClockMs(day,9,30)?'Premarket':+time>=easternCloseMs(day)?'After hours':'Regular session';
+ const clock=time.toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit'});
+ return {spot:String(trade.price),source:session+' · '+(!current?fmtDate(day)+' ':'')+clock+' ET'+(trade.feed==='delayed_sip'?' · Delayed':''),
+  autoModel:current&&session==='Premarket'&&model?.opening,model};
+}
+function updateQuickPremium(idea){
+ const values=quickUnderlyingValues(idea);
+ const modeled=idea.premiumDriver==='underlying'||(!idea.premiumDriver&&!idea.priceManual&&values.autoModel);
+ if(modeled){
+  const price=Number(values.spot)>0?values.model?.price(Number(values.spot)):null;
+  idea.price=price>=0.01?price.toFixed(4):'';
+  idea.modeledPremium=idea.price?(values.model.opening?'Est. at open':'Estimated premium'):'';
+ }else if(idea.modeledPremium){
+  idea.price=idea.marketMid||'';
+  delete idea.modeledPremium;
+ }
+}
+function renderQuickPremiumFields(card,idea){
+ const spot=card?.querySelector('[name="scenarioSpot"]');
+ if(!spot)return;
+ const values=quickUnderlyingValues(idea);
+ if(document.activeElement!==spot)spot.value=values.spot;
+ const premium=card.querySelector('[name="price"]');
+ if(document.activeElement!==premium)premium.value=idea.price;
+ card.querySelector('[data-underlying-source]').textContent=values.source;
+ card.querySelector('[data-model-premium]').textContent=(idea.modeledPremium&&idea.preview?.quoteAt
+  ?idea.modeledPremium+' · '+fmtDate(torontoToday(new Date(idea.preview.quoteAt)))+' IV':idea.modeledPremium)||
+  (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':'');
+ const summary=card.querySelector('[data-idea-premium]');
+ if(summary)summary.innerHTML=Number(idea.price)>0?usdWithCad(Number(idea.price),account().fx):'—';
+}
+async function fetchUnderlying(idea,{force=false}={}){
+ const ticker=normalizeTicker(idea.ticker),entry=underlyingTrades.get(ticker);
+ if(!/^[A-Z][A-Z0-9.\-]{0,11}$/.test(ticker)||entry?.pending||(!force&&entry&&Date.now()-entry.at<30000))return;
+ const request={at:Date.now(),trade:entry?.trade,pending:true};
+ underlyingTrades.set(ticker,request);
+ try{
+  const response=await fetch('/api/underlying-price?symbol='+encodeURIComponent(ticker),{cache:'no-store',signal:AbortSignal.timeout(7000)});
+  const trade=response.ok?await response.json():null;
+  if(trade?.ticker===ticker&&Number.isFinite(trade.price)&&trade.price>0&&Number.isFinite(Date.parse(trade.at)))request.trade=trade;
+ }catch{/* The last successful trade retains its original timestamp. */}
+ finally{request.pending=false;}
+ let changed=false;
+ for(const draft of plannerIdeas()){
+  if(normalizeTicker(draft.ticker)!==ticker)continue;
+  const before=draft.price,previousLabel=draft.modeledPremium;
+  updateQuickPremium(draft);
+  changed ||= before!==draft.price||previousLabel!==draft.modeledPremium;
+ }
+ if(changed)persistPlannerDrafts();
+ updatePlannerMetrics(analytics());
+}
+
 function cancelDraftQuote(idea){
  if(!idea)return;
  const pending=pendingDraftQuotes.get(idea);
@@ -1199,7 +1267,7 @@ function renderPlanner(m){
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
     ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
-      <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><div class="draft-premium-field"><label><span>BUY PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div></div><label><span>BUY FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
+      <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><label><span>UNDERLYING (USD)</span><input type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><small class="quick-price-note" data-underlying-source></small></label><div class="draft-premium-field"><label><span>PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div><small class="quick-price-note" data-model-premium></small></div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
       <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
       <label><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label>
       <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available"></label><small data-sizing aria-live="polite"></small></div></div></div>`:''}
@@ -1212,6 +1280,8 @@ function renderPlanner(m){
  const savedBtn=$('savedIdeasButton');if(savedBtn)savedBtn.textContent='Saved ideas ('+(plannerSavedIdeas[m.account.id]||[]).length+')';
 
  updatePlannerMetrics(m);renderOptionPreview();
+ const expanded=ideas.find(idea=>idea.id===expandedPlanId);
+ if(expanded)void fetchUnderlying(expanded);
 }
 function updatePlannerMetrics(m){
  const drafts=plannerIdeas(m.account.id),beforeSizing=JSON.stringify(drafts);
@@ -1225,6 +1295,7 @@ function updatePlannerMetrics(m){
    if(copyBtn)copyBtn.disabled=state.accounts.length<2||isEmptyPlannerPlaceholder(idea);
    const parkBtn=card?.querySelector('[data-action="park-plan-idea"]');if(parkBtn)parkBtn.disabled=isEmptyPlannerPlaceholder(idea);
    updateDraftQuoteButton(card,idea);
+   renderQuickPremiumFields(card,idea);
    if(lossInput)lossInput.placeholder=r.positionId&&r.plannedLossPct!=null?String(r.plannedLossPct):'Not set';
    const lossLabel=card?.querySelector('[data-idea-loss]');if(lossLabel){lossLabel.hidden=!r.valid||r.plannedLossPct==null;lossLabel.innerHTML=r.valid&&r.plannedLossPct!=null?`Planned loss ${Math.round(r.plannedLossPct)}% · ${usdWithCad(r.plannedLossUsd,m.account.fx)}`:'';}
    const stressedLoss=card?.querySelector('[data-idea-stressed-loss]');
@@ -1438,8 +1509,11 @@ function pickChainContract(el){
  idea.quoteMessage='Contract changed. Old premium cleared; refreshing the new exact contract.';
  // Never carry a stale manually entered premium across a strike/side change.
  idea.price='';idea.priceManual=false;
+ if(idea.premiumDriver==='price')delete idea.premiumDriver;
+ delete idea.modeledPremium;
  adoptTickerLevels(idea);
  seedDraftFromChainQuote(idea,entry.data,row,side,buildOCCSymbol(draftContract(idea)));
+ updateQuickPremium(idea);
  persistPlannerDrafts();
  chainFetchToken++;
  selectedPreviewId=null;optionPanelMode='analyze';expandedPlanId=idea.id;
@@ -1691,6 +1765,7 @@ function updateOptionPreviewResults(){
 // expiration or contract-listing endpoint; initial selection may verify the contract.
 async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}={}){
  if(!canRefreshDraftQuote(idea))return;
+ void fetchUnderlying(idea,{force:useMidpoint});
  const accountId=account().id,key=draftContractKey(idea),symbol=buildOCCSymbol(draftContract(idea));
  if(!(plannerDrafts[accountId]||[]).includes(idea))return;
  const isSelected=()=>account().id===accountId&&selectedPreviewId===idea.id&&optionPanelMode==='analyze';
@@ -1723,7 +1798,8 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
    throw Error(data.error||'Indicative quote unavailable');
   }
   ensurePreview(idea);
-  const result=applyDraftMarketQuote(idea,data,symbol,{useMidpoint,initialPrice,initialManual,verified});
+  const result=applyDraftMarketQuote(idea,data,symbol,{useMidpoint:useMidpoint&&!idea.premiumDriver,initialPrice,initialManual,verified});
+  updateQuickPremium(idea);
   if(isSelected()){
    quoteConnectionState='connected';
    quoteRefreshMessage=!result.valid?idea.quoteMessage:result.missingIv?'No usable IV returned. Enter your broker IV to run the simulation.':result.missingSpot?'Underlying price unavailable; enter manually.':idea.quoteMessage;
@@ -2708,12 +2784,22 @@ $('optionPreview').addEventListener('input',e=>{
 $('quickPlanner').addEventListener('input',e=>{
  const el=e.target.closest('[data-draft-id]');if(!el)return;
  const idea=plannerIdeas().find(x=>x.id===el.dataset.draftId),name=e.target.name;
- if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','fee','stressMultiple','plannedLossPct'].includes(name))return;
+ if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','scenarioSpot','fee','stressMultiple','plannedLossPct'].includes(name))return;
  const before=draftContractKey(idea);
  if(['ticker','optionType'].includes(name)&&!tickerInputOrigins.has(idea.id))tickerInputOrigins.set(idea.id,tickerScenarioKey(idea));
  const updated=name==='ticker'?normalizeTicker(e.target.value):e.target.value;
  if(String(idea[name]??'')!==String(updated))idea.modifiedAt=new Date().toISOString();
  idea[name]=updated;
+ if(name==='scenarioSpot'){
+  idea.premiumDriver=Number(updated)>0?'underlying':'';
+  idea.priceManual=false;
+  if(!idea.premiumDriver)idea.price=idea.marketMid||'';
+ }
+ if(name==='price'){
+  idea.premiumDriver=Number(updated)>0?'price':'';
+  delete idea.modeledPremium;
+ }
+ if(name==='ticker'){delete idea.premiumDriver;delete idea.scenarioSpot;}
  // Manual date choice applies only to this contract; changing ticker, strike
  // or direction returns the new contract to the verified-only dropdown.
  if(['ticker','optionType'].includes(name))manualExpiryIds.delete(idea.id);
@@ -2728,12 +2814,14 @@ $('quickPlanner').addEventListener('input',e=>{
   }
   const p=ensurePreview(idea);p.spot='';p.ivPct='';p.ivManual=false;p.bid='';p.ask='';p.quoteAt='';p.quoteSource='New contract requires new quote';
   idea.marketMid='';idea.contractSymbol='';idea.quoteStatus='';idea.quoteMessage='Contract changed — Analyze % to refresh quote.';
+  delete idea.modeledPremium;
   if(!idea.priceManual){idea.price='';const price=el.querySelector('[name="price"]');if(price)price.value='';}
   quoteConnectionState='unknown';quoteRefreshMessage='';
  }
  if(name==='price')idea.priceManual=String(idea.price).trim()!=='';
  if(name==='qty'&&idea.autoQty!==undefined)idea.autoQty=false;
- if(['plannedLossPct','stressMultiple'].includes(name)||(name==='price'&&idea.autoQty!==undefined))idea.autoQty=true;
+ if(['plannedLossPct','stressMultiple'].includes(name))idea.autoQty=true;
+ if(['price','scenarioSpot'].includes(name))updateQuickPremium(idea);
  if(name==='fee')idea.feeManual=true;
  if(name==='qty'&&!idea.feeManual){idea.fee=estimateOrderFee(account(),'BUY',idea.qty).toFixed(2);const fee=el.querySelector('[name="fee"]');if(fee)fee.value=idea.fee;}
  persistPlannerDrafts();updatePlannerMetrics(analytics());
@@ -2784,6 +2872,11 @@ $('quickPlanner').addEventListener('change',e=>{
   }else if(e.target.value)applyListedExpiry(node.dataset.draftId,e.target.value);
   return;
  }
+ if(['price','scenarioSpot'].includes(e.target.name)){
+  const idea=plannerIdeas().find(x=>x.id===node.dataset.draftId);
+  if(idea&&!quickPremiumModel(draftContract(idea),idea,new Date(),state.customClosed||[]))void refreshDraftPremium(idea,{verifyContract:false});
+  return;
+ }
  if(!['ticker','expiry','strike','optionType'].includes(e.target.name))return;
  const idea=plannerIdeas().find(x=>x.id===node.dataset.draftId);
  if(!idea)return;
@@ -2796,6 +2889,7 @@ $('quickPlanner').addEventListener('change',e=>{
  }
  adoptTickerLevels(idea);
  if(['ticker','optionType'].includes(e.target.name))queueListedExpirations(idea,true);
+ if(e.target.name==='ticker')void fetchUnderlying(idea);
  if(selectedPreviewId===idea.id)void ensureAtmRange(idea);
  if(selectedPreviewId===idea.id&&optionPanelMode==='chain'){
   renderOptionPreview();void ensureAtmRange(idea);void refreshOptionChain();
