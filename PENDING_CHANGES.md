@@ -1,5 +1,9 @@
 # Pending changes
 
+## Individual trade export fill precedence
+
+Unreleased candidate. Single-trade handoffs identify current recorded executions, distinguish manual rows from broker-linked rows, and label correction history as audit evidence. A restored fill counts once through the current execution list. Bids and plan notes do not establish execution prices. Export-only change with no migration. All seven targeted export tests passed locally. Production release requires authorization and release checks.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.
