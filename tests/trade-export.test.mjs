@@ -94,3 +94,23 @@ test('export requires a matching portfolio and position',()=>{
  const s=fixture();assert.throws(()=>buildSingleTradeHandoff(s,'nonexistent'),/Trade not found/);
  s.accounts=s.accounts.filter(x=>x.id!=='bdi');assert.throws(()=>buildSingleTradeHandoff(s,'pos-smh-bdi'),/matching portfolio/);
 });
+
+test('review handoff counts current corrected fills once and retains older values for audit',()=>{
+ const s=fixture();
+ s.positions[0].fills[1].price=1.52;
+ s.archive.push(
+   {kind:'transaction',positionId:'pos-smh-bdi',record:{tx:entry('buy-2',1,1.41,.7673),side:'BUY'},restoredAt:'2026-11-13T20:01Z'},
+   {kind:'transaction',positionId:'pos-smh-bdi',record:{tx:entry('removed',3,1.99,1),side:'BUY'}}
+ );
+ const bundle=buildSingleTradeHandoff(s,'pos-smh-bdi');
+ const buys=bundle.orderedExecutions.filter(t=>t.side==='BUY');
+ assert.equal(bundle.summary.totalContractsBought,2);
+ assert.deepEqual(buys.map(t=>[t.id,t.price,t.executionSource]),[
+   ['buy-1',1.55,'broker_linked'],['buy-2',1.52,'manual_ledger']
+ ]);
+ assert.deepEqual(bundle.archivedCorrections.slice(1).map(row=>[
+   row.reviewRole,row.executionIdPresentInCurrentLedger,row.record.tx.price
+ ]),[['audit_only',true,1.41],['audit_only',false,1.99]]);
+ assert.match(bundle.gptMasterHandoff.executionSourceOfTruth,/orderedExecutions/);
+ assert.match(bundle.gptMasterHandoff.orderIntent,/a different price alone/);
+});
