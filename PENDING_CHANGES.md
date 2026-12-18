@@ -2,7 +2,7 @@
 
 ## Individual trade export fill precedence
 
-Unreleased candidate. Cloud and backup merges can preserve an old manual buy row while merging its newer correction note. Reconcile exact-position manual buys using the app-generated correction chain before transaction deduplication. Single-trade exports apply the same reconciliation to a copy before calculating derived values, identify the affected fill IDs, and withhold monetary calculations for unresolved corrections. Broker-linked fills remain protected. Keep correction history and distinguish bids, plans and audit copies from current executions. No schema migration. Ten targeted tests and a replay of the saved VZ discrepancy passed locally. Production release requires authorization and release checks.
+Unreleased candidate. Manual swing buy and sell corrections feed the shared ledger on load and sync, so current account risk, position basis, P&L and exports use the same executions. Edit sell is available under Fills / corrections. Existing broker net P&L overrides remain explicit inputs and can be removed in that editor. Historical analysis snapshots retain their saved inputs. Broker-linked and Market State executions use existing reconciliation. No schema migration. Eleven targeted tests and app syntax passed locally. Full release checks and production authorization are pending.
 
 ## v3.66.0 — Quick Size Check premium estimates
 
