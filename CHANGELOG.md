@@ -1,5 +1,12 @@
 # Swing Risk Desk — production release history
 
+## v3.67.2 — Compact idea and projection layout
+
+- Group planned and stressed loss, omit the manual premium banner, and show the one-contract CAD shortfall beside the quantity field.
+- Prompt for positive quantity on unheld ideas. Analyze existing holdings using their remaining quantity and cost basis.
+- Use the standard collapsed card during analysis and smoothly return to the reopened idea below the sticky banners.
+- Move the portfolio into the contract row, then show the idea name and a labeled entry basis below.
+
 ## v3.67.1 — Quick idea analysis and editing
 
 - Collapse the idea editor for Analyze %, then reopen the selected idea below the sticky banners when closing the panel.
