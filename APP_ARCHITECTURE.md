@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## Quick Size Check premium estimates
+
+The underlying endpoint checks Alpaca SIP, IEX and delayed SIP under existing credentials and returns the freshest eligible trade with source and timestamp. Scenario pricing uses the exact contract IV from the option snapshot and the existing Black–Scholes model, valued at the next regular open outside the session. The last edited field drives the estimate. Manual quantity and the planner board’s account isolation remain intact. No database migration.
+
 ## v3.63.0 — Quick Size Check active bids
 
 Quick Size Check keeps a local planner board for offline edits. Signed-in browsers reconcile active ideas, saved ideas, and bid markers against a separate owner-scoped Supabase board using revision-checked saves. The first nonempty board initializes cloud storage. A browser with an empty board waits for the source device and cannot replace it. The last shared board lets browsers reconcile independent edits and propagate deletions. Concurrent edits to the same idea pause sync with both versions retained. Planner sync never updates the trade ledger or reserves risk.

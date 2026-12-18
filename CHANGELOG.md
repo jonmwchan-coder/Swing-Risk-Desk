@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.66.0 — Quick Size Check premium estimates
+
+Add a two-way stock/premium estimate to the existing swing calculator. Auto sizing uses the estimated premium through the existing sizing rules. Shorten Premium and Fees labels and narrow the fees input.
+
 ## v3.65.1 — Positions market value and return
 
 - Display USD amounts on Positions & partial exits, including the indicative midpoint.

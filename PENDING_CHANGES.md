@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.66.0 — Quick Size Check premium estimates
+
+Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.
+
 ## Cross-device Quick Size Check sync
 
 Active ideas, saved ideas and manual bid markers share an authenticated planner board independently of the ledger. Apply `supabase/2026-12-17-planner-board-sync.sql` before releasing the frontend. Verify owner isolation and revision conflicts in a disposable database before production. The first nonempty signed-in device initializes the board. An empty iPad never uploads over a desktop board.
