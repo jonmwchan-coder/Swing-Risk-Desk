@@ -27,6 +27,9 @@ globalThis.document={getElementById,querySelectorAll:()=>[],querySelector:()=>nu
 await import(new URL('../app.js', import.meta.url).href);
 const positionsHtml=getElementById('positionsFull').innerHTML;
 assert.ok(positionsHtml.includes('data-action="export-trade"'), 'Positions must offer single-trade export on the actual position card');
+assert.match(positionsHtml,/OPEN COST BASIS<\/div><strong>USD \$/);
+assert.doesNotMatch(positionsHtml,/CAD -?\$/);
+assert.doesNotMatch(getElementById('positionsBudget').innerHTML,/CAD -?\$/);
 const h=getElementById('historyTable').innerHTML;
 console.log('HTML characters',h.length);
 assert.ok(h.includes("<th>TP</th>"));
