@@ -1324,19 +1324,19 @@ function renderPlanner(m){
   const moneyOrDash=v=>String(v??'').trim()&&Number.isFinite(Number(v))&&Number(v)>0?usd(Number(v))+' ('+cad(Number(v)*m.account.fx)+')':'—';
   const mid=moneyOrDash(idea.marketMid),p=idea.preview||{};
   const busy=pendingDraftQuotes.has(idea);
-  const quote=busy?'Fetching quote…':idea.quoteStatus==='unavailable'?'Quote unavailable · verify planned premium':idea.priceManual?`Manual premium${mid!=='—'?' · Mid '+mid:''}`:idea.quoteStatus==='indicative'?`Indicative mid ${mid}`:idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'Saved indicative quote · refresh':'Quote not loaded';
-  const quoteTone=busy?'loading':idea.quoteStatus==='unavailable'?'warning':idea.priceManual?'manual':idea.quoteStatus==='indicative'?'indicative':idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'warning':'empty';
-  return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}">
+  const quote=busy?'Fetching quote…':idea.quoteStatus==='unavailable'?'Quote unavailable · verify planned premium':idea.quoteStatus==='indicative'?`Indicative mid ${mid}`:idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'Saved indicative quote · refresh':'Quote not loaded';
+  const quoteTone=busy?'loading':idea.quoteStatus==='unavailable'?'warning':idea.quoteStatus==='indicative'?'indicative':idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'warning':'empty';
+  return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}" data-manual-premium="${Boolean(idea.priceManual)}">
     <div class="draft-head"><button type="button" class="draft-toggle" data-action="toggle-plan-details" data-plan-id="${esc(idea.id)}" aria-expanded="${detailsOpen}" aria-label="${detailsOpen?'Collapse':'Expand'} ${esc(symbol)} ${esc(name)}" title="${detailsOpen?'Collapse idea':'Expand idea'}">${detailsOpen?'−':'+'}</button><div class="draft-identity"><strong class="draft-ticker" data-idea-ticker>${esc(symbol)}</strong><span class="draft-idea-name" data-idea-name>${esc(name)}</span><div class="draft-contract-group">${bidContractMarkup(idea,editing)}</div><span data-listing-badge class="draft-listing-indicator">${listingBadge(idea)}</span></div>
       <div class="draft-actions"><button type="button" class="draft-preview-btn" data-action="analyze-idea" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='analyze'}">${selectedPreviewId===idea.id&&optionPanelMode==='analyze'?'Hide %':'Analyze %'}</button><button type="button" class="draft-chain-btn" data-action="view-option-chain" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='chain'}" title="Compare call and put volume, open interest and indicative quotes for this expiration">${selectedPreviewId===idea.id&&optionPanelMode==='chain'?'Hide chain':'View chain'}</button><button type="button" class="draft-edit-btn" data-action="copy-planner-idea" data-plan-id="${esc(idea.id)}" title="Copy only this idea to another portfolio" ${state.accounts.length<2||isEmptyPlannerPlaceholder(idea)?'disabled':''}>Copy to portfolio…</button><button type="button" class="draft-edit-btn draft-park-btn" data-action="park-plan-idea" data-plan-id="${esc(idea.id)}" title="Save the idea and all its targets for later" ${isEmptyPlannerPlaceholder(idea)?'disabled':''}>Save for later</button><button type="button" class="draft-record" data-action="plan-to-position" data-plan-id="${esc(idea.id)}" ${riskRow?.valid&&riskRow.qty>0&&draftContract(idea)?'':'disabled'}>${riskRow?.existingQty?'Record add':'Record'}</button></div><button type="button" class="draft-remove" data-action="remove-plan-idea" data-plan-id="${esc(idea.id)}" title="Delete idea" aria-label="Delete ${esc(symbol)} ${esc(name)}">×</button></div>
-    <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-field" data-idea-stressed-loss></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
+    <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-loss-summary"><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-field" data-idea-stressed-loss></span></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
     ${active?'<small class="draft-record-hint" id="draftRecordHint" data-record-hint hidden></small>':''}
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
     ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div><p class="draft-analysis-error" id="analysisInputError" data-analysis-error role="alert" hidden></p>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
       <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><label><span>UNDERLYING (USD)</span><input type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><small class="quick-price-note" data-underlying-source></small></label><div class="draft-premium-field"><label><span>PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div><small class="quick-price-note" data-model-premium></small></div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
       <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
-      <label><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"></label>
+      <label class="draft-qty-field"><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><span class="draft-qty-row"><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"><small class="draft-qty-extra" data-qty-extra aria-live="polite" hidden></small></span></label>
       <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available"></label><small data-sizing aria-live="polite"></small></div></div></div>`:''}
     <div class="draft-metrics" data-plan-status="${esc(idea.id)}"></div>
     <details class="draft-quote-detail"><summary>Quote details</summary><div class="draft-quote-body"><div><span>Source</span><strong>${esc(p.quoteSource||'Not requested')}</strong></div><div><span>Bid / ask</span><strong>${esc(moneyOrDash(p.bid))} / ${esc(moneyOrDash(p.ask))}</strong></div><div><span>Midpoint</span><strong>${esc(mid)}</strong></div><div><span>Quote time (UTC)</span><strong>${esc(p.quoteAt||'Not available')}</strong></div><p>${esc(idea.quoteMessage||'Select a contract to request a quote.')}</p><small>Indicative Alpaca Basic, not executable OPRA quotes. Verify your broker quote.</small></div></details>
@@ -1380,10 +1380,11 @@ function updatePlannerMetrics(m){
     if(hint&&record.disabled){
      const extra=r.valid&&!r.qty?sizing.get(idea.id)?.extra:0;
      hint.textContent=!contract?'Complete the contract to record.':!r.valid?r.reason:
-      extra>0?`${cad(extra)} more risk room needed for 1 contract at the current premium.`:
+      extra>0?'':
       `Enter at least 1 ${r.existingQty?'additional ':''}contract to record.`;
-     hint.hidden=false;
-     record.setAttribute('aria-describedby',hint.id);
+     hint.hidden=!hint.textContent;
+     if(hint.hidden)record.removeAttribute('aria-describedby');
+     else record.setAttribute('aria-describedby',hint.id);
     }else{
      if(hint)hint.hidden=true;
      record.removeAttribute('aria-describedby');
@@ -1398,12 +1399,15 @@ function updatePlannerMetrics(m){
      const input=card.querySelector('[name="'+key+'"]');
      if(input&&document.activeElement!==input)input.value=idea[key];
     }
+    const extra=card.querySelector('[data-qty-extra]');
+    extra.hidden=!(meta.extra>0);
+    extra.textContent=extra.hidden?'':`+${money(meta.extra)} for +1 con`;
+    extra.title=extra.hidden?'':`${cad(meta.extra)} more risk room for one additional contract`;
     const hint=card.querySelector('[data-sizing]');
     const note=meta.locked?(m.account.mode==='strict'?'Full premium reserve':'Existing position stress'):idea.autoQty===undefined?'Edit loss to auto-size':'';
     card.querySelector('[data-risk-room]').value=cad(meta.room);
     hint.innerHTML=(meta.valid?
-     (idea.autoQty?'Auto':'Recommended')+' · '+meta.qty+(meta.qty===0?' · No contract fits':'')+
-     (meta.extra==null?'':'<br>'+cad(meta.extra)+' more risk room for 1 more contract'):
+     (idea.autoQty?'Auto':'Recommended')+' · '+meta.qty+(meta.qty===0?' · No contract fits':''):
      'Check premium, loss and multiplier')+(note?'<br>'+note:'');
    }
    const count=card?.querySelector('[data-idea-qty]');if(count)count.textContent=idea.qty||'—';
@@ -3025,6 +3029,7 @@ $('quickPlanner').addEventListener('input',e=>{
   quoteConnectionState='unknown';quoteRefreshMessage='';
  }
  if(name==='price')idea.priceManual=String(idea.price).trim()!=='';
+ el.dataset.manualPremium=String(Boolean(idea.priceManual));
  if(name==='qty'&&idea.autoQty!==undefined)idea.autoQty=false;
  if(['plannedLossPct','stressMultiple'].includes(name))idea.autoQty=true;
  if(['price','scenarioSpot'].includes(name))updateQuickPremium(idea);

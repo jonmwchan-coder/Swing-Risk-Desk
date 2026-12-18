@@ -1,5 +1,9 @@
 # Pending changes
 
+## Quick Size Check compact risk display
+
+Group Planned loss and Stressed loss. Hide the manual-premium status and put the CAD shortfall for one additional contract beside a narrower quantity field. Production release awaits authorization.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.

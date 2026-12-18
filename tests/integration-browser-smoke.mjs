@@ -242,6 +242,25 @@ try{
  assert.equal(await evaluate('!!document.querySelector("#accountSelect selectedcontent .portfolio-bid-count")'),false);
  assert.equal(await evaluate('document.getElementById("plannerActiveBidCount").textContent'),"0");
  await evaluate('(()=>{const idea=document.querySelector(".draft-idea.is-expanded");for(const [name,value] of [["price","50"],["qty","1"]]){const input=idea.querySelector("[name="+name+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}idea.querySelector(".draft-bid-toggle").click();return true})()');
+ for(const width of [829,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  const compact=await evaluate(`(()=>{
+   const card=document.querySelector('.draft-idea.is-expanded');
+   const qty=card.querySelector('[name=qty]').getBoundingClientRect();
+   const hint=card.querySelector('[data-qty-extra]');
+   const extra=hint.getBoundingClientRect();
+   const planned=card.querySelector('[data-idea-loss]').getBoundingClientRect();
+   const stressed=card.querySelector('[data-idea-stressed-loss]').getBoundingClientRect();
+   return {hint:hint.textContent,inline:extra.left>=qty.right&&extra.top<qty.bottom&&extra.right<=card.getBoundingClientRect().right,
+    lossesInline:planned.top===stressed.top,manualVisible:card.textContent.includes('Manual premium'),
+    duplicate:card.querySelector('[data-sizing]').textContent.includes('more risk room')};
+  })()`);
+  assert.match(compact.hint,/^\+\$[\d,.]+ for \+1 con$/);
+  assert.equal(compact.inline,true,'shortfall beside quantity at '+width);
+  if(width===829)assert.equal(compact.lossesInline,true,'loss summaries share one row at tablet width');
+  assert.equal(compact.manualVisible,false);
+  assert.equal(compact.duplicate,false);
+ }
  assert.equal(await evaluate('(()=>{const amount=document.querySelector("#plannerSummaryStrip .planner-risk-negative");return amount?.textContent.startsWith("CAD -$")&&getComputedStyle(amount).color===getComputedStyle(document.querySelector(".planner-summary-strip")).getPropertyValue("--red").trim().replace(/^#([a-f0-9]{6})$/i,(_,hex)=>"rgb("+hex.match(/../g).map(x=>parseInt(x,16)).join(", ")+")")})()'),true);
  await evaluate('document.querySelector(".draft-bid-toggle").click();true');
 
