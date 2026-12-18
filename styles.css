@@ -1202,7 +1202,7 @@ html,body{max-width:100%}
 .desk-nav[data-collapsed="true"] .desk-nav-toggle svg{transform:scaleX(-1)}
 /* Zero-height sticky slot: showing the banner never shifts the risk hero or scroll position. */
 .compact-risk-anchor{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);height:0;z-index:22}
-.compact-risk{display:grid;grid-template-columns:44px minmax(0,1.8fr) repeat(2,minmax(0,1fr));align-items:center;gap:10px;background:#13313a;border:1px solid #42636b;border-radius:10px;padding:8px 12px;box-shadow:0 5px 18px #0008;visibility:hidden;pointer-events:none}
+.compact-risk{display:grid;grid-template-columns:44px minmax(0,1.8fr) repeat(2,minmax(0,1fr)) minmax(0,max-content);align-items:center;gap:10px;background:#13313a;border:1px solid #42636b;border-radius:10px;padding:8px 12px;box-shadow:0 5px 18px #0008;visibility:hidden;pointer-events:none}
 .compact-risk.is-visible{visibility:visible;pointer-events:auto}
 .compact-risk>div{min-width:0}
 .compact-risk-ring{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#35515b}
@@ -1231,7 +1231,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  .desk-nav .desk-nav-item svg{width:20px;height:20px}
  .app-shell{padding-bottom:calc(75px + env(safe-area-inset-bottom,0px))}
  .toast{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
- .compact-risk{grid-template-columns:32px minmax(0,1.45fr) repeat(2,minmax(0,1fr));gap:5px;padding:7px 6px}
+ .compact-risk{grid-template-columns:32px minmax(0,1.45fr) repeat(2,minmax(0,1fr)) minmax(0,1fr);gap:5px;padding:7px 6px}
  .compact-risk-ring{width:32px;height:32px}
  .compact-risk-ring span{width:24px;height:24px;font-size:9px}
  .compact-risk-label,.compact-risk-status{font-size:9px}
@@ -1291,16 +1291,25 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 #plannerActiveBidCount{font-size:clamp(18px,2vw,24px);line-height:1}
 
 #accountSelect[hidden],#portfolioFallback[hidden]{display:none}
-#portfolioFallback{position:relative;min-width:0}
-#portfolioFallback summary{list-style:none;cursor:pointer;min-height:44px;border:1px solid #2c4757;border-radius:9px;background:#0a1822;padding:7px 10px;font-weight:750}
-#portfolioFallback summary::-webkit-details-marker{display:none}
-#portfolioFallback summary,#portfolioFallbackOptions button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:#e6f4f5}
-#portfolioFallback .portfolio-option-name{margin:0;flex:1;min-width:0;color:inherit;font:inherit;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#portfolioFallback :is(.portfolio-bid-count,.portfolio-swing-count){display:grid;place-items:center;flex:none;width:20px;height:20px;margin:0;border-radius:50%;background:#b88000;color:white;font-size:11px;font-weight:800;letter-spacing:0}
-#portfolioFallback .portfolio-caret{width:7px;height:7px;margin:0 2px 4px 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-#portfolioFallbackOptions{position:absolute;inset:calc(100% + 4px) 0 auto;z-index:32;max-height:min(55vh,320px);overflow:auto;border:1px solid #42636b;border-radius:9px;background:#10232d;padding:4px;box-shadow:0 8px 18px #0008}
-#portfolioFallbackOptions button{min-height:44px;border:0;border-radius:5px;background:transparent;padding:7px 10px;font:inherit}
-#portfolioFallbackOptions button:is(:hover,[aria-current="true"]){background:#23464f}
-#portfolioFallbackOptions .portfolio-bid-count{color:#10232d}
+:is(#portfolioFallback,#compactPortfolioPicker){position:relative;min-width:0}
+:is(#portfolioFallback,#compactPortfolioPicker) summary{list-style:none;cursor:pointer;min-height:44px;border:1px solid #2c4757;border-radius:9px;background:#0a1822;padding:7px 10px;font-weight:750}
+:is(#portfolioFallback,#compactPortfolioPicker) summary::-webkit-details-marker{display:none}
+:is(#portfolioFallback,#compactPortfolioPicker) summary,:is(#portfolioFallbackOptions,#compactPortfolioOptions) button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:#e6f4f5}
+:is(#portfolioFallback,#compactPortfolioPicker) .portfolio-option-name{margin:0;flex:1;min-width:0;color:inherit;font:inherit;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#portfolioFallback,#compactPortfolioPicker) :is(.portfolio-bid-count,.portfolio-swing-count){display:grid;place-items:center;flex:none;width:20px;height:20px;margin:0;border-radius:50%;background:#b88000;color:white;font-size:11px;font-weight:800;letter-spacing:0}
+:is(#portfolioFallback,#compactPortfolioPicker) .portfolio-caret{width:7px;height:7px;margin:0 2px 4px 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+:is(#portfolioFallbackOptions,#compactPortfolioOptions){position:absolute;inset:calc(100% + 4px) 0 auto;z-index:32;max-height:min(55vh,320px);overflow:auto;border:1px solid #42636b;border-radius:9px;background:#10232d;padding:4px;box-shadow:0 8px 18px #0008}
+:is(#portfolioFallbackOptions,#compactPortfolioOptions) button{min-height:44px;border:0;border-radius:5px;background:transparent;padding:7px 10px;font:inherit}
+:is(#portfolioFallbackOptions,#compactPortfolioOptions) button:is(:hover,[aria-current="true"]){background:#23464f}
+:is(#portfolioFallbackOptions,#compactPortfolioOptions) .portfolio-bid-count{color:#10232d}
 
-#portfolioFallback .portfolio-swing-count{background:#147547}
+:is(#portfolioFallback,#compactPortfolioPicker) .portfolio-swing-count{background:#147547}
+
+#compactPortfolioPicker{justify-self:end;width:100%;max-width:152px;font-size:12px}
+#compactPortfolioPicker .compact-portfolio-trigger{min-height:34px;padding:5px 7px;gap:5px}
+#compactPortfolioPicker .portfolio-caret{flex:none}
+#compactPortfolioOptions{left:auto;width:max-content;min-width:190px;max-width:min(310px,85vw)}
+@media(max-width:600px){
+ #compactPortfolioPicker{font-size:10px}
+ #compactPortfolioPicker .compact-portfolio-trigger{min-height:32px;padding-inline:4px}
+}
