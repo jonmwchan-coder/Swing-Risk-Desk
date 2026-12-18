@@ -349,7 +349,7 @@ try{
  await evaluate(`(()=>{
   document.querySelector('#quickPlanner .draft-toggle').click();
   const card=document.querySelector('#quickPlanner .is-expanded');
-  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','500'],['price','1.50'],['qty','0']]){
+  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','500'],['price','1.50'],['qty','']]){
    const input=card.querySelector('input[name="'+name+'"]');
    input.value=value;
    input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -357,6 +357,17 @@ try{
   card.querySelector('[data-action="analyze-idea"]').click();
   return true;
  })()`);
+ assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
+ assert.match(await evaluate('document.querySelector("[data-analysis-error]").textContent'),/Additional Qty/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner [name=qty]").getAttribute("aria-invalid")'),'true');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector("[data-analysis-error]")).color'),'rgb(253, 155, 147)');
+ await evaluate(`(()=>{
+  const qty=document.querySelector('#quickPlanner [name="qty"]');
+  qty.value='0';qty.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+ })()`);
+ assert.equal(await evaluate('document.querySelector("[data-analysis-error]").hidden'),true);
+ await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
  await evaluate(`(()=>{
   const target=document.querySelector('#optionPreview [name="target-price"]');
@@ -365,13 +376,20 @@ try{
  })()`);
  assert.match(await evaluate('document.querySelector("#optionPreviewResults .preview-return")?.textContent'),/%$/);
  assert.match(await evaluate('document.querySelector("#optionPreviewResults").textContent'),/USD \$100\.40/);
- for(const close of ['analyze-idea','close-option-preview']){
+ for(const [close,width] of [['analyze-idea',1280],['close-option-preview',390]]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate('document.querySelector("#optionPreviewResults").scrollIntoView({block:"start",behavior:"instant"});true');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getAttribute("aria-expanded")'),'false');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").textContent'),'Hide %');
   assert.ok(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").getBoundingClientRect().width>0'));
   await evaluate(`document.querySelector('[data-action="${close}"]').click();true`);
   assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]")!==null'),true);
+  assert.equal(await evaluate(`(()=>{
+   const bounds=id=>document.getElementById(id).getBoundingClientRect();
+   const card=document.querySelector('#quickPlanner .is-expanded .draft-head').getBoundingClientRect();
+   return card.top>=Math.max(bounds('compactRisk').bottom,bounds('plannerSummaryStrip').bottom)&&card.bottom<innerHeight;
+  })()`),true,'restored idea is visible below both sticky banners at '+width);
   if(close==='analyze-idea')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');

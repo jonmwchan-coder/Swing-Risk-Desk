@@ -2,7 +2,7 @@
 
 ## v3.67.1 — Quick idea analysis
 
-Analyze % collapses the editor and keeps Hide % accessible. Hide % and the panel close button restore the selected idea. A zero-add draft uses the matching holding’s remaining cost basis, or a labeled one-contract scenario when there is no holding. Frontend only. Production release awaits authorization.
+Analyze % collapses the editor and keeps Hide % accessible. Hide % and the panel close button restore the selected idea and jump below the sticky banners. Analyze % highlights missing inputs in red, including a blank quantity. A zero-add draft uses the matching holding’s remaining cost basis, or a labeled one-contract scenario when there is no holding. Frontend only. Production release awaits authorization.
 
 ## v3.66.0 — Quick Size Check premium estimates
 

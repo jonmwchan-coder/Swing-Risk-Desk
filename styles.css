@@ -1347,3 +1347,7 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 @media(max-width:600px){
  .settings-summary .compact-portfolio-trigger{gap:3px}
 }
+
+.draft-analysis-error{color:var(--red);margin:0 0 8px;font-size:12px;font-weight:650}
+.draft-editor [aria-invalid="true"]{border-color:var(--red)}
+.option-preview .preview-error{color:var(--red);border-color:var(--red);background:var(--red-dim)}

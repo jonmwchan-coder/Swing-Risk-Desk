@@ -84,6 +84,7 @@ let optionChainRange='nearby';
 let chainFetchToken=0;
 const chainCache=new Map();
 let expandedPlanId=null;
+let analysisValidationIdea=null;
 const tickerInputOrigins=new Map(); // Only reset underlying levels after a ticker/type change is finalized.
 const pendingDraftQuotes=new WeakMap();
 let quoteRefreshMessage='';
@@ -1081,7 +1082,15 @@ function updateListingCard(idea){
   if(live)live.innerHTML=expiryIndicator(idea);
   // Never destroy the actual date input or dropdown while the user is
   // interacting with it; delegated change handling updates it afterward.
-  if(field.dataset.dispatchingExpiry!=='true'&&!field.contains(document.activeElement))field.outerHTML=expirationField(idea);
+  if(field.dataset.dispatchingExpiry!=='true'&&!field.contains(document.activeElement)){
+   const invalid=field.querySelector('[aria-describedby="analysisInputError"]');
+   field.outerHTML=expirationField(idea);
+   if(invalid){
+    const control=card.querySelector('[name="listedExpiry"],input[type="date"][name="expiry"]');
+    control?.setAttribute('aria-invalid','true');
+    control?.setAttribute('aria-describedby','analysisInputError');
+   }
+  }
  }
 }
 function updateListingCardsForKey(key){
@@ -1315,7 +1324,7 @@ function renderPlanner(m){
       <div class="draft-actions"><button type="button" class="draft-preview-btn" data-action="analyze-idea" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='analyze'}">${selectedPreviewId===idea.id&&optionPanelMode==='analyze'?'Hide %':'Analyze %'}</button><button type="button" class="draft-chain-btn" data-action="view-option-chain" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='chain'}" title="Compare call and put volume, open interest and indicative quotes for this expiration">${selectedPreviewId===idea.id&&optionPanelMode==='chain'?'Hide chain':'View chain'}</button><button type="button" class="draft-edit-btn" data-action="copy-planner-idea" data-plan-id="${esc(idea.id)}" title="Copy only this idea to another portfolio" ${state.accounts.length<2||isEmptyPlannerPlaceholder(idea)?'disabled':''}>Copy to portfolio…</button><button type="button" class="draft-edit-btn draft-park-btn" data-action="park-plan-idea" data-plan-id="${esc(idea.id)}" title="Save the idea and all its targets for later" ${isEmptyPlannerPlaceholder(idea)?'disabled':''}>Save for later</button><button type="button" class="draft-record" data-action="plan-to-position" data-plan-id="${esc(idea.id)}" ${riskRow?.valid&&riskRow.qty>0&&draftContract(idea)?'':'disabled'}>${riskRow?.existingQty?'Record add':'Record'}</button></div><button type="button" class="draft-remove" data-action="remove-plan-idea" data-plan-id="${esc(idea.id)}" title="Delete idea" aria-label="Delete ${esc(symbol)} ${esc(name)}">×</button></div>
     <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-field" data-idea-stressed-loss></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
-    ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div>
+    ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div><p class="draft-analysis-error" id="analysisInputError" data-analysis-error role="alert" hidden></p>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
       <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><label><span>UNDERLYING (USD)</span><input type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><small class="quick-price-note" data-underlying-source></small></label><div class="draft-premium-field"><label><span>PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div><small class="quick-price-note" data-model-premium></small></div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
       <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
@@ -1346,6 +1355,7 @@ function updatePlannerMetrics(m){
    const parkBtn=card?.querySelector('[data-action="park-plan-idea"]');if(parkBtn)parkBtn.disabled=isEmptyPlannerPlaceholder(idea);
    updateDraftQuoteButton(card,idea);
    renderQuickPremiumFields(card,idea);
+   renderAnalysisValidation(card,idea,r.existingQty);
    if(lossInput)lossInput.placeholder=r.positionId&&r.plannedLossPct!=null?String(r.plannedLossPct):'Not set';
    const lossLabel=card?.querySelector('[data-idea-loss]');if(lossLabel){lossLabel.hidden=!r.valid||r.plannedLossPct==null;lossLabel.innerHTML=r.valid&&r.plannedLossPct!=null?`Planned loss ${Math.round(r.plannedLossPct)}% · ${usdWithCad(r.plannedLossUsd,m.account.fx)}`:'';}
    const stressedLoss=card?.querySelector('[data-idea-stressed-loss]');
@@ -1684,6 +1694,40 @@ function previewViewModel(idea){
  const result=projectOptionReturns({contract,preview:{...idea.preview,dates:visibleTickerDates(idea).visible.map(x=>x.date),ratePct:'4',dividendPct:'0'},qty,entryPremium:price,entryFeeUsd:fee,sellFeePerContractUsd:ratePerContract(account(),'SELL'),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true});
  return {contract,result,basisLabel};
 }
+function analysisInputIssues(idea,heldQty){
+ const qty=optional(idea.qty);
+ const heldBasis=qty===0&&heldQty>0;
+ return [
+  ['ticker','Ticker',!normalizeTicker(idea.ticker)],
+  ['expiry','Expiration',!parseDay(idea.expiry)],
+  ['strike','Strike',!(Number(idea.strike)>0)],
+  ['price','Premium',!heldBasis&&!(Number(idea.price)>0)],
+  ['qty','Additional Qty',qty===null||!Number.isInteger(qty)||qty<0],
+  ['fee','Fees',!heldBasis&&(!(Number(idea.fee)>=0)||!Number.isFinite(Number(idea.fee)))]
+ ].filter(([, ,invalid])=>invalid);
+}
+function renderAnalysisValidation(card,idea,heldQty){
+ const message=card?.querySelector('[data-analysis-error]');
+ if(!message)return;
+ const issues=analysisValidationIdea===idea?analysisInputIssues(idea,heldQty):[];
+ message.hidden=!issues.length;
+ const prompt=issues.length?'Enter valid values for '+issues.map(([,label])=>label).join(', ')+' to analyze returns.':'';
+ if(message.textContent!==prompt)message.textContent=prompt;
+ card.querySelectorAll('[aria-describedby="analysisInputError"]').forEach(input=>{
+  input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+ });
+ for(const [name] of issues){
+  const input=card.querySelector(name==='expiry'?'[name="listedExpiry"],input[type="date"][name="expiry"]':'[name="'+name+'"]');
+  input?.setAttribute('aria-invalid','true');
+  input?.setAttribute('aria-describedby',message.id);
+ }
+}
+function scrollToPlannerIdea(card){
+ if(!card)return;
+ const offset=deskRiskScrollOffset()+$('plannerSummaryStrip').getBoundingClientRect().height;
+ window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-offset),behavior:'instant'});
+ updateDeskScroll();
+}
 function closeIdeaAnalysis(){
  const id=selectedPreviewId;
  selectedPreviewId=null;
@@ -1693,7 +1737,7 @@ function closeIdeaAnalysis(){
  renderPlanner(analytics());
  const card=[...document.querySelectorAll('.draft-idea')].find(node=>node.dataset.draftId===id);
  card?.querySelector('[data-action="analyze-idea"]')?.focus({preventScroll:true});
- card?.scrollIntoView({block:'nearest'});
+ scrollToPlannerIdea(card);
 }
 function percentCell(cell){
  if(!cell?.valid)return `<span class="preview-missing" title="${esc(cell?.reason||'Unavailable')}">----</span>`;
@@ -1833,7 +1877,7 @@ function updateOptionPreviewResults(){
  const container=$('optionPreviewResults'),idea=currentPreviewIdea();if(!container||!idea)return;
  rememberExpirySection(container);
  const {result,contract,basisLabel}=previewViewModel(idea);
- if(!result.valid){container.innerHTML=`<div class="preview-prompt">${esc(result.reason)}</div>`;return;}
+ if(!result.valid){container.innerHTML=`<div class="preview-prompt preview-error" role="status">${esc(result.reason)}</div>`;return;}
  if(!result.dateHeaders.length){container.innerHTML='<div class="preview-prompt">No exit dates occur on or before this contract expiration. Adjust the shared plan, or use an independent plan for this option.</div>';return;}
  const sections=scenarioSectionsMarkup(result,contract,{key:JSON.stringify(['draft',account().id,idea.id,contract.expiry]),name:'expiry-day-times'});
  container.innerHTML=`${intradayResultNotice(result)}<div class="preview-result-summary">${scenarioThetaMarkup(result)}<div><span>${basisLabel}</span><strong>${usd(result.baseCostUsd)}</strong></div><div><span>IV assumed at every ${result.intraday||result.hasExpiryDayTimes?'time':'date'}</span><strong>${result.ivPct.toFixed(1)}%</strong></div></div>
@@ -1978,13 +2022,17 @@ function updateDeskScroll(){
   item.setAttribute('aria-current',selected?(page?'page':'location'):'false');
  }
 }
+function deskRiskScrollOffset(){
+ const banner=$('compactRisk');
+ const stickyTop=parseFloat(getComputedStyle(banner.parentElement).top)||8;
+ return banner.getBoundingClientRect().height+stickyTop+12;
+}
 function navigateDeskSection(key){
  if(activeTab!=='dashboard')switchTab('dashboard');
  const target=deskSectionTargets()[key];if(!target?.getClientRects().length)return;
  const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
  // Always reserve the banner's actual height, even before it becomes visible.
- const stickyTop=parseFloat(getComputedStyle($('compactRisk').parentElement).top)||8;
- const offset=$('compactRisk').getBoundingClientRect().height+stickyTop+12;
+ const offset=deskRiskScrollOffset();
  deskNavigationIntent={key,accountId:account().id};
  window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset),behavior});
  updateDeskScroll();
@@ -2747,7 +2795,9 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   break;
  }
  case 'toggle-plan-details':{
-   const id=el.dataset.planId,closing=expandedPlanId===id||(optionPanelMode==='chain'&&selectedPreviewId===id);
+   const id=el.dataset.planId;
+   if(selectedPreviewId===id&&optionPanelMode==='analyze'){closeIdeaAnalysis();break;}
+   const closing=expandedPlanId===id||selectedPreviewId===id;
    expandedPlanId=closing?null:id;
    if(selectedPreviewId){selectedPreviewId=null;chainFetchToken++;quoteRefreshMessage='';}
    renderPlanner(analytics());
@@ -2762,6 +2812,23 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'clear-plan-ideas':{if(!confirm('Clear all ACTIVE Quick Size Check ideas for this portfolio? Saved-for-later ideas and recorded positions will not be affected.'))break;expandedPlanId=null;selectedPreviewId=null;plannerDrafts[account().id]=(plannerSavedIdeas[account().id]||[]).length?[]:[defaultPlanIdea(uid(),account().stressPct,false)];persistPlannerDrafts();renderPlanner(analytics());showToast('Active ideas cleared. Saved ideas are unchanged.');break;}
  case 'analyze-idea':{
   if(selectedPreviewId===el.dataset.planId&&optionPanelMode==='analyze'){closeIdeaAnalysis();break;}
+  const idea=plannerIdeas().find(draft=>draft.id===el.dataset.planId);
+  if(!idea)break;
+  const m=analytics();
+  const heldQty=openContractMatches(idea,m.positions,m.account.id).reduce((sum,match)=>sum+match.metrics.qty,0);
+  if(analysisInputIssues(idea,heldQty).length){
+   analysisValidationIdea=idea;
+   selectedPreviewId=null;expandedPlanId=idea.id;chainFetchToken++;
+   renderPlanner(m);
+   const card=[...document.querySelectorAll('.draft-idea')].find(node=>node.dataset.draftId===idea.id);
+   scrollToPlannerIdea(card);
+   const invalid=card?.querySelectorAll('[aria-invalid="true"]');
+   if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    invalid?.forEach(input=>input.animate?.([{boxShadow:'0 0 0 4px var(--red)'},{boxShadow:'0 0 0 0 transparent'}],{duration:425,iterations:2}));
+   }
+   break;
+  }
+  analysisValidationIdea=null;
   optionPanelMode='analyze';chainFetchToken++;
   selectedPreviewId=el.dataset.planId;
   adoptTickerLevels(currentPreviewIdea());
