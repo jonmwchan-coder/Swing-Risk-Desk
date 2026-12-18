@@ -2,7 +2,7 @@
 
 ## Individual trade export fill precedence
 
-Unreleased candidate. Single-trade handoffs identify current recorded executions, distinguish manual rows from broker-linked rows, and label correction history as audit evidence. A restored fill counts once through the current execution list. Bids and plan notes do not establish execution prices. Export-only change with no migration. All seven targeted export tests passed locally. Production release requires authorization and release checks.
+Unreleased candidate. Cloud and backup merges can preserve an old manual buy row while merging its newer correction note. Reconcile exact-position manual buys using the app-generated correction chain before transaction deduplication. Single-trade exports apply the same reconciliation to a copy before calculating derived values, identify the affected fill IDs, and withhold monetary calculations for unresolved corrections. Broker-linked fills remain protected. Keep correction history and distinguish bids, plans and audit copies from current executions. No schema migration. Ten targeted tests and a replay of the saved VZ discrepancy passed locally. Production release requires authorization and release checks.
 
 ## v3.66.0 — Quick Size Check premium estimates
 
