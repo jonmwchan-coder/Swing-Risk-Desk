@@ -257,6 +257,8 @@ try{
  await evaluate('Array.from(document.querySelectorAll("[data-action=toggle-plan-details]")).find(b=>b.dataset.planId==='+JSON.stringify(firstIdea)+').click();true');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea.is-expanded").dataset.draftId'),firstIdea);
  await evaluate('(()=>{const n=document.querySelector(".draft-idea.is-expanded input[name=name]");n.value="Synthetic updated idea";n.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ await evaluate('document.querySelector("#planSortSelect").dispatchEvent(new Event("change"));true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),secondIdea,'editing preserves the existing row slot on rerender');
  // Deleting an active idea requires a separate explicit confirmation.
  await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=remove-plan-idea]").click();true');
  assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
@@ -349,7 +351,7 @@ try{
  await evaluate(`(()=>{
   document.querySelector('#quickPlanner .draft-toggle').click();
   const card=document.querySelector('#quickPlanner .is-expanded');
-  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','500'],['price','1.50'],['qty','']]){
+  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','501'],['price','1.50'],['qty','']]){
    const input=card.querySelector('input[name="'+name+'"]');
    input.value=value;
    input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -367,8 +369,18 @@ try{
   return true;
  })()`);
  assert.equal(await evaluate('document.querySelector("[data-analysis-error]").hidden'),true);
+ assert.match(await evaluate('document.querySelector("#quickPlanner [data-record-hint]").textContent'),/Enter at least 1 contract to record|more risk room/);
+ await evaluate(`(()=>{
+  const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['strike','500'],['qty','3']]){
+   const input=card.querySelector('input[name="'+name+'"]');
+   input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  return true;
+ })()`);
  await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held · 1 contract · USD \$1\.00\/share entry · USD \$100\.40/);
  await evaluate(`(()=>{
   const target=document.querySelector('#optionPreview [name="target-price"]');
   target.value='510';target.dispatchEvent(new Event('input',{bubbles:true}));
