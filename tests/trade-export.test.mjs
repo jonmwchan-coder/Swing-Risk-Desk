@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {normalizeLedger} from '../lib/ledger.mjs';
+import {calculateAccount} from '../lib/risk.mjs';
 import {reconcileForCloud} from '../lib/cloud.mjs';
 import {buildSingleTradeHandoff,singleTradeExportFilename,TRADE_HANDOFF_SCHEMA} from '../lib/trade-export.mjs';
 
@@ -134,7 +136,7 @@ test('an older fill with a saved correction exports corrected economics without 
  const bundle=buildSingleTradeHandoff(s,'pos-smh-bdi');
  assert.equal(bundle.position.fills[0].price,1.65);
  assert.equal(bundle.orderedExecutions[0].price,1.65);
- assert.deepEqual(bundle.sourceQuality.appliedBuyCorrectionIds,['buy-1']);
+ assert.deepEqual(bundle.sourceQuality.appliedFillCorrectionIds,['buy-1']);
  assert.deepEqual(bundle.summary,buildSingleTradeHandoff(expected,'pos-smh-bdi').summary);
  assert.equal(s.positions[0].fills[0].price,1.55);
 });
@@ -158,8 +160,30 @@ test('an unrelated current value or a broker fill cannot be overwritten by a cor
   else fill.price=1.75;
   const bundle=buildSingleTradeHandoff(s,'pos-smh-bdi');
   assert.equal(bundle.position.fills[0].price,fill.price);
-  assert.deepEqual(bundle.sourceQuality.unresolvedBuyCorrectionIds,['buy-1']);
+  assert.deepEqual(bundle.sourceQuality.unresolvedFillCorrectionIds,['buy-1']);
   assert.equal(bundle.summary.realizedNetPnlCad,null);
   assert.equal(bundle.realizedExits.length,0);
  }
+});
+
+test('load, cloud merge and export use a corrected manual sell across account calculations',()=>{
+ const stale=manualCorrectionFixture();
+ stale.positions[0].journalEntries.push({id:'sell-change',kind:'Sell fill correction',
+   source:'App correction for sell-tp1',createdAt:'2026-11-16T15:00:00Z',
+   body:'price: 2.25 → 2.5\nfee: 1.01 → 1.1'});
+ const expected=structuredClone(stale);
+ Object.assign(expected.positions[0].fills[0],{price:1.65});
+ Object.assign(expected.positions[0].exits[0],{price:2.5,fee:1.1,feeEstimated:false});
+ const normalized=normalizeLedger(stale);
+ const before=calculateAccount(stale,'bdi','2026-11-17');
+ const after=calculateAccount(normalized,'bdi','2026-11-17');
+ assert.notEqual(before.realizedAllTime,after.realizedAllTime);
+ assert.equal(after.realizedAllTime,calculateAccount(expected,'bdi','2026-11-17').realizedAllTime);
+ const exported=buildSingleTradeHandoff(stale,'pos-smh-bdi');
+ assert.equal(exported.realizedExits[0].price,2.5);
+ const remote=structuredClone(stale);
+ remote.positions[0].journalEntries=remote.positions[0].journalEntries.filter(row=>row.kind!=='Sell fill correction');
+ const merged=reconcileForCloud(remote,expected);
+ assert.equal(merged.report.conflicts,0);
+ assert.equal(merged.next.positions[0].exits[0].price,2.5);
 });
