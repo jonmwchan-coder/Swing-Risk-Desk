@@ -119,7 +119,7 @@ try{
   assert.equal(await evaluate('document.getElementById("cloudGoogleSignIn").disabled'),true);
   assert.equal(await evaluate('document.getElementById("cloudSignIn").disabled'),true);
   assert.equal(await evaluate('document.getElementById("cloudAuthChoices").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);
-  assert.equal(await evaluate('document.getElementById("view-settings").firstElementChild.id'), 'cloudPanel');
+  assert.equal(await evaluate('document.getElementById("settingsSummary").nextElementSibling.id'), 'cloudPanel');
   assert.equal(await evaluate('(()=>{const p=document.getElementById("cloudPanel").getBoundingClientRect(),c=document.getElementById("cloudAuthChoices").getBoundingClientRect();return Math.abs((p.left+p.width/2)-(c.left+c.width/2))<2})()'),true);
   assert.equal(await evaluate('document.getElementById("cloudStatus").getBoundingClientRect().top>=document.getElementById("cloudAuthChoices").getBoundingClientRect().bottom'),true);
   assert.equal(await evaluate('document.getElementById("cloudSignedIn").hidden'),true);
@@ -346,6 +346,34 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');
+ assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger .portfolio-swing-count").textContent'),'1');
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate('window.scrollTo({top:480,behavior:"instant"});true');
+  assert.equal(await evaluate(`(()=>{
+   const bar=document.querySelector('#settingsSummary').getBoundingClientRect();
+   const save=document.querySelector('#savePortfolioSettings').getBoundingClientRect();
+   const picker=document.querySelector('#settingsPortfolioPicker').getBoundingClientRect();
+   return bar.top>=0&&bar.top<24&&save.right<picker.left
+    &&Math.abs((bar.left+bar.right-save.left-save.right)/2)<2;
+  })()`),true,'sticky settings controls align at '+width);
+ }
+ assert.equal(await evaluate('document.querySelector("#savePortfolioSettings").disabled'),true);
+ const editSettingsName=value=>evaluate(`(()=>{
+  const input=document.querySelector('#settingsForm [name=name]');
+  input.value=${JSON.stringify(value)};
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  return document.querySelector('#savePortfolioSettings').disabled;
+ })()`);
+ assert.equal(await editSettingsName('QA Swing Updated'),false);
+ assert.equal(await editSettingsName('QA Swing'),true);
+ assert.equal(await editSettingsName('QA Swing Updated'),false);
+ await evaluate('document.querySelector("#savePortfolioSettings").click();true');
+ await until('document.querySelector("#toast").classList.contains("show")&&document.querySelector("#toast").textContent==="Settings saved."');
+ assert.equal(await evaluate('document.querySelector("#savePortfolioSettings").disabled'),true);
+ assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger").title'),'QA Swing Updated');
+ await until('!document.querySelector("#toast").classList.contains("show")');
  await evaluate('document.querySelector("#deskNav [data-tab=positions]").click();true');
  await until('document.querySelector("#positionsUnrealized").textContent.includes("USD $49.60")');
  assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\+2\.0%/);

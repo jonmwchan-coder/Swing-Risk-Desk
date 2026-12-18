@@ -2,7 +2,7 @@
 
 ## v3.67.0 — Positions workspace
 
-Sticky USD risk budget, portfolio-wide unrealized P/L and equity impact, portfolio switching, collapsible open position cards, and updated workspace section titles. Current production baseline is v3.66.0 at `56f1689`. No database migration. Production release pending authorization.
+Sticky USD risk budget, portfolio-wide unrealized P/L and equity impact, portfolio switching, collapsible open position cards, updated workspace section titles, and a sticky Settings bar with portfolio badges and a save control enabled by edits. Current production baseline is v3.66.0 at `56f1689`. No database migration. Production release pending authorization.
 
 ## v3.66.0 — Quick Size Check premium estimates
 

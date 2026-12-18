@@ -143,6 +143,10 @@
     </section>
 
     <section id="view-settings" class="view" hidden>
+      <div id="settingsSummary" class="settings-summary compact-risk is-visible" aria-label="Portfolio settings controls">
+        <button id="savePortfolioSettings" type="submit" form="settingsForm" class="btn btn-primary" disabled>Save settings</button>
+        <details id="settingsPortfolioPicker" class="compact-portfolio-picker"><summary class="compact-portfolio-trigger" id="settingsPortfolioTrigger"></summary><div id="settingsPortfolioOptions" aria-label="Portfolios"></div></details>
+      </div>
       <section class="panel cloud-panel" id="cloudPanel" aria-label="Cloud account">
         <div id="cloudAuthChoices" class="cloud-auth-choices">
           <div class="cloud-auth-brand"><span class="overline">PRIVATE TRADING WORKSPACE</span><h3>Welcome back.</h3><p>Access your existing positions, risk allocation and trading history.</p></div>
@@ -194,7 +198,6 @@
             <p class="help-line"><strong>Commission estimates, not broker facts:</strong> New entries, exits, and size-planner drafts use these per-contract USD defaults to prefill each order's <em>total</em> fees. Change the amount on any trade. IBKR CSV imports supply actual execution commissions and replace matched estimated fees; they never use these defaults as actual broker records. Buy default is illustrative; the sell estimate is provisional and actual broker fees vary by execution.</p>
             <p class="help-line equity-settings-info" id="equitySettingsInfo">The 3% limit uses tracked realized equity. Change this amount only to reconcile realized equity (excluding unrealized option P/L) or account transfers; past results stay logged.</p>
             <div class="fx-row"><div><strong id="fxDescriptor">1 USD = 1.4000 CAD</strong><p id="fxSource">Illustrative starting rate; replace with broker rate.</p></div><button class="btn btn-subtle" type="button" data-action="refresh-fx">Get Bank of Canada rate</button></div>
-            <button type="submit" class="btn btn-primary btn-full">Save portfolio settings</button>
           </form>
           <section id="riskBridgeSettings" class="panel" hidden style="margin-top:12px;padding:12px;border:1px solid #304b58;border-radius:10px">
             <strong>Market State connection</strong>

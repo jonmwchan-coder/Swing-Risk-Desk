@@ -1323,7 +1323,8 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 
 /* Workspace section titles sit above the existing muted overlines. */
 .section-head h2{color:#d7f4ed;text-transform:uppercase;font-weight:800;letter-spacing:.055em}
-.positions-summary{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:22;margin-bottom:14px;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
+.positions-summary,.settings-summary{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:22;margin-bottom:14px}
+.positions-summary{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
 .positions-unrealized{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:inherit}
 .positions-summary strong{display:block}
 .positions-quote-coverage{display:block;font-size:9px;color:#a7c0c6;line-height:1.2}
@@ -1338,4 +1339,11 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 @media(max-width:690px){
  .positions-summary{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr) minmax(0,1.1fr)}
  .positions-unrealized{gap:5px}
+}
+
+.settings-summary{grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr)}
+.settings-summary .btn{grid-column:2;white-space:nowrap}
+.settings-summary .compact-portfolio-picker{grid-column:3;max-width:220px}
+@media(max-width:600px){
+ .settings-summary .compact-portfolio-trigger{gap:3px}
 }
