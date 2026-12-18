@@ -895,6 +895,7 @@ html,body{max-width:100%}
 .position-card .pos-data strong .pos-cad,.modal-summary .pos-cad{display:inline;font-size:.70em;font-weight:500;color:var(--muted,#9bb2b7);white-space:normal}
 .position-card .pos-data strong .pos-usd{white-space:nowrap}
 .position-card .pos-data .pos-market-value small{line-height:1.35}
+.pos-market-return{font-size:.72em;color:#fff;white-space:nowrap}
 .position-card .pos-data .pos-data-label{overflow-wrap:anywhere}
 @media(max-width:600px){.position-card .pos-data strong .pos-usd{white-space:normal}}
 
