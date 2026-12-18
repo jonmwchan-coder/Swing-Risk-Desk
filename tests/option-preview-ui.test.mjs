@@ -25,7 +25,7 @@ test('next sessions, custom exit dates and extra TP targets have explicit contro
 });
 test('analysis quote refresh starts on Analyze or Refresh and preserves manual entry premium',()=>{
  assert.match(app,/case 'refresh-option-quote':void refreshOptionQuote\(\);break;/);
- assert.match(app,/if\(opening\)\{void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\}/);
+ assert.match(app,/case 'analyze-idea':[\s\S]*?void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);/);
  assert.match(app,/fetch\(`\/api\/option-quote\?symbol=/);
  assert.match(app,/unless you manually override it/);
  assert.match(app,/return refreshDraftPremium\(idea,\{verifyContract:false\}\)/);
@@ -75,7 +75,7 @@ test('small preview expected range uses shared ATM reference, not selected-strik
  assert.match(app,/label:'Range unavailable'/);
  assert.match(app,/No guessed inputs/);
  assert.doesNotMatch(app,/expectedUnderlyingRange\(\{spot:p\.spot,ivPct:p\.ivPct/);
- assert.match(app,/if\(opening\)\{void ensureAtmRange\(currentPreviewIdea\(\)\)/);
+ assert.match(app,/case 'analyze-idea':[\s\S]*?void ensureAtmRange\(currentPreviewIdea\(\)\)/);
  assert.match(app,/if\(selectedPreviewId===idea\.id\)void ensureAtmRange\(idea\)/);
  assert.match(css,/\.studio-expected-range\{/);
  assert.match(css,/@media\(max-width:690px\)\{\.studio-expected-range/);

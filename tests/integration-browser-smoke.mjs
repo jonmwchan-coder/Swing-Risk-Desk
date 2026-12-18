@@ -257,6 +257,8 @@ try{
  await evaluate('Array.from(document.querySelectorAll("[data-action=toggle-plan-details]")).find(b=>b.dataset.planId==='+JSON.stringify(firstIdea)+').click();true');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea.is-expanded").dataset.draftId'),firstIdea);
  await evaluate('(()=>{const n=document.querySelector(".draft-idea.is-expanded input[name=name]");n.value="Synthetic updated idea";n.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+ await evaluate('document.querySelector("#planSortSelect").dispatchEvent(new Event("change"));true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-idea").dataset.draftId'),secondIdea,'editing preserves the existing row slot on rerender');
  // Deleting an active idea requires a separate explicit confirmation.
  await evaluate('document.querySelector(".draft-idea.is-expanded [data-action=remove-plan-idea]").click();true');
  assert.equal(await evaluate('document.querySelector("#ideaDeleteDialog").open'),true);
@@ -331,7 +333,7 @@ try{
   window.fetch=(url,...args)=>{
    if(typeof url!=='string'||!url.startsWith('/api/option-quote?'))return original(url,...args);
    const symbol=new URL(url,location.href).searchParams.get('symbol');
-   return Promise.resolve(Response.json({symbol,optionBidUsd:1.4,optionAskUsd:1.6,quoteAt:'2026-12-11T20:59:00Z'}));
+   return Promise.resolve(Response.json({symbol,optionBidUsd:1.4,optionAskUsd:1.6,spotUsd:495,ivPct:40,quoteAt:'2026-12-11T20:59:00Z'}));
   };
  })()`});
  const sale={id:'swing-exit',date:day,time:'11:00:00',qty:1,price:1,fee:.8,fx:1.4};
@@ -346,6 +348,62 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate(`(()=>{
+  document.querySelector('#quickPlanner .draft-toggle').click();
+  const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['ticker','QQQ'],['expiry','2026-12-18'],['strike','501'],['price','1.50'],['qty','']]){
+   const input=card.querySelector('input[name="'+name+'"]');
+   input.value=value;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  card.querySelector('[data-action="analyze-idea"]').click();
+  return true;
+ })()`);
+ assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
+ assert.match(await evaluate('document.querySelector("[data-analysis-error]").textContent'),/Additional Qty/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner [name=qty]").getAttribute("aria-invalid")'),'true');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector("[data-analysis-error]")).color'),'rgb(253, 155, 147)');
+ await evaluate(`(()=>{
+  const qty=document.querySelector('#quickPlanner [name="qty"]');
+  qty.value='0';qty.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+ })()`);
+ assert.equal(await evaluate('document.querySelector("[data-analysis-error]").hidden'),true);
+ assert.match(await evaluate('document.querySelector("#quickPlanner [data-record-hint]").textContent'),/Enter at least 1 contract to record|more risk room/);
+ await evaluate(`(()=>{
+  const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['strike','500'],['qty','3']]){
+   const input=card.querySelector('input[name="'+name+'"]');
+   input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  return true;
+ })()`);
+ await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held · 1 contract · USD \$1\.00\/share entry · USD \$100\.40/);
+ await evaluate(`(()=>{
+  const target=document.querySelector('#optionPreview [name="target-price"]');
+  target.value='510';target.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+ })()`);
+ assert.match(await evaluate('document.querySelector("#optionPreviewResults .preview-return")?.textContent'),/%$/);
+ assert.match(await evaluate('document.querySelector("#optionPreviewResults").textContent'),/USD \$100\.40/);
+ for(const [close,width] of [['analyze-idea',1280],['close-option-preview',390]]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate('document.querySelector("#optionPreviewResults").scrollIntoView({block:"start",behavior:"instant"});true');
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getAttribute("aria-expanded")'),'false');
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").textContent'),'Hide %');
+  assert.ok(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").getBoundingClientRect().width>0'));
+  await evaluate(`document.querySelector('[data-action="${close}"]').click();true`);
+  assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]")!==null'),true);
+  assert.equal(await evaluate(`(()=>{
+   const bounds=id=>document.getElementById(id).getBoundingClientRect();
+   const card=document.querySelector('#quickPlanner .is-expanded .draft-head').getBoundingClientRect();
+   return card.top>=Math.max(bounds('compactRisk').bottom,bounds('plannerSummaryStrip').bottom)&&card.bottom<innerHeight;
+  })()`),true,'restored idea is visible below both sticky banners at '+width);
+  if(close==='analyze-idea')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ }
  await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');
  assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger .portfolio-swing-count").textContent'),'1');
  for(const width of [1280,820,390]){

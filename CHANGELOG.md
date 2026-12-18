@@ -1,5 +1,12 @@
 # Swing Risk Desk — production release history
 
+## v3.67.1 — Quick idea analysis and editing
+
+- Collapse the idea editor for Analyze %, then reopen the selected idea below the sticky banners when closing the panel.
+- Highlight incomplete analysis inputs, keep the edited idea in place, and explain disabled recording and sizing shortfalls.
+- Show the scenario’s quantity, entry premium and cost basis. Use remaining contracts and entry cost when the selected portfolio holds the exact contract. Use the proposed entry or a labeled one-contract scenario for unheld ideas.
+- Return to the top of the dashboard in a single scroll transition and refresh the app shell assets.
+
 ## v3.67.0 — Positions and Settings workspace controls
 
 - Keep the remaining USD risk budget, indicative unrealized P/L, equity impact and portfolio switcher in a sticky Positions row.
