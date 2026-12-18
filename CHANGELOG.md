@@ -1,6 +1,8 @@
 # Swing Risk Desk — production release history
 
-## Unreleased
+## v3.65.0 — portfolio switching and swing entry corrections
+
+- Allow corrections to original manual swing buys and scale-ins from Fills / corrections, with a journal record of the changes.
 
 - Show the current portfolio and a compact account switcher on the right side of the sticky risk bar.
 

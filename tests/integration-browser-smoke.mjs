@@ -330,6 +330,10 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate(`document.querySelector('#deskNav [data-tab="positions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="see-transactions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="edit-buy-fill"]').click();true`);
+ await evaluate(`(()=>{const form=document.querySelector('#dialogBody form');form.elements.price.value='1.5';form.requestSubmit();return true})()`);
+ assert.equal(await evaluate(`document.querySelector('#editorDialog').open`),false);
+ assert.deepEqual(await evaluate(`(()=>{const p=JSON.parse(localStorage.getItem('swing-risk-desk:data:v1')).positions.find(p=>p.id==='partial-swing');return [p.fills[0].price,p.exits[0].qty,p.journalEntries.at(-1).kind]})()`),[1.5,1,'Buy fill correction']);
  await evaluate(`document.querySelector('[data-desk-section="size"]').click();true`);
  await until('document.getElementById("compactRisk").classList.contains("is-visible")');
  await evaluate(`document.getElementById('compactPortfolioTrigger').click();document.querySelector('#compactPortfolioOptions [data-portfolio-id="day-test"]').click();true`);
