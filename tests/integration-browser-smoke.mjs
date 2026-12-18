@@ -387,8 +387,10 @@ try{
   qty.value='0';qty.dispatchEvent(new Event('input',{bubbles:true}));
   return true;
  })()`);
- assert.equal(await evaluate('document.querySelector("[data-analysis-error]").hidden'),true);
- assert.match(await evaluate('document.querySelector("#quickPlanner [data-record-hint]").textContent'),/Enter at least 1 contract to record|more risk room/);
+ assert.equal(await evaluate('document.querySelector("[data-analysis-error]").hidden'),false);
+ assert.match(await evaluate('document.querySelector("#quickPlanner [data-qty-extra]").textContent'),/Enter qty|for \+1 con/);
+ await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
  await evaluate(`(()=>{
   const card=document.querySelector('#quickPlanner .is-expanded');
   for(const [name,value] of [['strike','500'],['qty','3']]){
@@ -399,7 +401,7 @@ try{
  })()`);
  await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
- assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held · 1 contract · USD \$1\.00\/share entry · USD \$100\.40/);
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held quantity1 contractEntry premium \/ shareUSD \$1\.00Cost incl\. feesUSD \$100\.40/);
  await evaluate(`(()=>{
   const target=document.querySelector('#optionPreview [name="target-price"]');
   target.value='510';target.dispatchEvent(new Event('input',{bubbles:true}));
@@ -407,21 +409,23 @@ try{
  })()`);
  assert.match(await evaluate('document.querySelector("#optionPreviewResults .preview-return")?.textContent'),/%$/);
  assert.match(await evaluate('document.querySelector("#optionPreviewResults").textContent'),/USD \$100\.40/);
- for(const [close,width] of [['analyze-idea',1280],['close-option-preview',390]]){
+ for(const [close,width] of [['toggle-plan-details',1280],['close-option-preview',390]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await evaluate('document.querySelector("#optionPreviewResults").scrollIntoView({block:"start",behavior:"instant"});true');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-toggle").getAttribute("aria-expanded")'),'false');
-  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").textContent'),'Hide %');
-  assert.ok(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").getBoundingClientRect().width>0'));
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").getBoundingClientRect().width'),0);
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-collapsed").classList.contains("is-active")'),false);
+  assert.equal(await evaluate('document.querySelector(".studio-contract-strike").nextElementSibling.matches(".studio-account-identity")'),true);
+  assert.equal(await evaluate('document.querySelector("[data-analysis-basis]").scrollWidth<=document.querySelector("[data-analysis-basis]").clientWidth'),true);
   await evaluate(`document.querySelector('[data-action="${close}"]').click();true`);
   assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]")!==null'),true);
-  assert.equal(await evaluate(`(()=>{
+  await until(`(()=>{
    const bounds=id=>document.getElementById(id).getBoundingClientRect();
    const card=document.querySelector('#quickPlanner .is-expanded .draft-head').getBoundingClientRect();
    return card.top>=Math.max(bounds('compactRisk').bottom,bounds('plannerSummaryStrip').bottom)&&card.bottom<innerHeight;
-  })()`),true,'restored idea is visible below both sticky banners at '+width);
-  if(close==='analyze-idea')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+  })()`);
+  if(close==='toggle-plan-details')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');
  assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger .portfolio-swing-count").textContent'),'1');

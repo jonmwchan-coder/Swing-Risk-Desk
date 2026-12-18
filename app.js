@@ -1083,12 +1083,12 @@ function updateListingCard(idea){
   // Never destroy the actual date input or dropdown while the user is
   // interacting with it; delegated change handling updates it afterward.
   if(field.dataset.dispatchingExpiry!=='true'&&!field.contains(document.activeElement)){
-   const invalid=field.querySelector('[aria-describedby="analysisInputError"]');
+   const invalid=field.querySelector('[aria-errormessage="analysisInputError"]');
    field.outerHTML=expirationField(idea);
    if(invalid){
     const control=card.querySelector('[name="listedExpiry"],input[type="date"][name="expiry"]');
     control?.setAttribute('aria-invalid','true');
-    control?.setAttribute('aria-describedby','analysisInputError');
+    control?.setAttribute('aria-errormessage','analysisInputError');
    }
   }
  }
@@ -1315,7 +1315,7 @@ function renderPlanner(m){
  const byId=new Map(basket.rows.map(x=>[x.id,x]));
  const fixedIdeaCap=activeIdeaCapCad(m.account);
  $('quickPlanner').innerHTML=sortedIdeas.map((idea,index)=>{
-  const editing=expandedPlanId===idea.id,active=editing||selectedPreviewId===idea.id;
+  const editing=expandedPlanId===idea.id,active=editing||(optionPanelMode==='chain'&&selectedPreviewId===idea.id);
   const detailsOpen=editing||(optionPanelMode==='chain'&&selectedPreviewId===idea.id);
   const riskRow=byId.get(idea.id),overCap=Boolean(riskRow?.overIdeaCap);
   const capOverCad=overCap?riskRow.totalReserveCad-fixedIdeaCap:0;
@@ -1336,7 +1336,7 @@ function renderPlanner(m){
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
       <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"></label><label><span>UNDERLYING (USD)</span><input type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><small class="quick-price-note" data-underlying-source></small></label><div class="draft-premium-field"><label><span>PREMIUM (USD)</span><input type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"></label><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div><small class="quick-price-note" data-model-premium></small></div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
       <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
-      <label class="draft-qty-field"><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><span class="draft-qty-row"><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"><small class="draft-qty-extra" data-qty-extra aria-live="polite" hidden></small></span></label>
+      <label class="draft-qty-field"><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><span class="draft-qty-row"><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"><small class="draft-qty-extra" id="draftQuantityHint" data-qty-extra aria-live="polite" hidden></small></span></label>
       <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available"></label><small data-sizing aria-live="polite"></small></div></div></div>`:''}
     <div class="draft-metrics" data-plan-status="${esc(idea.id)}"></div>
     <details class="draft-quote-detail"><summary>Quote details</summary><div class="draft-quote-body"><div><span>Source</span><strong>${esc(p.quoteSource||'Not requested')}</strong></div><div><span>Bid / ask</span><strong>${esc(moneyOrDash(p.bid))} / ${esc(moneyOrDash(p.ask))}</strong></div><div><span>Midpoint</span><strong>${esc(mid)}</strong></div><div><span>Quote time (UTC)</span><strong>${esc(p.quoteAt||'Not available')}</strong></div><p>${esc(idea.quoteMessage||'Select a contract to request a quote.')}</p><small>Indicative Alpaca Basic, not executable OPRA quotes. Verify your broker quote.</small></div></details>
@@ -1378,9 +1378,8 @@ function updatePlannerMetrics(m){
     record.textContent=r.existingQty?'Record add':'Record';
     const hint=card.querySelector('[data-record-hint]');
     if(hint&&record.disabled){
-     const extra=r.valid&&!r.qty?sizing.get(idea.id)?.extra:0;
      hint.textContent=!contract?'Complete the contract to record.':!r.valid?r.reason:
-      extra>0?'':
+      card.classList.contains('is-expanded')?'':
       `Enter at least 1 ${r.existingQty?'additional ':''}contract to record.`;
      hint.hidden=!hint.textContent;
      if(hint.hidden)record.removeAttribute('aria-describedby');
@@ -1400,9 +1399,13 @@ function updatePlannerMetrics(m){
      if(input&&document.activeElement!==input)input.value=idea[key];
     }
     const extra=card.querySelector('[data-qty-extra]');
-    extra.hidden=!(meta.extra>0);
-    extra.textContent=extra.hidden?'':`+${money(meta.extra)} for +1 con`;
-    extra.title=extra.hidden?'':`${cad(meta.extra)} more risk room for one additional contract`;
+    const needsQty=!(Number(idea.qty)>0);
+    const qtyField=card.querySelector('.draft-qty-field');
+    qtyField.classList.toggle('needs-qty',needsQty);
+    extra.textContent=meta.extra>0?`+${money(meta.extra)} for +1 con`:needsQty?(r.existingQty?'0 to hold only':'Enter qty'):'';
+    extra.hidden=!extra.textContent;
+    extra.title=meta.extra>0?`${cad(meta.extra)} more risk room for one additional contract`:'';
+    qtyField.querySelector('[name="qty"]').setAttribute('aria-describedby',extra.hidden?'':'draftQuantityHint');
     const hint=card.querySelector('[data-sizing]');
     const note=meta.locked?(m.account.mode==='strict'?'Full premium reserve':'Existing position stress'):idea.autoQty===undefined?'Edit loss to auto-size':'';
     card.querySelector('[data-risk-room]').value=cad(meta.room);
@@ -1709,13 +1712,12 @@ function previewViewModel(idea){
   if(!basis)return {contract,result:{valid:false,reason:'Open Positions to analyze the matching holding individually.'}};
   ({qty,price,fee}=basis);
   basisLabel='Held position cost incl. fees';basisKind='Held';
- }else if(String(idea.qty)==='0'){
-  qty=1;
-  fee=idea.feeManual?fee:estimateOrderFee(portfolio,'BUY',qty);
-  basisLabel='Hypothetical 1-contract cost incl. fees';basisKind='Hypothetical';
  }
- const basisSummary=qty>0&&price>0
-  ?`${basisKind} · ${qty} contract${qty===1?'':'s'} · ${usd(price,4).replace(/(\.\d{2})0+$/,'$1')}/share entry · ${usd(qty*price*100+fee)} cost incl. fees`:'';
+ const basisSummary=qty>0&&price>0?[
+  [basisKind+' quantity',qty+' contract'+(qty===1?'':'s')],
+  ['Entry premium / share',usd(price,4).replace(/(\.\d{2})0+$/,'$1')],
+  ['Cost incl. fees',usd(qty*price*100+fee)]
+ ]:null;
  const result=projectOptionReturns({contract,preview:{...idea.preview,dates:visibleTickerDates(idea).visible.map(x=>x.date),ratePct:'4',dividendPct:'0'},qty,entryPremium:price,entryFeeUsd:fee,sellFeePerContractUsd:ratePerContract(account(),'SELL'),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true});
  return {contract,result,basisLabel,basisSummary};
 }
@@ -1727,7 +1729,7 @@ function analysisInputIssues(idea,heldQty){
   ['expiry','Expiration',!parseDay(idea.expiry)],
   ['strike','Strike',!(Number(idea.strike)>0)],
   ['price','Premium',!heldBasis&&!(Number(idea.price)>0)],
-  ['qty','Additional Qty',!heldBasis&&(qty===null||!Number.isInteger(qty)||qty<0)],
+  ['qty','Additional Qty',!heldBasis&&(qty===null||!Number.isInteger(qty)||qty<1)],
   ['fee','Fees',!heldBasis&&(!(Number(idea.fee)>=0)||!Number.isFinite(Number(idea.fee)))]
  ].filter(([, ,invalid])=>invalid);
 }
@@ -1738,23 +1740,31 @@ function renderAnalysisValidation(card,idea,heldQty){
  message.hidden=!issues.length;
  const prompt=issues.length?'Enter valid values for '+issues.map(([,label])=>label).join(', ')+' to analyze returns.':'';
  if(message.textContent!==prompt)message.textContent=prompt;
- card.querySelectorAll('[aria-describedby="analysisInputError"]').forEach(input=>{
-  input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+ card.querySelectorAll('[aria-errormessage="analysisInputError"]').forEach(input=>{
+  input.removeAttribute('aria-invalid');input.removeAttribute('aria-errormessage');
  });
  for(const [name] of issues){
   const input=card.querySelector(name==='expiry'?'[name="listedExpiry"],input[type="date"][name="expiry"]':'[name="'+name+'"]');
   input?.setAttribute('aria-invalid','true');
-  input?.setAttribute('aria-describedby',message.id);
+  input?.setAttribute('aria-errormessage',message.id);
  }
 }
-function scrollToPlannerIdea(card){
+function scrollToPlannerIdea(card,behavior='instant'){
  if(!card)return;
  const offset=deskRiskScrollOffset()+$('plannerSummaryStrip').getBoundingClientRect().height;
- window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-offset),behavior:'instant'});
+ window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-offset),behavior});
  updateDeskScroll();
 }
+let analysisScrollTimer;
 function closeIdeaAnalysis(){
  const id=selectedPreviewId;
+ const smooth=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(smooth){
+  // Keep the scroll range available while the tall analysis panel is removed.
+  clearTimeout(analysisScrollTimer);
+  document.body.style.setProperty('--analysis-scroll-height',document.documentElement.scrollHeight+'px');
+  analysisScrollTimer=setTimeout(()=>document.body.style.removeProperty('--analysis-scroll-height'),700);
+ }
  selectedPreviewId=null;
  expandedPlanId=id;
  chainFetchToken++;
@@ -1762,7 +1772,7 @@ function closeIdeaAnalysis(){
  renderPlanner(analytics());
  const card=[...document.querySelectorAll('.draft-idea')].find(node=>node.dataset.draftId===id);
  card?.querySelector('[data-action="analyze-idea"]')?.focus({preventScroll:true});
- scrollToPlannerIdea(card);
+ scrollToPlannerIdea(card,smooth?'smooth':'instant');
 }
 function percentCell(cell){
  if(!cell?.valid)return `<span class="preview-missing" title="${esc(cell?.reason||'Unavailable')}">----</span>`;
@@ -1871,10 +1881,11 @@ function renderOptionPreview(){
   '<span class="studio-contract-ticker">'+esc(normalizeTicker(idea.ticker)||'Ticker')+'</span>'+
   '<span class="studio-contract-expiry'+(displayContract.hasExpiry?'':' is-missing')+'">'+esc(displayContract.expiry)+'</span>'+
   '<strong class="studio-contract-strike'+(displayContract.hasStrike?'':' is-missing')+'">'+esc(displayContract.strike)+'</strong>'+
-  '<span class="studio-expected-range" data-expected-range data-range-status="'+esc(expectedRange.state)+'" title="'+esc(expectedRange.title)+'">'+esc(expectedRange.label)+'</span></div>'+
-  '<div class="studio-account-identity"><span>ACCOUNT</span><strong>'+esc(account().name)+'</strong></div>'+
-  (idea.name&&idea.name!=='Untitled idea'?'<small class="studio-idea-name">Idea: '+esc(idea.name)+'</small>':'')+'<small class="studio-idea-name studio-analysis-basis" data-analysis-basis hidden></small>';
- el.innerHTML=`<div class="option-preview-heading"><div class="preview-title-stack"><div class="overline">SCENARIO STUDIO · WHAT-IF MODEL</div><h3>Projected option return by ${timing?'time':'date'}${timing?' · 0DTE':''}</h3>${previewIdentity}</div><div class="preview-heading-actions"><span class="preview-mode-tag">HYPOTHETICAL RETURNS</span><button type="button" class="preview-close" data-action="close-option-preview" aria-label="Close option return preview">×</button></div></div>
+  '<div class="studio-account-identity"><span>ACCOUNT</span><strong>'+esc(account().name)+'</strong></div></div>'+
+  (idea.name&&idea.name!=='Untitled idea'?'<h4 class="studio-idea-name">'+esc(idea.name)+'</h4>':'')+
+  '<dl class="studio-analysis-basis" data-analysis-basis hidden></dl>'+
+  '<span class="studio-expected-range" data-expected-range data-range-status="'+esc(expectedRange.state)+'" title="'+esc(expectedRange.title)+'">'+esc(expectedRange.label)+'</span>';
+ el.innerHTML=`<div class="option-preview-heading"><div class="preview-title-stack"><div class="overline">SCENARIO STUDIO · WHAT-IF MODEL</div><h3>Projected option return by ${timing?'time':'date'}${timing?' · 0DTE':''}</h3>${previewIdentity}</div><div class="preview-heading-actions"><button type="button" class="preview-close" data-action="close-option-preview" aria-label="Close option return preview">×</button></div></div>
   <p class="preview-explainer">Today’s underlying price and quoted IV are requested automatically when you select <strong>Analyze %</strong> (or press Refresh). ${timing?'Minute intervals are repriced at that':'Future dates are repriced at that'} <strong>unchanged IV</strong>, showing estimated time decay. Nothing is fetched in the background.</p>
   <div class="preview-quote-card">
    <div class="preview-workspace-step"><span>01</span><strong>Market reference</strong><small>Indicative snapshot or your manual inputs</small></div>
@@ -1903,7 +1914,10 @@ function updateOptionPreviewResults(){
  rememberExpirySection(container);
  const {result,contract,basisLabel,basisSummary}=previewViewModel(idea);
  const basis=$('optionPreview').querySelector('[data-analysis-basis]');
- if(basis){basis.textContent=basisSummary||'';basis.hidden=!basisSummary;}
+ if(basis){
+  basis.innerHTML=basisSummary?.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')||'';
+  basis.hidden=!basisSummary;
+ }
  if(!result.valid){container.innerHTML=`<div class="preview-prompt preview-error" role="status">${esc(result.reason)}</div>`;return;}
  if(!result.dateHeaders.length){container.innerHTML='<div class="preview-prompt">No exit dates occur on or before this contract expiration. Adjust the shared plan, or use an independent plan for this option.</div>';return;}
  const sections=scenarioSectionsMarkup(result,contract,{key:JSON.stringify(['draft',account().id,idea.id,contract.expiry]),name:'expiry-day-times'});
@@ -2874,11 +2888,9 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   if(opening){$('optionPreview')?.scrollIntoView({block:'start',behavior:'smooth'});void ensureAtmRange(idea);void refreshOptionChain();}
   break;
  }
- case 'open-chain-analyze':{
-  if(!currentPreviewIdea())break;
-  chainFetchToken++;optionPanelMode='analyze';quoteRefreshMessage='';quoteConnectionState='unknown';
-  renderPlanner(analytics());void ensureAtmRange(currentPreviewIdea());void refreshOptionQuote();break;
- }
+ case 'open-chain-analyze':
+  if(currentPreviewIdea())runAction('analyze-idea',{dataset:{planId:selectedPreviewId}});
+  break;
  case 'refresh-option-chain':void ensureAtmRange(currentPreviewIdea(),true);void refreshOptionChain(true);break;
  case 'toggle-chain-range':{
   optionChainRange=optionChainRange==='all'?'nearby':'all';

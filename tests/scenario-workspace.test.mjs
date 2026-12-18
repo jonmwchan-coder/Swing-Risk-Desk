@@ -6,8 +6,8 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const styles=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 
-test('selected idea highlight continues to follow active analysis or editor only',()=>{
- assert.match(app,/const editing=expandedPlanId===idea\.id,active=editing\|\|selectedPreviewId===idea\.id;/);
+test('editor and chain selection can highlight a card while analysis uses the standard collapsed card',()=>{
+ assert.match(app,/const editing=expandedPlanId===idea\.id,active=editing\|\|\(optionPanelMode==='chain'&&selectedPreviewId===idea\.id\);/);
  assert.match(app,/case 'analyze-idea':\{\s*if\(selectedPreviewId===el\.dataset\.planId&&optionPanelMode==='analyze'\)\{closeIdeaAnalysis\(\);break;\}/);
  assert.match(styles,/\.draft-idea\.is-active\{/);
  assert.doesNotMatch(app,/case 'select-plan-idea'/);
