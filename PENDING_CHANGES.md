@@ -1,9 +1,5 @@
 # Pending changes
 
-## Positions & partial exits display
-
-Show USD amounts on the Positions & partial exits page and in the indicative midpoint line. Show the open position’s unrealized return next to Market Value using the USD cost basis of remaining contracts, including buy fees. Dashboard and risk accounting retain their existing currency treatment. Production baseline is v3.65.0 (476f252).
-
 ## Cross-device Quick Size Check sync
 
 Active ideas, saved ideas and manual bid markers share an authenticated planner board independently of the ledger. Apply `supabase/2026-12-17-planner-board-sync.sql` before releasing the frontend. Verify owner isolation and revision conflicts in a disposable database before production. The first nonempty signed-in device initializes the board. An empty iPad never uploads over a desktop board.

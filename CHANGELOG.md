@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## v3.65.1 — Positions market value and return
+
+- Display USD amounts on Positions & partial exits, including the indicative midpoint.
+- Show the unrealized return beside Market Value using the cost basis of remaining contracts, including buy fees.
+
 ## v3.65.0 — portfolio switching and swing entry corrections
 
 - Allow corrections to original manual swing buys and scale-ins from Fills / corrections, with a journal record of the changes.
