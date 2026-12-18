@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow corrections to original manual swing buys and scale-ins from Fills / corrections, with a journal record of the changes.
+
 - Use yellow active-bid badges and green open-swing badges in both portfolio menu states.
 
 - Show a green open swing position count beside the active-bid badge in each swing portfolio. The count follows remaining ledger quantity and the current date.

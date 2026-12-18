@@ -883,7 +883,7 @@ function renderTimeline(p){
  ].sort((a,b)=>`${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
  return events.length?`<h4>Journal / plan change timeline (${events.length})</h4>${events.map(n=>`<div class="journal-event"><div class="journal-event-head"><div><strong>${esc(n.type)}</strong><small>${esc(n.date||'Unspecified')} · ${esc(n.source)}</small></div><button class="timeline-remove" type="button" data-action="archive-timeline" data-id="${esc(p.id)}" data-event-type="${esc(n.recordType)}" data-event-id="${esc(n.id)}" aria-label="Remove ${esc(n.type)} dated ${esc(n.date||'unknown')} from timeline" title="Remove from timeline (recoverable)">×</button></div><p>${esc(n.body)}</p></div>`).join('')}`:'<p class="help-line">No visible journal or plan revisions. Removed records are recoverable in Rules & data → Archived corrections.</p>';
 }
-function transactionList(p){const tx=[...p.fills.map(x=>({...x,side:'BUY'})),...p.exits.map(x=>({...x,side:'SELL'}))].sort((a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`));return tx.map(t=>`<div class="transaction-row"><span>${esc(t.side)} ${t.qty} x ${money(t.price??0)} USD &bull; ${esc(fmtDate(t.date))} ${esc(t.time||'')} ${t.side==='SELL'?esc(t.reason||''):''}<br>Commission: ${usd(t.fee||0,t.broker?4:2)} <em>(${t.broker?'IBKR actual':t.feeEstimated?'estimate':'manual'})</em>; USD/CAD ${Number(t.fx||account().fx).toFixed(4)}</span><button type="button" class="tiny-btn" data-action="delete-tx" data-id="${esc(p.id)}" data-tx="${esc(t.id)}" data-side="${t.side}" ${isMarketLinked(p)||hasVerifiedExecution(p)?'disabled title="Verified or linked executions must be reconciled, not removed"':''}>Remove</button></div>`).join('');}
+function transactionList(p){const tx=[...p.fills.map(x=>({...x,side:'BUY'})),...p.exits.map(x=>({...x,side:'SELL'}))].sort((a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`));return tx.map(t=>`<div class="transaction-row"><span>${esc(t.side)} ${t.qty} x ${money(t.price??0)} USD &bull; ${esc(fmtDate(t.date))} ${esc(t.time||'')} ${t.side==='SELL'?esc(t.reason||''):''}<br>Commission: ${usd(t.fee||0,t.broker?4:2)} <em>(${t.broker?'IBKR actual':t.feeEstimated?'estimate':'manual'})</em>; USD/CAD ${Number(t.fx||account().fx).toFixed(4)}</span><div>${t.side==='BUY'&&!isIntraday(account())&&!isMarketLinked(p)&&!hasVerifiedExecution(p)?`<button type="button" class="tiny-btn" data-action="edit-buy-fill" data-id="${esc(p.id)}" data-tx="${esc(t.id)}">Edit buy</button>`:''}<button type="button" class="tiny-btn" data-action="delete-tx" data-id="${esc(p.id)}" data-tx="${esc(t.id)}" data-side="${t.side}" ${isMarketLinked(p)||hasVerifiedExecution(p)?'disabled title="Verified or linked executions must be reconciled, not removed"':''}>Remove</button></div></div>`).join('');}
 function positionsBudgetMarkup(m){
  const a=m.account,locked=isIntradayRiskLocked(a);
  return `<div><div class="pos-data-label">${locked?'LOCKED OUT · BUDGET REMAINING':'$ BUDGET REMAINING'}</div><strong class="${locked?'locked-risk-text':m.availableCad<0?'neg':''}">${dualPositionMoney(m.availableCad/a.fx,m.availableCad)}</strong></div><small>${esc(a.name)} · ${m.intraday?'Daily 0DTE risk':a.window+'-session rolling risk'} · ${esc(fmtDate(m.asOf))}</small>`;
@@ -2429,6 +2429,42 @@ function restoreArchive(id){const item=(state.archive||[]).find(x=>x.id===id);if
   item.restoredAt=new Date().toISOString();save();render();showToast('Archived record restored. Restoration kept in cloud history.');
  }catch(err){state=snapshot;showToast(err.message);}
 }
+function editBuyFill(positionId,fillId){
+ const p=findPosition(positionId),a=account();
+ if(isIntraday(a)||isMarketLinked(p)||hasVerifiedExecution(p))throw Error('Use brokerage reconciliation for verified or linked entries.');
+ const fill=p.fills.find(t=>t.id===fillId);
+ if(!fill)throw Error('Buy entry is no longer available.');
+ const original=structuredClone(fill);
+ const body=`<p class="modal-intro">Correct this recorded buy. Saving recalculates the position’s cost basis, remaining quantity, reserved risk and any affected exit P&amp;L.</p><form><div class="modal-grid">
+ ${field('CONTRACTS','qty','number',fill.qty,{required:'required',min:1,step:1})}
+ ${field('PRICE / SHARE USD','price','number',fill.price,{required:'required',min:0,step:.0001})}
+ ${field('TOTAL BUY FEES USD','fee','number',fill.fee||0,{required:'required',min:0,step:.0001})}
+ ${field('USD / CAD AT BUY','fx','number',fill.fx||a.fx,{required:'required',min:.01,step:.0001})}
+ ${field('DATE','date','date',fill.date,{required:'required'})}
+ ${field('TIME ET','time','time',fill.timeUnverified?'':fill.time||'',{step:1})}
+ </div>${formEnd('Save buy correction')}</form>`;
+ dialog(`Edit buy · ${p.ticker}`,'FILL CORRECTION',body,d=>{
+  const live=findPosition(positionId),index=live.fills.findIndex(t=>t.id===fillId);
+  if(isIntraday(account())||isMarketLinked(live)||hasVerifiedExecution(live))throw Error('Use brokerage reconciliation for verified or linked entries.');
+  if(JSON.stringify(live.fills[index])!==JSON.stringify(original))throw Error('This buy changed. Reopen the correction.');
+  const qty=requireRange(getText(d,'qty'),1,99999,'Contracts');
+  if(!Number.isInteger(qty))throw Error('Contracts must be a whole number.');
+  const price=requireRange(getText(d,'price'),0,100000,'Premium'),fee=requireRange(getText(d,'fee'),0,100000,'Fees');
+  const fx=requireRange(getText(d,'fx'),.01,100,'FX'),date=requireDate(getText(d,'date'),'entry date');
+  const enteredTime=getText(d,'time'),time=enteredTime||(original.timeUnverified||!original.time?original.time||'':'23:59');
+  if(date!==original.date){validateSession(date);validateAsOf(date);if(live.expiry&&date>live.expiry)throw Error('A buy cannot be recorded after expiration.');}
+  const corrected={...original,qty,price,fee,fx,date,time,timeUnverified:!enteredTime,feeEstimated:fee===Number(original.fee||0)&&original.feeEstimated};
+  const fields=['qty','price','fee','fx','date','time','timeUnverified'];
+  const changes=fields.filter(key=>String(original[key]??'')!==String(corrected[key]??''));
+  if(!changes.length)return true;
+  const candidate={...live,fills:live.fills.map((entry,i)=>i===index?corrected:entry)};
+  if(calculatePosition(candidate,account(),'9999-12-31').issues.length)throw Error('This correction would leave an exit without enough contracts at the time of the sale.');
+  makeJournalEntry(live,{date:today(),kind:'Buy fill correction',source:`App correction for ${fillId}`,text:changes.map(key=>`${key}: ${original[key]??'(blank)'} → ${corrected[key]??'(blank)'}`).join('\n')});
+  live.fills[index]=corrected;
+  showToast('Buy entry corrected.');
+  return true;
+ });
+}
 function deleteTransaction(posId,txId,side){const p=findPosition(posId);const key=side==='BUY'?'fills':'exits';const tx=p[key].find(t=>t.id===txId);if(!tx)return showToast('Transaction not found.');
  if(isMarketLinked(p)||hasVerifiedExecution(p))throw Error('Verified or linked executions cannot be archived to change financial risk. Use reconciliation.');
  if(!confirm(`Remove ${side} ${tx.qty} ${p.ticker} on ${tx.date}? This recalculates risk and P/L. The execution will be archived and can be restored from Rules & data or backup.`))return;
@@ -2451,6 +2487,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'intraday-undo':handleIntradayHistory(id,'undo');break;
  case 'intraday-redo':handleIntradayHistory(id,'redo');break;
  case 'close-position':closePosition(id);break;
+ case 'edit-buy-fill':editBuyFill(id,el.dataset.tx);break;
  case 'edit-position':editPosition(id);break;
  case 'analyze-position':openPositionAnalysis(id);break;
  case 'edit-planned-loss':editPlannedLoss(id);break;

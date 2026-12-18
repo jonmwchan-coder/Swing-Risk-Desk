@@ -323,6 +323,11 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate(`document.querySelector('#deskNav [data-tab="positions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="see-transactions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="edit-buy-fill"]').click();true`);
+ await evaluate(`(()=>{const form=document.querySelector('#dialogBody form');form.elements.price.value='1.5';form.requestSubmit();return true})()`);
+ assert.equal(await evaluate(`document.querySelector('#editorDialog').open`),false);
+ assert.deepEqual(await evaluate(`(()=>{const p=JSON.parse(localStorage.getItem('swing-risk-desk:data:v1')).positions.find(p=>p.id==='partial-swing');return [p.fills[0].price,p.exits[0].qty,p.journalEntries.at(-1).kind]})()`),[1.5,1,'Buy fill correction']);
+ weekend.revision=1600;
  await seed('2026-12-12T17:00:00Z',weekend);
  const openExit=()=>evaluate('document.querySelector("[data-action=close-position][data-id=weekend-exit]").click();true');
  await openExit();
