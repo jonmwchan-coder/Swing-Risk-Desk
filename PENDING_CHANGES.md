@@ -2,7 +2,7 @@
 
 ## IBKR manual fill overlap
 
-Unreleased candidate. Unmatched IBKR rows overlapping a same-account, same-contract, same-side manual fill on the same trading day go to the broker inbox. Exact one-to-one matches and verified execution IDs retain their existing behavior. Synthetic split-fill and replay tests passed. Production authorization and full release checks are pending.
+Unreleased candidate. A unique manual execution can be replaced with the matching IBKR execution group when the account, contract, side, trade date and combined quantity agree and the price evidence identifies the group. The individual IBKR rows, commissions, times and source IDs are retained. The manual row remains in archived reconciliation history, and ambiguous overlaps stay in the broker inbox. Replayed duplicated VZ and SPCX using the source rows retained in the backup. Both reconciled to the expected quantities without adding exposure; repeat import added zero. Twelve targeted tests passed. Full release checks and production authorization are pending.
 
 ## Individual trade export fill precedence
 
