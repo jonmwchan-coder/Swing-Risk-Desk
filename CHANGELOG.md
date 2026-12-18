@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## Unreleased
+
+- Show a green open swing position count beside the active-bid badge in each swing portfolio. The count follows remaining ledger quantity and the current date.
+
 ## v3.64.0 — cross-device Quick Size Check
 
 Sync active ideas, saved ideas and active-bid markers between signed-in browsers. Planner updates use a separate Supabase board and leave the ledger and risk calculations unchanged. Migration and production deployment are pending.

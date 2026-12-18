@@ -369,17 +369,30 @@ function renderPortfolioOptions(selectedId){
  if(summaryPremium)summaryPremium.textContent=cad(totals.premiumUsd*account().fx);
  const styled=globalThis.CSS?.supports('appearance','base-select');
  const trigger=styled?'<button type="button"><selectedcontent></selectedcontent></button>':'';
+ const swingCounts=new Map();
+ const accounts=new Map(state.accounts.map(a=>[a.id,a]));
+ for(const position of state.positions){
+  const portfolio=accounts.get(position.accountId);
+  if(portfolio&&!isIntraday(portfolio)&&calculatePosition(position,portfolio,day).qty>0){
+   swingCounts.set(portfolio.id,(swingCounts.get(portfolio.id)||0)+1);
+  }
+ }
  const options=state.accounts.map(a=>{
-  const count=activeBidTotals(a.id,day).count;
-  const badge=count?`<span class="portfolio-bid-count" aria-label="${count} active ${count===1?'bid':'bids'}">${count}</span>`:'';
-  const label=`<span class="portfolio-option-name">${esc(a.name)}</span>${badge}`;
-  return {id:a.id,name:a.name,count,label};
+  const bids=activeBidTotals(a.id,day).count;
+  const swings=swingCounts.get(a.id)||0;
+  const bidLabel=bids?`${bids} active ${bids===1?'bid':'bids'}`:'';
+  const swingLabel=swings?`${swings} open swing ${swings===1?'position':'positions'}`:'';
+  const bidBadge=bids?`<span class="portfolio-bid-count" aria-label="${bidLabel}">${bids}</span>`:'';
+  const swingBadge=swings?`<span class="portfolio-swing-count" aria-label="${swingLabel}">${swings}</span>`:'';
+  const label=`<span class="portfolio-option-name">${esc(a.name)}</span>${swingBadge}${bidBadge}`;
+  const accessibleName=[a.name,swingLabel,bidLabel].filter(Boolean).join(' · ');
+  return {id:a.id,name:a.name,accessibleName,label};
  });
  const select=$('accountSelect'),fallback=$('portfolioFallback');
  select.hidden=!styled;
  fallback.hidden=Boolean(styled);
- select.innerHTML=trigger+options.map(({id,name,count,label})=>
-  `<option value="${esc(id)}" ${id===selectedId?'selected':''} ${count?`aria-label="${esc(name)} · ${count} active ${count===1?'bid':'bids'}"`:''}>${styled?label:esc(name)}</option>`
+ select.innerHTML=trigger+options.map(({id,name,accessibleName,label})=>
+  `<option value="${esc(id)}" ${id===selectedId?'selected':''} aria-label="${esc(accessibleName)}">${styled?label:esc(name)}</option>`
  ).join('');
  if(!styled){
   const current=options.find(a=>a.id===selectedId);

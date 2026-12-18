@@ -303,6 +303,23 @@ try{
  weekend.positions=[{id:'weekend-exit',accountId:'day-test',ticker:'QQQ',strike:500,optionType:'Call',expiry:day,stressPct:40,plannedLossPct:25,fills:[{id:'weekend-buy',date:day,time:'10:00:00',qty:2,price:1,fee:.8,fx:1.4}],exits:[]}];
  await seed('2026-12-12T17:00:00Z',weekend);
  await until('!!document.querySelector("[data-action=close-position][data-id=weekend-exit]")');
+ const swingFixture=structuredClone(weekend);
+ swingFixture.revision=1400;
+ swingFixture.accounts.push({...state.accounts[0],id:'swing-test',name:'QA Swing',portfolioType:'swing'});
+ const partial={...weekend.positions[0],id:'partial-swing',accountId:'swing-test'};
+ const sale={id:'swing-exit',date:day,time:'11:00:00',qty:1,price:1,fee:.8,fx:1.4};
+ swingFixture.positions.push({...partial,exits:[sale]},
+  {...partial,id:'closed-swing',exits:[{...sale,id:'full-exit',qty:2}]});
+ await seed('2026-12-12T17:00:00Z',swingFixture);
+ assert.deepEqual(await evaluate(`[...document.querySelectorAll('#accountSelect option')].map(o=>o.querySelector('.portfolio-swing-count')?.textContent??null)`),[null,'1']);
+ await evaluate(`const supports=CSS.supports.bind(CSS);CSS.supports=(...args)=>args[1]==='base-select'?false:supports(...args);document.getElementById('accountSelect').dispatchEvent(new Event('change'));true`);
+ assert.equal(await evaluate(`!!document.querySelector('#portfolioFallbackTrigger .portfolio-swing-count')`),false);
+ await evaluate(`document.querySelector('#portfolioFallbackTrigger').click();document.querySelector('[data-portfolio-id="swing-test"]').click();document.querySelector('#portfolioFallbackTrigger').click();true`);
+ assert.deepEqual(await evaluate(`['#portfolioFallbackTrigger','#portfolioFallbackOptions [aria-current="true"]'].map(selector=>{const badge=document.querySelector(selector+' .portfolio-swing-count'),style=getComputedStyle(badge);return [badge.textContent,style.backgroundColor,style.color,style.width]})`),[
+  ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
+  ['1','rgb(255, 255, 255)','rgb(20, 117, 71)','20px']
+ ]);
+ await seed('2026-12-12T17:00:00Z',weekend);
  const openExit=()=>evaluate('document.querySelector("[data-action=close-position][data-id=weekend-exit]").click();true');
  await openExit();
  assert.equal(await evaluate('document.getElementById("editorDialog").open'),true);
