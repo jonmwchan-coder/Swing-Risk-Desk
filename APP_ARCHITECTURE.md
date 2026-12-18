@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## Manual swing execution corrections
+
+The correction editor updates the existing execution ID and appends a dated buy or sell correction event. Ledger load and merge reconcile a continuous correction chain against the recorded manual values before running account and position calculations. The export applies the same reconciliation to a copy and reports any unresolved fill IDs. Corrections cannot override brokerage executions, linked Market State positions or impossible execution sequences. Saved analysis snapshots retain their original inputs.
+
 ## Quick Size Check premium estimates
 
 The underlying endpoint checks Alpaca SIP, IEX and delayed SIP under existing credentials and returns the freshest eligible trade with source and timestamp. Scenario pricing uses the exact contract IV from the option snapshot and the existing Black–Scholes model, valued at the next regular open outside the session. The last edited field drives the estimate. Manual quantity and the planner board’s account isolation remain intact. No database migration.
