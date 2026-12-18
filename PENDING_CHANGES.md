@@ -1,9 +1,5 @@
 # Pending changes
 
-## v3.67.1 — Quick idea analysis
-
-Analyze % collapses the editor and keeps Hide % accessible. Hide % and the panel close button restore the selected idea and jump below the sticky banners. Analyze % highlights missing inputs in red, including a blank quantity. Keep the active idea in its previous list slot during edits under Last modified first. Show why Record is disabled and the CAD risk shortfall when one more contract does not fit. Show projection quantity, entry premium and cost basis near the Analyze % title. A matching open position supplies those inputs even if the draft has a different additional quantity. Unheld ideas use the planned entry or a labeled one-contract scenario for an explicit zero. Frontend only. Production release awaits authorization.
-
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.

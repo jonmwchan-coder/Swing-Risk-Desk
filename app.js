@@ -2919,7 +2919,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  default:break;
  }}catch(err){console.error(err);showToast(err.message||'Unexpected error.');}}
 
-document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);if(tab.dataset.tab==='dashboard')window.scrollTo?.({top:0,behavior:'smooth'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
+document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){const alreadyOnDashboard=activeTab==='dashboard'&&tab.dataset.tab==='dashboard';switchTab(tab.dataset.tab);if(alreadyOnDashboard)window.scrollTo?.({top:0,behavior:'instant'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
 for(const picker of [$('portfolioFallback'),$('compactPortfolioPicker'),$('positionsPortfolioPicker'),$('settingsPortfolioPicker')]){
