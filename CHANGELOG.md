@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use yellow active-bid badges and green open-swing badges in both portfolio menu states.
+
 - Show a green open swing position count beside the active-bid badge in each swing portfolio. The count follows remaining ledger quantity and the current date.
 
 ## v3.64.0 — cross-device Quick Size Check
