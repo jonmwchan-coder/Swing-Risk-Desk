@@ -181,6 +181,13 @@ try{
    return picker.width>0&&picker.left>=reserved.right&&banner.right-picker.right<16
     &&reserved.top<picker.bottom&&reserved.bottom>picker.top;
   })()`),true,'sticky portfolio aligns right of reserved risk at '+width);
+  await evaluate('document.querySelector("#deskNav [data-tab=positions]").click();true');
+  assert.equal(await evaluate(`(()=>{
+   const bar=document.querySelector('.positions-summary'),picker=document.querySelector('#positionsPortfolioPicker');
+   const fields=[document.querySelector('#positionsBudget'),...document.querySelector('#positionsUnrealized').children,picker];
+   return getComputedStyle(bar).position==='sticky'&&fields.every(field=>field.getBoundingClientRect().right<=bar.getBoundingClientRect().right)
+    &&fields.every(field=>field.offsetTop+field.offsetHeight/2>=picker.offsetTop&&field.offsetTop+field.offsetHeight/2<=picker.offsetTop+picker.offsetHeight);
+  })()`),true,'positions budget and performance share one row at '+width);
   console.log('Workspace navigation passed at '+width+'px');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
@@ -318,7 +325,15 @@ try{
  const swingFixture=structuredClone(weekend);
  swingFixture.revision=1400;
  swingFixture.accounts.push({...state.accounts[0],id:'swing-test',name:'QA Swing',portfolioType:'swing'});
- const partial={...weekend.positions[0],id:'partial-swing',accountId:'swing-test'};
+ const partial={...weekend.positions[0],id:'partial-swing',accountId:'swing-test',expiry:'2026-12-18'};
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
+  const original=window.fetch.bind(window);
+  window.fetch=(url,...args)=>{
+   if(typeof url!=='string'||!url.startsWith('/api/option-quote?'))return original(url,...args);
+   const symbol=new URL(url,location.href).searchParams.get('symbol');
+   return Promise.resolve(Response.json({symbol,optionBidUsd:1.4,optionAskUsd:1.6,quoteAt:'2026-12-11T20:59:00Z'}));
+  };
+ })()`});
  const sale={id:'swing-exit',date:day,time:'11:00:00',qty:1,price:1,fee:.8,fx:1.4};
  swingFixture.positions.push({...partial,exits:[sale]},
   {...partial,id:'closed-swing',exits:[{...sale,id:'full-exit',qty:2}]});
@@ -331,6 +346,22 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate('document.querySelector("#deskNav [data-tab=positions]").click();true');
+ await until('document.querySelector("#positionsUnrealized").textContent.includes("USD $49.60")');
+ assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\+2\.0%/);
+ assert.deepEqual(await evaluate(`(()=>{
+  const card=document.querySelector('#positionsFull [data-position="partial-swing"]'),toggle=card.querySelector('.pos-toggle');
+  const visibleActions=()=>[...card.querySelectorAll('.pos-actions button')].filter(b=>b.getClientRects().length).map(b=>b.dataset.action);
+  const actions=visibleActions(),collapsedHeight=card.getBoundingClientRect().height;
+  toggle.click();
+  const expanded=toggle.getAttribute('aria-expanded')==='true'&&card.getBoundingClientRect().height>collapsedHeight&&visibleActions().includes('analyze-position');
+  toggle.click();
+  return [actions,expanded,toggle.getAttribute('aria-expanded'),card.querySelector('.pos-badge').textContent];
+ })()`),[['close-position','add-fill','edit-position','add-note','see-transactions'],true,'false','1 OPEN']);
+ await evaluate(`document.querySelector('#positionsPortfolioTrigger').click();document.querySelector('#positionsPortfolioOptions [data-portfolio-id="day-test"]').click();true`);
+ assert.equal(await evaluate('document.querySelector("#positionsPortfolioTrigger").title'),'QA Day');
+ assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/0\/1 quoted/);
+ await evaluate(`document.querySelector('#positionsPortfolioTrigger').click();document.querySelector('#positionsPortfolioOptions [data-portfolio-id="swing-test"]').click();true`);
  await evaluate(`document.querySelector('#deskNav [data-tab="positions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="see-transactions"]').click();document.querySelector('[data-position="partial-swing"] [data-action="edit-buy-fill"]').click();true`);
  await evaluate(`(()=>{const form=document.querySelector('#dialogBody form');form.elements.price.value='1.5';form.requestSubmit();return true})()`);
  assert.equal(await evaluate(`document.querySelector('#editorDialog').open`),false);
