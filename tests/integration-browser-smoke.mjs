@@ -427,6 +427,17 @@ try{
   })()`);
   if(close==='toggle-plan-details')await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
  }
+ await evaluate(`(()=>{
+  const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['name','Breakout above prior high'],['strike','510'],['price','0.20'],['qty','1']]){
+   const field=card.querySelector('input[name="'+name+'"]');
+   field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  card.querySelector('[data-action="plan-to-position"]').click();
+  return true;
+ })()`);
+ assert.equal(await evaluate('document.querySelector("#editorDialog textarea[name=thesis]").value'),'Breakout above prior high');
+ await evaluate('document.querySelector("#editorDialog").close();true');
  await evaluate('document.querySelector("#deskNav [data-tab=settings]").click();true');
  assert.equal(await evaluate('document.querySelector("#settingsPortfolioTrigger .portfolio-swing-count").textContent'),'1');
  for(const width of [1280,820,390]){

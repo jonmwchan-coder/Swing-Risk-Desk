@@ -1369,3 +1369,6 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 @media(min-width:851px){
  .draft-editor .quick-risk-row{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.45fr) minmax(0,1.6fr)}
 }
+
+/* Dashboard navigation sets its own scroll targets while cards reflow. */
+#view-dashboard{overflow-anchor:none}
