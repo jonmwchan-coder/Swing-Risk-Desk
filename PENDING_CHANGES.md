@@ -1,5 +1,9 @@
 # Pending changes
 
+## IBKR manual fill overlap
+
+Unreleased candidate. Unmatched IBKR rows overlapping a same-account, same-contract, same-side manual fill on the same trading day go to the broker inbox. Exact one-to-one matches and verified execution IDs retain their existing behavior. Synthetic split-fill and replay tests passed. Production authorization and full release checks are pending.
+
 ## Individual trade export fill precedence
 
 Unreleased candidate. Manual swing buy and sell corrections feed the shared ledger on load and sync, so current account risk, position basis, P&L and exports use the same executions. Edit sell is available under Fills / corrections. Existing broker net P&L overrides remain explicit inputs and can be removed in that editor. Historical analysis snapshots retain their saved inputs. Broker-linked and Market State executions use existing reconciliation. No schema migration. Eleven targeted tests and app syntax passed locally. Full release checks and production authorization are pending.
