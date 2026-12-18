@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Swing Risk Desk">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3-64-0-portfolio-colors">
+  <link rel="stylesheet" href="./styles.css?v=3-64-0-sticky-portfolio">
   <title>v3.64.0 | Swing Risk Desk</title>
 </head>
 <body>
@@ -46,9 +46,10 @@
     <section id="view-dashboard" class="view">
       <div class="compact-risk-anchor"><div id="compactRisk" class="compact-risk" aria-label="Risk summary" aria-hidden="true">
         <div id="compactRiskRing" class="compact-risk-ring" role="img" aria-label="Capacity used: 0%"><span id="compactUsed">0%</span></div>
-        <div class="compact-risk-available"><span id="compactPortfolio" class="compact-risk-label"></span><div id="compactAvailable" class="compact-risk-number"></div><span id="compactRiskStatus" class="compact-risk-status" hidden></span></div>
+        <div class="compact-risk-available"><span class="compact-risk-label">Available risk</span><div id="compactAvailable" class="compact-risk-number"></div><span id="compactRiskStatus" class="compact-risk-status" hidden></span></div>
         <div class="compact-risk-loss"><span class="compact-risk-label">Realized losses</span><strong id="compactLoss"></strong></div>
         <div><span class="compact-risk-label">Reserved risk</span><strong id="compactReserved"></strong></div>
+        <details id="compactPortfolioPicker" class="compact-portfolio-picker"><summary class="compact-portfolio-trigger" id="compactPortfolioTrigger"></summary><div id="compactPortfolioOptions" aria-label="Portfolios"></div></details>
       </div></div>
       <div id="intradayGoalTop" hidden></div>
       <div id="riskHero" class="hero panel">
@@ -240,6 +241,6 @@
 <input id="ibkrFile" type="file" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="linkedReceiptBanner" class="linked-receipt-banner" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=3-64-0-planner-sync"></script>
+<script type="module" src="./app.js?v=3-64-0-sticky-portfolio"></script>
 </body>
 </html>

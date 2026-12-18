@@ -173,6 +173,13 @@ try{
   await evaluate('document.querySelector("[data-desk-section=open]").click();true');
   await until('!document.querySelector("#view-dashboard").hidden&&document.querySelector("[data-desk-section=open]").getAttribute("aria-current")==="location"');
   await until('(()=>{const r=document.querySelector("#openPositionsSectionHead").getBoundingClientRect(),b=document.querySelector("#compactRisk");return r.top>= (b.classList.contains("is-visible")?b.getBoundingClientRect().bottom-2:0)&&r.top<innerHeight-48})()');
+  assert.equal(await evaluate(`(()=>{
+   const banner=document.querySelector('#compactRisk').getBoundingClientRect();
+   const picker=document.querySelector('#compactPortfolioPicker').getBoundingClientRect();
+   const reserved=document.querySelector('#compactReserved').getBoundingClientRect();
+   return picker.width>0&&picker.left>=reserved.right&&banner.right-picker.right<16
+    &&reserved.top<picker.bottom&&reserved.bottom>picker.top;
+  })()`),true,'sticky portfolio aligns right of reserved risk at '+width);
   console.log('Workspace navigation passed at '+width+'px');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
@@ -323,6 +330,12 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ await evaluate(`document.querySelector('[data-desk-section="size"]').click();true`);
+ await until('document.getElementById("compactRisk").classList.contains("is-visible")');
+ await evaluate(`document.getElementById('compactPortfolioTrigger').click();document.querySelector('#compactPortfolioOptions [data-portfolio-id="day-test"]').click();true`);
+ assert.equal(await evaluate(`document.getElementById('compactPortfolioTrigger').title`),'QA Day');
+ assert.equal(await evaluate(`document.getElementById('accountSelect').value`),'day-test');
+ assert.equal(await evaluate(`document.getElementById('compactPortfolioPicker').open`),false);
  await seed('2026-12-12T17:00:00Z',weekend);
  const openExit=()=>evaluate('document.querySelector("[data-action=close-position][data-id=weekend-exit]").click();true');
  await openExit();

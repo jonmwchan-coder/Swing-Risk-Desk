@@ -394,14 +394,18 @@ function renderPortfolioOptions(selectedId){
  select.innerHTML=trigger+options.map(({id,name,accessibleName,label})=>
   `<option value="${esc(id)}" ${id===selectedId?'selected':''} aria-label="${esc(accessibleName)}">${styled?label:esc(name)}</option>`
  ).join('');
- if(!styled){
-  const current=options.find(a=>a.id===selectedId);
-  const menu=$('portfolioFallbackOptions'),summary=$('portfolioFallbackTrigger');
-  const selectedMarkup=(current?.label||'')+'<span class="portfolio-caret" aria-hidden="true"></span>';
-  const menuMarkup=options.map(({id,label})=>`<button type="button" data-portfolio-id="${esc(id)}" ${id===selectedId?'aria-current="true"':''}>${label}</button>`).join('');
-  if(summary.innerHTML!==selectedMarkup)summary.innerHTML=selectedMarkup;
+ const current=options.find(a=>a.id===selectedId);
+ const caret='<span class="portfolio-caret" aria-hidden="true"></span>';
+ const menuMarkup=options.map(({id,label})=>`<button type="button" data-portfolio-id="${esc(id)}" ${id===selectedId?'aria-current="true"':''}>${label}</button>`).join('');
+ const updatePicker=(trigger,menu,markup)=>{
+  if(trigger.innerHTML!==markup)trigger.innerHTML=markup;
   if(menu.dataset.markup!==menuMarkup){menu.innerHTML=menuMarkup;menu.dataset.markup=menuMarkup;}
- }
+ };
+ if(!styled)updatePicker($('portfolioFallbackTrigger'),$('portfolioFallbackOptions'),(current?.label||'')+caret);
+ const compactTrigger=$('compactPortfolioTrigger');
+ compactTrigger.title=current?.name||'';
+ compactTrigger.setAttribute('aria-label','Switch portfolio · '+(current?.name||''));
+ updatePicker(compactTrigger,$('compactPortfolioOptions'),`<span class="portfolio-option-name">${esc(current?.name||'')}</span>`+caret);
 }
 function render(){const a=account();if(!a)return;
   renderPortfolioOptions(a.id);
@@ -760,7 +764,6 @@ function renderOverview(m,actual=m){
   }
   // Present the exact same display metrics, including locked/preview status.
   $('compactAvailable').innerHTML=availableRiskMarkup(m);
-  $('compactPortfolio').textContent=m.account.name+' · Available risk';
   $('compactLoss').textContent=cad(m.realizedLossCad);
   $('compactReserved').textContent=cad(m.reserveCad);
   $('compactUsed').textContent=$('usedPct').textContent;
@@ -1781,6 +1784,7 @@ function updateDeskScroll(){
  const top=dashboard?banner.parentElement.getBoundingClientRect().top:8;
  const show=dashboard&&heroBottom<=top;
  banner.classList.toggle('is-visible',show);banner.setAttribute('aria-hidden',String(!show));
+ if(!show)$('compactPortfolioPicker').open=false;
  const clearance=show?Math.ceil(top+banner.getBoundingClientRect().height+8):8;
  document.documentElement.style.setProperty('--desk-risk-clearance',clearance+'px');
  let section='dashboard';
@@ -2591,24 +2595,26 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
 document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);if(tab.dataset.tab==='dashboard')window.scrollTo?.({top:0,behavior:'smooth'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
-$('portfolioFallbackOptions').addEventListener('click',event=>{
- const option=event.target.closest('button[data-portfolio-id]');
- if(!option)return;
- const select=$('accountSelect');
- select.value=option.dataset.portfolioId;
- $('portfolioFallback').open=false;
- select.dispatchEvent(new Event('change'));
- $('portfolioFallbackTrigger').focus();
-});
-$('portfolioFallback').addEventListener('keydown',event=>{
- if(event.key!=='Escape'||!$('portfolioFallback').open)return;
- $('portfolioFallback').open=false;
- $('portfolioFallbackTrigger').focus();
-});
-document.addEventListener('pointerdown',event=>{
- const picker=$('portfolioFallback');
- if(picker.open&&!picker.contains(event.target))picker.open=false;
-});
+for(const picker of [$('portfolioFallback'),$('compactPortfolioPicker')]){
+ const trigger=picker.querySelector('summary');
+ picker.addEventListener('click',event=>{
+  const option=event.target.closest('button[data-portfolio-id]');
+  if(!option)return;
+  const select=$('accountSelect');
+  select.value=option.dataset.portfolioId;
+  picker.open=false;
+  select.dispatchEvent(new Event('change'));
+  trigger.focus({preventScroll:true});
+ });
+ picker.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!picker.open)return;
+  picker.open=false;
+  trigger.focus({preventScroll:true});
+ });
+ document.addEventListener('pointerdown',event=>{
+  if(picker.open&&!picker.contains(event.target))picker.open=false;
+ });
+}
 $('accountSelect').addEventListener('change',e=>{activeAccountId=e.target.value;selectedPreviewId=null;expandedPlanId=null;tickerInputOrigins.clear();rememberAccount();render();});
 $('asOfDate').addEventListener('change',e=>{const d=e.target.value;if(parseDay(d)){asOfOverride=d===today()?null:d;render();}else showToast('Enter a valid date.');});
 // Browser tabs share the latest sizing ideas. A change in another tab is not a trade.
