@@ -1,5 +1,12 @@
 # Swing Risk Desk — production release history
 
+## v3.67.0 — Positions and Settings workspace controls
+
+- Keep the remaining USD risk budget, indicative unrealized P/L, equity impact and portfolio switcher in a sticky Positions row.
+- Start open cards collapsed with performance, open quantity and trade management actions. Restore full details with the plus/minus toggle.
+- Use uppercase pale-mint workspace headings.
+- Keep Save settings and the portfolio picker visible in Settings. The picker shows active bids and open swings. Save activates after an edit and confirms successful saves with a fading notification.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Add a two-way stock/premium estimate to the existing swing calculator. Auto sizing uses the estimated premium through the existing sizing rules. Shorten Premium and Fees labels and narrow the fees input.
