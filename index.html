@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="Swing Risk Desk">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3-66-0">
-  <title>v3.66.0 | Swing Risk Desk</title>
+  <link rel="stylesheet" href="./styles.css?v=3-67-0">
+  <title>v3.67.0 | Swing Risk Desk</title>
 </head>
 <body>
 <div class="app-shell" id="app">
@@ -125,7 +125,11 @@
 
     <section id="view-positions" class="view" hidden>
       <div class="section-head"><div><div class="overline">EVERY CONTRACT COUNTS</div><h2>Positions & partial exits</h2></div><button class="btn btn-primary" type="button" data-action="add-position">+ Add position</button></div>
-      <div class="positions-budget-summary" id="positionsBudget" aria-live="polite"></div>
+      <div class="positions-summary compact-risk is-visible" aria-label="Positions summary">
+        <div id="positionsBudget" aria-live="polite"></div>
+        <div id="positionsUnrealized" class="positions-unrealized" aria-live="polite"></div>
+        <details id="positionsPortfolioPicker" class="compact-portfolio-picker"><summary class="compact-portfolio-trigger" id="positionsPortfolioTrigger"></summary><div id="positionsPortfolioOptions" aria-label="Portfolios"></div></details>
+      </div>
       <div class="filter-bar position-filter-bar"><div class="position-filter-buttons"><button type="button" class="filter active" data-filter="open">Open <span id="openCount"></span></button><button type="button" class="filter" data-filter="all">All</button><button type="button" class="filter" data-filter="closed">Closed</button></div><div class="position-sort-control"><label for="positionSortSelect">Sort</label><select id="positionSortSelect" aria-label="Sort positions" title="Recent: latest entry or exit. Entry: first buy. Close: final exit for fully closed positions."><option value="recent" selected>Most recent</option><option value="realized-desc">Realized P/L · highest first</option><option value="realized-asc">Realized P/L · lowest first</option><option value="entry-desc">Entry date · newest first</option><option value="entry-asc">Entry date · oldest first</option><option value="close-desc">Close date · newest first</option><option value="close-asc">Close date · oldest first</option></select></div></div>
       <div id="positionsFull" class="position-stack"></div>
     </section>
@@ -139,6 +143,10 @@
     </section>
 
     <section id="view-settings" class="view" hidden>
+      <div id="settingsSummary" class="settings-summary compact-risk is-visible" aria-label="Portfolio settings controls">
+        <button id="savePortfolioSettings" type="submit" form="settingsForm" class="btn btn-primary" disabled>Save settings</button>
+        <details id="settingsPortfolioPicker" class="compact-portfolio-picker"><summary class="compact-portfolio-trigger" id="settingsPortfolioTrigger"></summary><div id="settingsPortfolioOptions" aria-label="Portfolios"></div></details>
+      </div>
       <section class="panel cloud-panel" id="cloudPanel" aria-label="Cloud account">
         <div id="cloudAuthChoices" class="cloud-auth-choices">
           <div class="cloud-auth-brand"><span class="overline">PRIVATE TRADING WORKSPACE</span><h3>Welcome back.</h3><p>Access your existing positions, risk allocation and trading history.</p></div>
@@ -190,7 +198,6 @@
             <p class="help-line"><strong>Commission estimates, not broker facts:</strong> New entries, exits, and size-planner drafts use these per-contract USD defaults to prefill each order's <em>total</em> fees. Change the amount on any trade. IBKR CSV imports supply actual execution commissions and replace matched estimated fees; they never use these defaults as actual broker records. Buy default is illustrative; the sell estimate is provisional and actual broker fees vary by execution.</p>
             <p class="help-line equity-settings-info" id="equitySettingsInfo">The 3% limit uses tracked realized equity. Change this amount only to reconcile realized equity (excluding unrealized option P/L) or account transfers; past results stay logged.</p>
             <div class="fx-row"><div><strong id="fxDescriptor">1 USD = 1.4000 CAD</strong><p id="fxSource">Illustrative starting rate; replace with broker rate.</p></div><button class="btn btn-subtle" type="button" data-action="refresh-fx">Get Bank of Canada rate</button></div>
-            <button type="submit" class="btn btn-primary btn-full">Save portfolio settings</button>
           </form>
           <section id="riskBridgeSettings" class="panel" hidden style="margin-top:12px;padding:12px;border:1px solid #304b58;border-radius:10px">
             <strong>Market State connection</strong>
@@ -229,7 +236,7 @@
     </section>
   </main>
   </div>
-  <footer><span>SWING RISK DESK / v3.66.0</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.67.0</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="ideaDeleteDialog" class="editor-dialog idea-delete-dialog" aria-labelledby="ideaDeleteTitle" aria-describedby="ideaDeleteMessage">
@@ -241,6 +248,6 @@
 <input id="ibkrFile" type="file" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="linkedReceiptBanner" class="linked-receipt-banner" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=3-66-0"></script>
+<script type="module" src="./app.js?v=3-67-0"></script>
 </body>
 </html>

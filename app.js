@@ -403,10 +403,13 @@ function renderPortfolioOptions(selectedId){
   if(menu.dataset.markup!==menuMarkup){menu.innerHTML=menuMarkup;menu.dataset.markup=menuMarkup;}
  };
  if(!styled)updatePicker($('portfolioFallbackTrigger'),$('portfolioFallbackOptions'),(current?.label||'')+caret);
- const compactTrigger=$('compactPortfolioTrigger');
- compactTrigger.title=current?.name||'';
- compactTrigger.setAttribute('aria-label','Switch portfolio · '+(current?.name||''));
- updatePicker(compactTrigger,$('compactPortfolioOptions'),`<span class="portfolio-option-name">${esc(current?.name||'')}</span>`+caret);
+ for(const prefix of ['compact','positions','settings']){
+  const trigger=$(prefix+'PortfolioTrigger');
+  trigger.title=current?.name||'';
+  trigger.setAttribute('aria-label','Switch portfolio · '+(prefix==='settings'?current?.accessibleName:current?.name||''));
+  const label=prefix==='settings'?current?.label:`<span class="portfolio-option-name">${esc(current?.name||'')}</span>`;
+  updatePicker(trigger,$(prefix+'PortfolioOptions'),(label||'')+caret);
+ }
 }
 function render(){const a=account();if(!a)return;
   renderPortfolioOptions(a.id);
@@ -419,13 +422,13 @@ function render(){const a=account();if(!a)return;
   renderedPlanningDay=planning.asOf;renderedMarketOpen=clock?.marketOpen??null;
   $('asOfCaption').textContent=m.intraday?(planning.asOf!==m.asOf?'Risk preview for '+fmtDate(planning.asOf,true)+' · session history '+fmtDate(m.asOf,true):asOfOverride?'Selected session · Eastern time':clock.marketOpen?'Daily risk · Eastern time':'Outside market hours · Eastern time'):`${m.asOf!==day?`Showing last session ${fmtDate(m.asOf)} / `:''}NYSE equity-option sessions`;
   renderOverview(planning,m);
-  renderPositions(m);
+  renderPositions(m,planning);
   renderHistory(m);
   renderSettings(a);
   for(const t of document.querySelectorAll('.tab')){t.classList.toggle('active',t.dataset.tab===activeTab);t.setAttribute('aria-current',t.dataset.tab===activeTab?'page':'false');}
   for(const v of document.querySelectorAll('.view'))v.hidden=v.id!==`view-${activeTab}`;
   updateDeskScroll();
-  if(!m.intraday)schedulePositionQuotes(m);
+  if(!m.intraday||activeTab==='positions')schedulePositionQuotes(m);
 }
 
 function easternClock(){return new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
@@ -833,6 +836,7 @@ function positionMarketMarkup(p,z,m){
 // Update quote cells only, never re-render the planner or discard an in-progress edit.
 function updatePositionQuoteCells(){
  const m=analytics(),byId=new Map(m.positions.map(x=>[x.position.id,x]));
+ renderPositionsUnrealized(m);
  for(const card of document.querySelectorAll('.position-card[data-position]')){
   const x=byId.get(card.dataset.position),cell=card.querySelector('.pos-market-value');
   if(x&&cell)cell.innerHTML=positionMarketMarkup(x.position,x.metrics,m);
@@ -877,11 +881,13 @@ function openContractCountMarkup(z){
  const remaining=z.qty,total=z.attemptEntryQty,progress=total>0?Math.max(0,Math.min(100,remaining/total*100)):0;
  return '<div class="pos-badge pos-contract-count" aria-label="'+esc(remaining)+' of '+esc(total)+' contracts open"><span class="contract-count-value"><strong>'+esc(remaining)+'</strong><span>/'+esc(total)+'</span></span><span class="contract-count-caption">CONTRACTS OPEN</span><span class="contract-count-track" aria-hidden="true"><span style="width:'+progress+'%"></span></span></div>';
 }
+const expandedPositionCards=new Set();
 function positionCard(x,full){const p=x.position,z=x.metrics;const isOpen=z.qty>0;const days=p.expiry?Math.round((new Date(`${p.expiry}T12:00:00Z`)-new Date(`${analytics().asOf}T12:00:00Z`))/86400000):null;
  const fmt=days===null?'No expiry':days<0?`Expired ${-days}d ago`:days===0?'Expires today':`${days} calendar days to expiry`;
  const label=p.optionType==='Put'?'P':'C';const flag=!p.underlyingInvalidation?.trim();const m=analytics(),fx=m.account.fx;const positionMoney=full?value=>usd(value):dualPositionMoney;const duplicates=isOpen&&m.asOf===onOrBeforeSession(today(),state.customClosed||[])?openContractMatches(p,m.positions,p.accountId).length:0;
- return `<article class="position-card" data-position="${esc(p.id)}">
-  <div class="pos-top"><div><div class="pos-ticker">${esc(p.ticker)}</div><div class="pos-contract">${esc(p.expiry?fmtDate(p.expiry,true):'')} ${esc(p.strike||'?')}${label} <span style="color:#688e9a">/</span> ${esc(p.ideaId||'Single idea')}</div><div class="pos-meta">${esc(p.sector||'Sector not recorded')} &bull; ${esc(fmt)}</div></div>${m.intraday&&isOpen?openContractCountMarkup(z):`<div class="pos-badge ${isOpen?'':'closed'}">${isOpen?`${z.qty} OPEN`:'CLOSED'}</div>`}</div>
+ const collapsible=full&&isOpen,expanded=expandedPositionCards.has(p.id);
+ return `<article class="position-card${collapsible&&!expanded?' is-collapsed':''}" data-position="${esc(p.id)}">
+  <div class="pos-top"><div class="pos-heading">${collapsible?`<button class="draft-toggle pos-toggle" type="button" data-action="toggle-position-card" data-id="${esc(p.id)}" aria-expanded="${expanded}" aria-label="${expanded?'Collapse':'Expand'} ${esc(p.ticker)} position">${expanded?'−':'+'}</button>`:''}<div><div class="pos-ticker">${esc(p.ticker)}</div><div class="pos-contract">${esc(p.expiry?fmtDate(p.expiry,true):'')} ${esc(p.strike||'?')}${label} <span style="color:#688e9a">/</span> ${esc(p.ideaId||'Single idea')}</div><div class="pos-meta">${esc(p.sector||'Sector not recorded')} &bull; ${esc(fmt)}</div></div></div>${m.intraday&&isOpen?openContractCountMarkup(z):`<div class="pos-badge ${isOpen?'':'closed'}">${isOpen?`${z.qty} OPEN`:'CLOSED'}</div>`}</div>
   ${full?`<div class="pos-data pos-performance"><div><div class="pos-data-label">TOTAL ENTRY COST</div><strong>${usd(z.totalEntryDebitUsd)}</strong><small>Recorded entry cost · incl. buy fees</small></div><div class="pos-market-value">${positionMarketMarkup(p,z,m)}</div><div><div class="pos-data-label">REALIZED NET</div><strong class="${z.realizedTotal<0?'neg':'pos'}">${usd(z.realizedTotal/fx)}</strong><small>USD equivalent at portfolio FX</small></div><div><div class="pos-data-label">REALIZED RETURN</div><strong class="${z.realizedReturnPct===null?'':z.realizedReturnPct<0?'neg':'pos'}">${formattedReturn(z.realizedReturnPct)}</strong><small>Closed contracts · net of fees</small></div></div>`:``}
   <div class="pos-data pos-risk-row"><div><div class="pos-data-label">OPEN COST BASIS</div><strong>${positionMoney(z.remainingCostUsd,z.premiumCad)}</strong><small>Remaining contracts · incl. buy fees</small></div><div><div class="pos-data-label">AVG ENTRY PREMIUM</div><strong>${z.averageEntryUsd===null||!Number.isFinite(z.averageEntryUsd)?'—':positionMoney(z.averageEntryUsd,z.averageEntryUsd*fx)}</strong><small>${isOpen?'Weighted avg':'Last attempt avg'} · per share · excl. fees</small></div><div><div class="pos-data-label">STRESS RISK (${z.reservePct}%)</div><strong>${positionMoney(z.reserveCad/fx,z.reserveCad)}</strong><small>${z.hasFixed?'Reserve floor applied':m.account.mode==='strict'?'Full open cost · rounded':'Open cost × stress · rounded'}</small></div><div><div class="pos-data-label">PLANNED LOSS</div><strong>${z.planLossUsd===null?'Not set':positionMoney(z.planLossUsd,z.planLoss)}</strong><small>${z.plannedLossPct!==null?`${Math.round(z.plannedLossPct)}% of total entry cost`:z.planLossUsd===null?'Set loss % at invalidation':'Stop-price estimate'} ${full&&isOpen?`<button class="fee-reset-mini" type="button" data-action="edit-planned-loss" data-id="${esc(p.id)}">${z.plannedLossPct===null?'Set %':'Edit %'}</button>`:''}</small></div></div>
   <div class="pos-note"><span class="${flag?'warning':''}">${flag?'Needs an underlying invalidation / time stop':`Wrong if: ${esc(p.underlyingInvalidation).slice(0,125)}`}${p.targetLevels?`<br>Targets: ${esc(p.targetLevels).slice(0,200)}`:''}${p.thesis?`<br>Idea: ${esc(p.thesis).slice(0,160)}`:''}</span><span>${esc(p.reviewBy?`Review by ${fmtDate(p.reviewBy)}`:'')}</span></div>
@@ -897,12 +903,32 @@ function renderTimeline(p){
 }
 function transactionList(p){const tx=[...p.fills.map(x=>({...x,side:'BUY'})),...p.exits.map(x=>({...x,side:'SELL'}))].sort((a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`));return tx.map(t=>`<div class="transaction-row"><span>${esc(t.side)} ${t.qty} x ${money(t.price??0)} USD &bull; ${esc(fmtDate(t.date))} ${esc(t.time||'')} ${t.side==='SELL'?esc(t.reason||''):''}<br>Commission: ${usd(t.fee||0,t.broker?4:2)} <em>(${t.broker?'IBKR actual':t.feeEstimated?'estimate':'manual'})</em>; USD/CAD ${Number(t.fx||account().fx).toFixed(4)}</span><div>${t.side==='BUY'&&!isIntraday(account())&&!isMarketLinked(p)&&!hasVerifiedExecution(p)?`<button type="button" class="tiny-btn" data-action="edit-buy-fill" data-id="${esc(p.id)}" data-tx="${esc(t.id)}">Edit buy</button>`:''}<button type="button" class="tiny-btn" data-action="delete-tx" data-id="${esc(p.id)}" data-tx="${esc(t.id)}" data-side="${t.side}" ${isMarketLinked(p)||hasVerifiedExecution(p)?'disabled title="Verified or linked executions must be reconciled, not removed"':''}>Remove</button></div></div>`).join('');}
 function positionsBudgetMarkup(m){
- const a=m.account,locked=isIntradayRiskLocked(a);
- return `<div><div class="pos-data-label">${locked?'LOCKED OUT · BUDGET REMAINING':'$ BUDGET REMAINING'}</div><strong class="${locked?'locked-risk-text':m.availableCad<0?'neg':''}">${usd(m.availableCad/a.fx)}</strong></div><small>${esc(a.name)} · ${m.intraday?'Daily 0DTE risk':a.window+'-session rolling risk'} · ${esc(fmtDate(m.asOf))}</small>`;
+ const locked=isIntradayRiskLocked(m.account);
+ return `<span class="compact-risk-label">$ BUDGET REMAINING</span>
+ <strong class="${locked?'locked-risk-text':m.availableCad<0?'neg':''}">${usd(m.availableCad/m.account.fx)}</strong>
+ ${$('compactRiskStatus').textContent?`<span class="compact-risk-status">${esc($('compactRiskStatus').textContent)}</span>`:''}`;
 }
-function renderPositions(m){const arr=sortPositions(m.positions.filter(x=>positionFilter==='all'||(positionFilter==='open'?x.metrics.qty>0:x.metrics.qty===0)),positionSortMode,m.asOf);$('openCount').textContent=m.positions.filter(x=>x.metrics.qty>0).length;
+function renderPositionsUnrealized(m){
+ const open=m.positions.filter(({metrics})=>metrics.qty>0);
+ let pnlUsd=0,quoted=0;
+ for(const {position,metrics} of open){
+  const {value}=quoteForPosition(position,metrics,m);
+  if(value===null)continue;
+  pnlUsd+=value-metrics.remainingCostUsd;
+  quoted++;
+ }
+ const complete=quoted===open.length;
+ const tone=pnlUsd>0?'pos':pnlUsd<0?'neg':'';
+ const portfolioReturn=complete&&m.currentEquityCad>0?pnlUsd*m.account.fx/m.currentEquityCad*100:null;
+ const coverage=complete?'Indicative midpoint less open cost basis, including buy fees':`${quoted} of ${open.length} open positions have indicative quotes`;
+ $('positionsUnrealized').innerHTML=`<div title="${coverage}"><span class="compact-risk-label">Unrealized P/L</span><strong class="${complete?tone:''}">${complete?usd(pnlUsd):'—'}</strong>
+ ${complete?'':`<span class="positions-quote-coverage">${quoted}/${open.length} quoted</span>`}</div>
+ <div title="Unrealized P/L divided by tracked portfolio equity"><span class="compact-risk-label">Portfolio impact</span><strong class="${portfolioReturn===null?'':tone}">${portfolioReturn===null?'—':formattedReturn(portfolioReturn)}</strong></div>`;
+}
+function renderPositions(m,planning){const arr=sortPositions(m.positions.filter(x=>positionFilter==='all'||(positionFilter==='open'?x.metrics.qty>0:x.metrics.qty===0)),positionSortMode,m.asOf);$('openCount').textContent=m.positions.filter(x=>x.metrics.qty>0).length;
   for(const f of document.querySelectorAll('.filter'))f.classList.toggle('active',f.dataset.filter===positionFilter);
-  $('positionsBudget').innerHTML=positionsBudgetMarkup(m);
+  if(planning)$('positionsBudget').innerHTML=positionsBudgetMarkup(planning);
+  renderPositionsUnrealized(m);
   if($('positionSortSelect'))$('positionSortSelect').value=positionSortMode;
   $('positionsFull').innerHTML=(arr.length?arr.map(x=>positionCard(x,true)).join(''):'<div class="empty-state">No matching positions for this date.</div>')+undoneIntradayMarkup(m);
 }
@@ -926,8 +952,31 @@ function renderHistory(m){
   return `<tr><td data-label="DATE"><time datetime="${esc(r.date)}" title="${esc(fmtDate(r.date,true))}">${esc(historyDate(r.date))}</time><div class="history-subnote">${esc(r.time||'')}</div></td><td data-label="OPTION / SIDE"><strong>${name}</strong><div class="history-side">${esc(r.action)} ${r.hasOverride?'· broker P/L':''}</div></td><td data-label="QTY">${esc(r.qty)}</td><td data-label="PREMIUM USD">${r.priceUsd===null?'--':money(r.priceUsd,2)}</td><td data-label="TP" class="history-level-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(p?.targetLevels||'')}">${p?mark(p.targetLevels):'--'}</div></td><td data-label="INVALIDATION" class="history-level-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(p?.underlyingInvalidation||'')}">${p?mark(p.underlyingInvalidation):'--'}</div></td><td data-label="THESIS / CATALYST" class="history-thesis-cell"><div class="history-cell-scroll" tabindex="0" title="${esc(memo)}">${p?mark(memo,'Add thesis using Edit plan'):'--'}</div></td><td data-label="EXIT / REASON"><div class="history-cell-scroll" tabindex="0">${exitInfo}</div></td><td data-label="REALIZED CAD" class="${r.pnlCad===null?'':r.pnlCad>0?'pnl-pos':r.pnlCad<0?'pnl-neg':'pnl-zero'}">${r.pnlCad===null?'----':money(r.pnlCad)}</td><td data-label="RETURN %" title="Net realized P/L divided by allocated purchase cost of the contracts sold (fees included)" class="${r.returnPct===null||r.returnPct===undefined?'':r.returnPct>0?'pnl-pos':r.returnPct<0?'pnl-neg':'pnl-zero'}">${formattedReturn(r.returnPct)}</td><td data-label="REVIEW">${p?`<div class="history-actions"><button class="tiny-btn" type="button" data-action="edit-position" data-id="${esc(p.id)}">Edit plan</button><button class="tiny-btn" type="button" data-action="view-position" data-id="${esc(p.id)}">Details</button><button class="tiny-btn" type="button" data-action="export-trade" data-id="${esc(p.id)}" title="Download this one trade as JSON for GPT review">Export</button>${isIntraday(account())?'':`<button class="tiny-btn" type="button" data-action="add-note" data-id="${esc(p.id)}">+ Note</button>`}${r.action==='SELL'?`<button class="tiny-btn" type="button" data-action="edit-exit" data-id="${esc(p.id)}" data-tx="${esc(r.id)}">Exit details</button>`:''}</div>`:`<button class="tiny-btn" type="button" data-action="delete-adjustment" data-id="${esc(r.id)}">Archive</button>`}</td></tr>`;
  }).join('')}</tbody></table>`:'<div class="empty-inline">No executions yet. Import IBKR trades, add a position, or enter a historical result.</div>';
 }
+let settingsPortfolioId=null;
+let settingsBaseline=new Map();
+function settingsEdits(form){
+ const edits=new Map();
+ for(const [name,saved] of settingsBaseline){
+  const field=form.elements.namedItem(name);
+  if(field&&field.value!==saved)edits.set(name,field.value);
+ }
+ return edits;
+}
+function updateSettingsSaveButton(form){
+ $('savePortfolioSettings').disabled=settingsEdits(form).size===0;
+}
 function renderSettings(a){const f=$('settingsForm');const tracked=calculateAccount(state,a.id,today());const policy=intradayRiskPolicy(a,tracked.session);const fields={portfolioType:isIntraday(a)?'0dte':'swing',intradayCapMode:policy.mode,perTradeRiskPct:policy.fixedPct,dailyGoalPct:a.dailyGoalPct||'',name:a.name,brokerAccountId:a.brokerAccountId||'',equityCad:tracked.currentEquityCad,riskPct:a.riskPct,window:a.window,stressPct:a.stressPct,roundStep:a.roundStep,mode:a.mode,fx:a.fx,ideaCapCad:a.ideaCapCad??'',ideaCapMode:a.ideaCapMode==='pool'?'pool':'fixed',buyFeePerContractUsd:ratePerContract(a,'BUY'),sellFeePerContractUsd:ratePerContract(a,'SELL')};
- for(const [k,v] of Object.entries(fields)){const field=f.elements.namedItem(k);if(field)field.value=v;}
+ const edits=activeTab==='settings'&&settingsPortfolioId===a.id?settingsEdits(f):new Map();
+ settingsPortfolioId=a.id;
+ settingsBaseline=new Map();
+ for(const [name,value] of Object.entries(fields)){
+  const field=f.elements.namedItem(name);
+  if(!field)continue;
+  field.value=value;
+  settingsBaseline.set(name,field.value);
+  if(edits.has(name))field.value=edits.get(name);
+ }
+ updateSettingsSaveButton(f);
  $('equitySettingsInfo').textContent=`Calculated: ${cad(tracked.equityCheckpointCad)} checkpoint ${tracked.equityChangeCad>=0?'+':''}${money(tracked.equityChangeCad)} net realized P/L = ${cad(tracked.currentEquityCad)} now. Editing this figure creates a new dated checkpoint without resetting rolling losses. Exclude unrealized P/L from open positions when reconciling, or you may count it again when they close.`;
  updateModeSettings(f);
  const clock=isIntraday(a)?intradayRiskClock(Date.now(),state.customClosed):null;
@@ -1869,7 +1918,12 @@ function updateDeskScroll(){
  const show=dashboard&&heroBottom<=top;
  banner.classList.toggle('is-visible',show);banner.setAttribute('aria-hidden',String(!show));
  if(!show)$('compactPortfolioPicker').open=false;
- const clearance=show?Math.ceil(top+banner.getBoundingClientRect().height+8):8;
+ if(activeTab!=='positions')$('positionsPortfolioPicker').open=false;
+ if(activeTab!=='settings')$('settingsPortfolioPicker').open=false;
+ const stickySummary=activeTab==='positions'?$('positionsBudget').parentElement:activeTab==='settings'?$('settingsSummary'):null;
+ const clearance=stickySummary
+  ?Math.ceil((parseFloat(getComputedStyle(stickySummary).top)||8)+stickySummary.getBoundingClientRect().height+8)
+  :show?Math.ceil(top+banner.getBoundingClientRect().height+8):8;
  document.documentElement.style.setProperty('--desk-risk-clearance',clearance+'px');
  let section='dashboard';
  if(dashboard){
@@ -2323,7 +2377,12 @@ function addAccount(){const body=`<p class="modal-intro">Each portfolio gets its
  const form=dialog('New portfolio','INDEPENDENT ACCOUNT',body,(d)=>{const a=account(),name=getText(d,'name'),portfolioType=getText(d,'portfolioType')==='0dte'?'0dte':'swing',brokerAccountId=getText(d,'brokerAccountId').toUpperCase(),perTradeRiskPct=requireRange(getText(d,'perTradeRiskPct'),0,100,'Per trade risk'),equity=requireRange(getText(d,'equity'),0,1e9,'Equity'),riskPct=requireRange(getText(d,'risk'),0,100,'Risk'),stressPct=requireRange(getText(d,'stress'),0,100,'Stress');if(!name)throw new Error('Name is required.');if(brokerAccountId&&state.accounts.some(x=>x.brokerAccountId===brokerAccountId&&isIntraday(x)===(portfolioType==='0dte')))throw Error('This broker account already has a portfolio of this type.');const id=uid();state.accounts.push({id,name,portfolioType,perTradeRiskPct,intradaySessions:[],equityCad:equity,equityCheckpoints:[{id:uid(),date:onOrBeforeSession(today(),state.customClosed),createdAt:new Date().toISOString(),equityCad:equity,realizedPnlCad:0,source:'New portfolio opening equity'}],riskPct,stressPct,window:portfolioType==='0dte'?1:5,roundStep:portfolioType==='0dte'?0:25,mode:'stress',fx:a.fx,fxSource:a.fxSource,fxDate:a.fxDate,ideaCapCad:200,ideaCapMode:portfolioType==='0dte'?'pool':'fixed',brokerAccountId,buyFeePerContractUsd:ratePerContract(a,'BUY'),sellFeePerContractUsd:ratePerContract(a,'SELL')});activeAccountId=id;rememberAccount();showToast(`${name} created.`);activeTab='dashboard';return true;});
  const type=form.elements.namedItem('portfolioType');const change=()=>{const intra=type.value==='0dte';form.elements.namedItem('stress').value=intra?40:70;form.elements.namedItem('perTradeRiskPct').closest('label').hidden=!intra;};type.addEventListener('change',change);change();
 }
-function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormData(f),a=account();try{
+function saveSettings(e){
+ e.preventDefault();
+ const f=e.currentTarget,a=account();
+ if(settingsPortfolioId!==a.id||settingsEdits(f).size===0)return;
+ const d=new FormData(f);
+ try{
  const portfolioType=getText(d,'portfolioType')==='0dte'?'0dte':'swing';const tradePolicy=portfolioType==='0dte'?intradayPolicyPatch(getText(d,'intradayCapMode'),f.elements.namedItem('perTradeRiskPct').value):{perTradeRiskPct:a.perTradeRiskPct??1.5};const dailyGoalPct=portfolioType==='0dte'?requireRange(getText(d,'dailyGoalPct')||'0',0,100,'Daily profit goal'):0;
  if(isIntraday(a)!==(portfolioType==='0dte')&&(state.positions.some(p=>p.accountId===a.id)||a.intradaySessions?.length))throw Error('Create a new portfolio instead of changing the type of a portfolio with trading history.');
  const equityCad=requireRange(getText(d,'equityCad'),0,1e9,'Equity'),riskPct=requireRange(getText(d,'riskPct'),0,100,'Risk percentage'),window=Math.floor(requireRange(getText(d,'window'),1,30,'Window')),stressPct=requireRange(getText(d,'stressPct'),0,100,'Stress percentage'),fx=requireRange(getText(d,'fx'),.01,100,'FX');const step=requireRange(getText(d,'roundStep'),0,100,'Rounding');
@@ -2335,6 +2394,7 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  if(capValue!==null&&(!Number.isFinite(capValue)||capValue<0||capValue>1e9))throw new Error('Set a valid optional per-idea cap in CAD.');
  if(ideaCapMode==='fixed'&&!(capValue>0))throw new Error('Enter a positive per-idea cap, or choose Flexible rolling pool.');
  const riskRulesChanged=Number(a.riskPct??3)!==riskPct||Number(a.perTradeRiskPct??1.5)!==tradePolicy.perTradeRiskPct;
+ const snapshot=structuredClone(state);
  const editClock=portfolioType==='0dte'&&isIntraday(a)?freezeBeforeIntradayRuleEdit(state,a.id,{riskPct,...tradePolicy}):null;
  if(equityRebased){
    a.equityCheckpoints??=[];
@@ -2345,9 +2405,13 @@ function saveSettings(e){e.preventDefault();const f=e.currentTarget,d=new FormDa
  Object.assign(a,{name,portfolioType,...tradePolicy,brokerAccountId,riskPct,window:portfolioType==='0dte'?1:window,stressPct,fx,roundStep:step,mode:getText(d,'mode')==='strict'?'strict':'stress',ideaCapCad:capValue,ideaCapMode,buyFeePerContractUsd,sellFeePerContractUsd});
  if(portfolioType==='0dte')a.dailyGoalPct=dailyGoalPct;
  if(fx!==oldFx){a.fxSource='Manually entered (broker rate if supplied)';a.fxDate='';}
- if(!save())return;if(editClock&&riskRulesChanged&&!editClock.marketOpen)asOfOverride=null;render();const effective=isIntraday(a)?intradayPlanningMetrics(state,a.id):null;
+ if(!save()){state=snapshot;return;}
+ if(editClock&&riskRulesChanged&&!editClock.marketOpen)asOfOverride=null;
+ settingsBaseline.clear();
+ render();
+ const effective=isIntraday(a)?intradayPlanningMetrics(state,a.id):null;
  const deferred=effective&&intradayRiskPolicy(a,effective.session).pending;
- const label=deferred?'Rules saved; effective '+fmtDate(editClock?.nextSession||nextSession(today(),state.customClosed),true)+'. Current session limits unchanged.':equityRebased?'Equity checkpoint saved. New realized P/L will now update account equity automatically.':'Portfolio rules recalculated; tracked equity preserved.';
+ const label=deferred?'Settings saved. Risk limits take effect '+fmtDate(editClock?.nextSession||nextSession(today(),state.customClosed),true)+'.':equityRebased?'Settings saved. Equity checkpoint updated.':'Settings saved.';
  if(isIntraday(a))confirmRiskCloudSave(label,a.id,x=>Number(x.riskPct)===riskPct&&Number(x.perTradeRiskPct)===tradePolicy.perTradeRiskPct);
  else showToast(label);
  }catch(err){showToast(err.message);}
@@ -2570,6 +2634,14 @@ function archiveTimeline(positionId,kind,eventId){
  save();render();showToast('Timeline entry archived. Restore via Rules & data → Archived corrections.');
 }
 function runAction(action,el){try{const id=el.dataset.id;switch(action){
+ case 'toggle-position-card':{
+  const card=el.closest('.position-card'),expanded=card.classList.toggle('is-collapsed')===false;
+  if(expanded)expandedPositionCards.add(id);else expandedPositionCards.delete(id);
+  el.setAttribute('aria-expanded',String(expanded));
+  el.setAttribute('aria-label',`${expanded?'Collapse':'Expand'} ${card.querySelector('.pos-ticker').textContent} position`);
+  el.textContent=expanded?'−':'+';
+  break;
+ }
  case 'add-position':addPosition();break;
  case 'lock-intraday-risk':lockCurrentIntradayRisk();break;
  case 'intraday-undo':handleIntradayHistory(id,'undo');break;
@@ -2716,7 +2788,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
 document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);if(tab.dataset.tab==='dashboard')window.scrollTo?.({top:0,behavior:'smooth'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();
-for(const picker of [$('portfolioFallback'),$('compactPortfolioPicker')]){
+for(const picker of [$('portfolioFallback'),$('compactPortfolioPicker'),$('positionsPortfolioPicker'),$('settingsPortfolioPicker')]){
  const trigger=picker.querySelector('summary');
  picker.addEventListener('click',event=>{
   const option=event.target.closest('button[data-portfolio-id]');
@@ -2921,7 +2993,9 @@ $('planSortSelect')?.addEventListener('change',e=>{
  try{localStorage.setItem(PLAN_SORT_KEY,planSortMode);}catch{}
  renderPlanner(analytics());
 });
-$('settingsForm').addEventListener('submit',saveSettings);
+const settingsForm=$('settingsForm');
+settingsForm.addEventListener('submit',saveSettings);
+for(const event of ['input','change'])settingsForm.addEventListener(event,()=>updateSettingsSaveButton(settingsForm));
 $('settingsForm').elements.namedItem('portfolioType')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
  $('settingsForm').elements.namedItem('intradayCapMode')?.addEventListener?.('change',()=>updateModeSettings($('settingsForm')));
 let cloudAuthBusy=false;
@@ -2949,7 +3023,7 @@ for(const event of ['wheel','touchstart','pointerdown'])window.addEventListener(
 window.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))deskNavigationIntent=null;});
 if(typeof ResizeObserver==='function'&&$('compactRisk')?.getBoundingClientRect){
  const observer=new ResizeObserver(updateDeskScroll);
- observer.observe($('compactRisk'));observer.observe($('riskHero'));observer.observe($('view-dashboard'));
+ observer.observe($('settingsSummary'));observer.observe($('positionsBudget').parentElement);observer.observe($('compactRisk'));observer.observe($('riskHero'));observer.observe($('view-dashboard'));
 }
 render();
 const lockoutTicker=setInterval(updateRiskLockoutClock,1000);
