@@ -1,5 +1,9 @@
 # Pending changes
 
+## Next update — Idea name in position thesis
+
+Recording a new swing from Quick Size Check pre-fills the editable Thesis / Trade idea field with the idea name. The confirmed field value is saved in the position and its initial plan history. Record add keeps the existing position thesis. No database migration.
+
 ## v3.66.0 — Quick Size Check premium estimates
 
 Production deployment authorized after release checks. Rollback baseline is v3.65.1, main commit `e4033d0`. No database migration or new credentials required.
