@@ -1,5 +1,13 @@
 # Swing Risk Desk — production release history
 
+## v3.68.0 — Urgent planner synchronization hotfix
+
+- Remove the four-second planner polling loop. Start/reconnect once using a fresh owner-scoped snapshot; debounce real local edits and send only affected idea IDs/fields.
+- Receive owner-scoped Realtime delta notifications, recover a missed revision with a snapshot, ignore derived auto quotes/quantities/fees, and stop after two CAS attempts while retaining local drafts.
+- Existing planner board, idea/bid ownership, trade ledger and risk calculations are preserved. Add a private-by-RLS notification table and guarded JSON patch RPC. Existing legacy clients must reload.
+- Issue #87; release status and checks tracked by the release PR.
+
+
 ## v3.67.4 — Fill corrections and IBKR partial reconciliation
 
 - Use corrected manual swing entries and exits across ledger load, sync, position and risk calculations, and single-trade exports.

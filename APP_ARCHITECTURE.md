@@ -1,5 +1,10 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.68.0 — event-driven planner board
+
+Owner-scoped desk_planner_boards remains canonical. read_desk_planner_board is an authenticated, RLS-enforced POST snapshot for startup/reconnect/gaps. patch_desk_planner_board uses a locked revision CAS, structured conflict result and atomic field/identity changes, with no ledger writes. A trigger emits changed idea after-images in a singleton owner-scoped desk_planner_events row, published through Supabase Realtime; it is not a growing log. Browser local storage keeps the acknowledged base; remote deltas do not echo writes. Derived quote/sizing fields are excluded from change comparison. Meaningful local edits debounce for 650 ms; a revision conflict gets one fresh snapshot retry then pauses. Legacy full-board clients remain compatible but must reload to stop their old poll. SQL migration and rollback fixture are isolated from risk, history, and authentication.
+
+
 ## Manual swing execution corrections
 
 The correction editor updates the existing execution ID and appends a dated buy or sell correction event. Ledger load and merge reconcile a continuous correction chain against the recorded manual values before running account and position calculations. The export applies the same reconciliation to a copy and reports any unresolved fill IDs. Corrections cannot override brokerage executions, linked Market State positions or impossible execution sequences. Saved analysis snapshots retain their original inputs.

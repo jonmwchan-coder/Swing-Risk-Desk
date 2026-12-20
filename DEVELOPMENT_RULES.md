@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## Planner synchronization discipline (v3.68.0)
+
+Never introduce recurring planner DB reads/writes while idle. Use explicit persisted user changes, debounce, owner-scoped Realtime deltas, and fresh snapshots only for startup/reconnect/manual sync or missed revisions. Never overwrite another device on a stale revision; bound retry and retain local changes. Quote refresh, auto sizing, UI sorting/expansion do not constitute cloud edits. Add request-count, conflict, deletion, owner isolation and replay tests for any sync change. Ledger polling and risk protections are separate.
+
+
 ## v3.63.0 — Quick Size Check active bids
 
 Keep bid premium fixed through quote refreshes and premium edits. Clear the marker on a contract change. Clear an active bid before parking the idea. Portfolio copies start without a bid marker. These markers are user-managed and never represent brokerage order status.

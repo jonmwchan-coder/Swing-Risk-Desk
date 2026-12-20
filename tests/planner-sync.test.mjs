@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createPlannerSync,mergePlannerBoards,plannerBoard} from '../lib/planner-sync.mjs';
+import {createPlannerSync,mergePlannerBoards,plannerBoard,plannerChanges,applyPlannerChanges} from '../lib/planner-sync.mjs';
 import {draftContractKey} from '../lib/planner-contract.mjs';
 
 const idea={id:'one',ticker:'TSLA',expiry:'2099-12-31',strike:'390',optionType:'Call',qty:'1',price:'5.20'};
@@ -8,21 +8,25 @@ const flagged={...idea,activeBid:{contractKey:draftContractKey(idea),premium:5.2
 const board=(active=[],saved=[])=>plannerBoard({accounts:{joint:active},savedIdeas:{joint:saved}});
 const empty=board();
 function cloud(){
- let entry=null;
- return {get entry(){return entry},access:()=>({
-  owner:'same-user',current:()=>true,read:async()=>structuredClone(entry),
-  write:async(expected,data)=>{
-   assert.equal(expected,entry?.revision||0);
-   entry={revision:expected+1,board:structuredClone(data)};
-   return entry.revision;
-  }
+ let entry=null,reads=0,writes=0;
+ const listeners=new Set();
+ return {get entry(){return entry},get reads(){return reads},get writes(){return writes},listeners,access:()=>({
+  owner:'same-user',current:()=>true,read:async()=>{reads++;return structuredClone(entry);},
+  patch:async(expected,changes)=>{
+   writes++;
+   if(expected!==(entry?.revision||0))return {ok:false,revision:entry?.revision||0};
+   entry={revision:expected+1,board:applyPlannerChanges(entry?.board||empty,changes)};
+   return {ok:true,revision:entry.revision};
+  },
+  subscribe(onChange){listeners.add(onChange);return ()=>listeners.delete(onChange);}
+
  })};
 }
 function device(server,initial=empty){
  let record={board:initial,sync:null},message='';
  const controller=createPlannerSync({access:server.access,readLocal:()=>record,
   writeLocal(board,sync){record={board,sync};return true;},status(value){message=value;}});
- return {check:controller.check,get record(){return record},get message(){return message},edit(board){record={...record,board};}};
+ return {check:controller.check,controller,get record(){return record},get message(){return message},edit(board){record={...record,board};}};
 }
 
 test('an empty iPad waits for the desktop, then receives active bids and saved ideas',async()=>{
@@ -73,4 +77,68 @@ test('independent edits merge, and concurrent edits to one idea preserve both lo
 test('never truncates a merged portfolio above the active idea limit',()=>{
  const many=prefix=>Array.from({length:5},(_,i)=>({...idea,id:prefix+i}));
  assert.throws(()=>mergePlannerBoards(empty,board(many('local')),board(many('remote'))),/Too many active ideas/);
+});
+
+test('a single name change emits only that field and ignores auto quote/sizing churn',()=>{
+ const base=board([{...idea,priceManual:false,autoQty:true,feeManual:false}]);
+ const next=board([{...idea,name:'new thesis',priceManual:false,autoQty:true,qty:'6',marketMid:'5.00',price:'4.99',fee:'4'}]);
+ const changes=plannerChanges(base,next);
+ assert.deepEqual(changes,[{portfolio:'joint',id:'one',group:'accounts',set:{name:'new thesis'},unset:[]}]);
+ assert.equal(applyPlannerChanges(base,changes).accounts.joint[0].name,'new thesis');
+ assert.equal(plannerChanges(base,board([{...idea,priceManual:false,autoQty:true,qty:'2',price:'9',marketMid:'9',fee:'2'}])).length,0);
+});
+
+test('idle and quote-only changes generate zero reads and writes; local edits patch without a full snapshot',async()=>{
+ const server=cloud(),desk=device(server,board([flagged]));
+ await desk.check();
+ const reads=server.reads,writes=server.writes;
+ desk.controller.changed();
+ await new Promise(r=>setTimeout(r,750));
+ assert.equal(server.reads,reads);assert.equal(server.writes,writes);
+ desk.edit(board([{...flagged,name:'edit'}]));desk.controller.changed();
+ await new Promise(r=>setTimeout(r,750));
+ assert.equal(server.reads,reads);assert.equal(server.writes,writes+1);
+ assert.equal(server.entry.board.accounts.joint[0].name,'edit');
+ desk.controller.disconnect();
+});
+
+test('one realtime delta updates another device without a full board request or echo write',async()=>{
+ const server=cloud(),desktop=device(server,board([flagged])),ipad=device(server);
+ await desktop.check();await ipad.check();
+ const reads=server.reads,writes=server.writes;
+ const changed=board([{...flagged,name:'remote edit'}]);
+ desktop.edit(changed);desktop.controller.changed();
+ await new Promise(r=>setTimeout(r,750));
+ for(const listener of server.listeners)listener({revision:server.entry.revision,changes:[{portfolio:'joint',id:'one',group:'accounts',idea:server.entry.board.accounts.joint[0]}]});
+ await new Promise(r=>setTimeout(r,50));
+ assert.equal(ipad.record.board.accounts.joint[0].name,'remote edit');
+ assert.equal(server.reads,reads);assert.equal(server.writes,writes+1);
+ desktop.controller.disconnect();ipad.controller.disconnect();
+});
+
+test('a repeated CAS conflict stops after two attempts and retains local changes',async()=>{
+ let reads=0,patches=0,message='',record={board:board([flagged]),sync:{owner:'same-user',revision:1,base:board([idea])}};
+ const controller=createPlannerSync({access:()=>({owner:'same-user',current:()=>true,
+  read:async()=>{reads++;return {revision:1,board:board([idea])};},
+  patch:async()=>{patches++;return {ok:false,revision:2};},subscribe:()=>()=>{}
+ }),readLocal:()=>record,writeLocal:(b,s)=>{record={board:b,sync:s};return true;},status:m=>{message=m;}});
+ assert.equal(await controller.check(),false);
+ assert.equal(patches,2);assert.equal(reads,2);
+ controller.changed();await new Promise(r=>setTimeout(r,750));
+ assert.equal(patches,2);assert.equal(reads,2);
+ assert.match(message,/paused/);assert.equal(record.board.accounts.joint[0].activeBid.premium,5.2);
+ controller.disconnect();
+});
+
+test('a missed realtime revision is recovered by one fresh snapshot without echoing a write',async()=>{
+ const server=cloud(),desktop=device(server,board([flagged])),ipad=device(server);
+ await desktop.check();await ipad.check();
+ desktop.edit(board([{...flagged,name:'first'}]));await desktop.check();
+ desktop.edit(board([{...flagged,name:'second'}]));await desktop.check();
+ const reads=server.reads,writes=server.writes;
+ for(const listener of server.listeners)listener({revision:server.entry.revision,changes:[{portfolio:'joint',id:'one',group:'accounts',idea:server.entry.board.accounts.joint[0]}]});
+ await new Promise(r=>setTimeout(r,50));
+ assert.equal(server.reads,reads+1);assert.equal(server.writes,writes);
+ assert.equal(ipad.record.board.accounts.joint[0].name,'second');
+ desktop.controller.disconnect();ipad.controller.disconnect();
 });
