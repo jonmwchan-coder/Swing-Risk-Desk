@@ -1,3 +1,5 @@
+-- This fixture MUST remain a rolled-back transaction; never commit synthetic changes.
+begin;
 do $test$
 declare owner uuid; initial bigint; current_rev bigint; outcome jsonb; board jsonb; event_changes jsonb;
 begin
@@ -28,3 +30,5 @@ begin
  reset role;
 end
 $test$;
+
+rollback;
