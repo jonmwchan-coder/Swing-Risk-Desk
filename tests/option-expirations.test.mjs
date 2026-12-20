@@ -208,7 +208,8 @@ test('calendar labels weekly, holiday-shifted weekly, monthly and quarter-end re
  assert.equal(expirationListingStatus('2027-12-17',filtered),'outside-range');
 });
 
-test('Regular discovers verified dates by ticker/type only; All restores special dates',async()=>{
+test('Regular discovers verified dates by ticker/type only; All restores special dates',async(t)=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-16T12:00:00Z')});
  const dates=['2026-12-17','2026-12-18','2026-12-31'],seen=[];
  await withCredentials(async url=>{
   const u=new URL(url);seen.push(u);

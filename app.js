@@ -98,6 +98,7 @@ let plannerSavedIdeas=restoredPlanner.savedIdeas;
 let plannerDraftSavedAt=restoredPlanner.savedAt;
 let plannerStorageHealthy=restoredPlanner.persisted;
 let plannerCloudStatus='';
+let plannerCloud=null;
 function plannerSavedStatus(){
  const el=$('plannerSavedStatus');if(!el)return;
  if(!plannerStorageHealthy){el.textContent='Could not save drafts in this browser';el.dataset.tone='warning';return;}
@@ -111,6 +112,7 @@ function persistPlannerDrafts(){
  plannerStorageHealthy=savePlannerDrafts(globalThis.localStorage,plannerDrafts,at,plannerSavedIdeas);
  if(plannerStorageHealthy){
   plannerDraftSavedAt=at;
+  plannerCloud?.changed();
   if(plannerCloudStatus==='Ideas synced across devices')plannerCloudStatus='';
  }
  plannerSavedStatus();
@@ -135,7 +137,7 @@ function applyPlannerMove(result){
  }
  plannerDrafts=result.drafts;plannerSavedIdeas=result.savedIdeas;plannerDraftSavedAt=at;plannerStorageHealthy=true;
  if(plannerCloudStatus==='Ideas synced across devices')plannerCloudStatus='';
- plannerSavedStatus();return true;
+ plannerCloud?.changed();plannerSavedStatus();return true;
 }
 function saveIdeaForLater(id,closeRecordDialog=false){
  const a=account(),original=(plannerDrafts[a.id]||[]).find(x=>x.id===id),result=parkPlannerIdea(plannerDrafts,plannerSavedIdeas,a.id,id);
@@ -304,6 +306,7 @@ function replaceFromCloud(snapshot){
 }
 let cloudAuthNoticeShown=false;
 function updateCloudStatus({message,tone,user,configured,ready,googleEnabled=false,googleIdentity='unlinked',authNotice=''}){
+ plannerCloud?.connect();
  const el=$('cloudStatus');if(!el)return;
  el.textContent=message;el.dataset.tone=tone;
  $('cloudAccount').textContent=user||'';
@@ -2971,6 +2974,7 @@ if(typeof globalThis.addEventListener==='function')globalThis.addEventListener('
  const current=loadPlannerDrafts(globalThis.localStorage);
  if(!current.persisted){plannerStorageHealthy=false;plannerSavedStatus();return;}
  plannerDrafts=current.drafts;plannerSavedIdeas=current.savedIdeas;plannerDraftSavedAt=current.savedAt;plannerStorageHealthy=current.persisted;
+ plannerCloud?.changed();
  if(activeTab==='dashboard')renderPlanner(analytics());
 });
 $('optionPreview').addEventListener('change',e=>{
@@ -3193,7 +3197,7 @@ cloudController=createCloudController({
  notify:showToast,
  updateStatus:updateCloudStatus
 });
-const plannerCloud=createPlannerSync({
+plannerCloud=createPlannerSync({
  access:()=>cloudController.plannerAccess(),
  readLocal(){
   try{
@@ -3219,10 +3223,8 @@ const plannerCloud=createPlannerSync({
  },
  status(message){plannerCloudStatus=message;plannerSavedStatus();}
 });
-const plannerCloudTimer=setInterval(()=>{if(!document.hidden)void plannerCloud.check();},4000);
-plannerCloudTimer?.unref?.();
-window.addEventListener('focus',()=>void plannerCloud.check());
-void recoverFromIndexedDb().then(()=>cloudController.configure()).then(()=>plannerCloud.check());
+window.addEventListener('online',()=>void plannerCloud.check());
+void recoverFromIndexedDb().then(()=>cloudController.configure()).then(()=>plannerCloud.connect());
 
 
 // Optional private cloud sync is configured separately; local data remains available offline.

@@ -1,5 +1,10 @@
 # Pending changes
 
+## Urgent planner sync hotfix — issue #87 (v3.68.0)
+
+Authorized for production 2026-12-20. Event-triggered delta sync, no recurring planner poll, bounded CAS and owner-isolated notification table. Candidate and deployment checks tracked on release PR. Existing v3.67.4 tabs must close or reload; never clear browser storage. Existing ledger/board preserved; rollback frontend to the prior deployment only for a new regression, without restoring a stale data snapshot. Roll back SQL only after old/new clients are stopped and preserve canonical board.
+
+
 ## IBKR manual fill overlap
 
 Unreleased candidate. A unique manual execution can be replaced with the matching IBKR execution group when the account, contract, side, trade date and combined quantity agree and the price evidence identifies the group. The individual IBKR rows, commissions, times and source IDs are retained. The manual row remains in archived reconciliation history, and ambiguous overlaps stay in the broker inbox. Replayed duplicated VZ and SPCX using the source rows retained in the backup. Both reconciled to the expected quantities without adding exposure; repeat import added zero. Twelve targeted tests passed. Full release checks and production authorization are pending.
