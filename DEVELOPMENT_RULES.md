@@ -2,7 +2,7 @@
 
 ## Planner synchronization discipline (v3.68.0)
 
-Never introduce recurring planner DB reads/writes while idle. Use explicit persisted user changes, debounce, owner-scoped Realtime deltas, and fresh snapshots only for startup/reconnect/manual sync or missed revisions. Never overwrite another device on a stale revision; bound retry and retain local changes. Quote refresh, auto sizing, UI sorting/expansion do not constitute cloud edits. Add request-count, conflict, deletion, owner isolation and replay tests for any sync change. Ledger polling and risk protections are separate.
+Never introduce recurring planner DB reads/writes while idle. Use explicit persisted user changes, debounce, owner-scoped Realtime deltas, and fresh snapshots only for startup/reconnect/manual sync or missed revisions. Never overwrite another device on a stale revision; bound retry and retain local changes. Quote refresh, auto sizing, UI sorting/expansion do not constitute cloud edits. Add request-count, conflict, deletion, owner isolation and replay tests for any sync change. Ledger polling and risk protections are separate. Retired planner write RPCs must be non-mutating and return an explicit non-2xx response without throwing a database exception or acknowledging an obsolete save. Do not restore legacy whole-board writes as a frontend rollback shortcut.
 
 
 ## v3.63.0 — Quick Size Check active bids

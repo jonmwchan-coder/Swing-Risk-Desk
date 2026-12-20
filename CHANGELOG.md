@@ -1,5 +1,11 @@
 # Swing Risk Desk — production release history
 
+## v3.68.0 — backend legacy planner RPC retirement (2026-12-20)
+
+- Retired full-board `save_desk_planner_board` writes; original signature returns HTTP 410 with a negative error-body sentinel and never changes the board. Older tabs can keep sending rejected requests until reload; local drafts are not acknowledged as saved.
+- Current `read_desk_planner_board`, `patch_desk_planner_board`, owner-scoped Realtime notifications and all ledger/risk code remain unchanged. Transaction-rollback SQL checks verified rejection of both matching/stale revisions, board preservation, patch/read, active bid, event delta and saved-idea movement. Full local Node regression: 421/421.
+- Backend-only deployment; production client remains 3.68.0. Physical-device end-to-end check remains pending. Original function definition is in `supabase/2026-12-17-planner-board-sync.sql`; do not reinstate obsolete writes without explicit rollback review.
+
 ## v3.68.0 — Urgent planner synchronization hotfix
 
 - Remove the four-second planner polling loop. Start/reconnect once using a fresh owner-scoped snapshot; debounce real local edits and send only affected idea IDs/fields.
