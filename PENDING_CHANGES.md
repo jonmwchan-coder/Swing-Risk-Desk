@@ -2,7 +2,7 @@
 
 ## Urgent planner sync hotfix — issue #87 (v3.68.0)
 
-Authorized for production 2026-12-20. Event-triggered delta sync, no recurring planner poll, bounded CAS and owner-isolated notification table. Candidate and deployment checks tracked on release PR. Existing v3.67.4 tabs must close or reload; never clear browser storage. Existing ledger/board preserved; rollback frontend to the prior deployment only for a new regression, without restoring a stale data snapshot. Roll back SQL only after old/new clients are stopped and preserve canonical board.
+v3.68.0 is live. Backend retirement of legacy whole-board writes deployed 2026-12-20; the old endpoint is a non-mutating HTTP 410 route. Existing v3.67.4 tabs must close or reload to stop their requests; never clear browser storage. Database rollback-only tests and 421 local Node tests passed. Keep the replacement read/patch RPCs and Realtime publication intact; a frontend rollback to v3.67.4 cannot sync planner writes and must not automatically reopen the legacy route. Physical-device end-to-end verification remains pending.
 
 
 ## IBKR manual fill overlap
