@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.69.1 — planner interaction guard
+
+A primary pointer press on the idea toggle temporarily defers full planner DOM replacement. Click, pointer cancellation, blur or release timeout flushes the latest model. Portfolio switching clears the guard. No changes to the persisted board or synchronization protocol.
+
 ## v3.69.0 — Analyze % and portfolio refresh
 
 The shared Analyze % controls compute held, proposed and blended costs in memory. From-mid return uses estimated exit proceeds less current midpoint value divided by that value. Position edits append to analysisHistory after 1.8 seconds of inactivity or on close. Copy targets clones prices, never quantities or fills. The existing quote queue handles manual portfolio refresh. No schema, RPC or risk ledger change.

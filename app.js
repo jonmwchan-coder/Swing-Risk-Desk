@@ -84,6 +84,22 @@ let optionChainRange='nearby';
 let chainFetchToken=0;
 const chainCache=new Map();
 let expandedPlanId=null;
+// Keep the pressed +/- control connected until its native click is delivered.
+// Quote/ledger/board updates can otherwise replace it between pointerdown and click.
+let plannerTogglePress=null,plannerRenderPending=false,plannerToggleReleaseTimer=null;
+function releasePlannerTogglePress(flush=true){
+ clearTimeout(plannerToggleReleaseTimer);plannerToggleReleaseTimer=null;
+ plannerTogglePress=null;
+ const pending=plannerRenderPending;plannerRenderPending=false;
+ if(flush&&pending)renderPlanner(analytics());
+}
+function schedulePlannerToggleRelease(event){
+ if(plannerTogglePress?.pointerId!==event.pointerId)return;
+ clearTimeout(plannerToggleReleaseTimer);
+ // A touch-generated click may arrive after pointerup. Cancellation never clicks.
+ if(event.type==='pointercancel')releasePlannerTogglePress();
+ else plannerToggleReleaseTimer=setTimeout(releasePlannerTogglePress,400);
+}
 let analysisValidationIdea=null;
 const tickerInputOrigins=new Map(); // Only reset underlying levels after a ticker/type change is finalized.
 const pendingDraftQuotes=new WeakMap();
@@ -1307,6 +1323,8 @@ function bidContractMarkup(idea,editing){
  return `<button type="button" class="draft-contract-hero draft-bid-toggle" data-action="toggle-idea-bid" data-plan-id="${esc(idea.id)}" aria-pressed="${bid!==null}" title="${bid===null?'Save the current Buy Premium as an active bid':'Clear this active bid'}">${contract}${badge||'<small>Mark bid active</small>'}</button>`;
 }
 function renderPlanner(m){
+ if(plannerTogglePress&&plannerTogglePress.accountId===m.account.id){plannerRenderPending=true;return;}
+ if(plannerTogglePress)releasePlannerTogglePress(false);
  renderPortfolioOptions(m.account.id);
  const ideas=plannerIdeas(m.account.id);
  if($('planSortSelect'))$('planSortSelect').value=planSortMode;
@@ -1758,7 +1776,9 @@ function previewViewModel(idea){
  let qty=Number(idea.qty),price=Number(idea.price),fee=Number(idea.fee||0);
  const portfolio=account();
  const matches=contract?openContractMatches(idea,analytics().positions,portfolio.id):[];
- const held=matches.length===1&&asOf()===onOrBeforeSession(today(),state.customClosed||[])?currentAnalysisBasis(matches[0].position,matches[0].metrics,portfolio,asOf()):null;
+ // Weekend/holiday views use the most recent trading session, not the raw calendar date.
+ const viewedSession=onOrBeforeSession(asOf(),state.customClosed||[]);
+ const held=matches.length===1&&viewedSession===onOrBeforeSession(today(),state.customClosed||[])?currentAnalysisBasis(matches[0].position,matches[0].metrics,portfolio,viewedSession):null;
  const view=quickViews.get(idea)||{mode:'buy'};quickViews.set(idea,view);
  if(!held)view.mode='buy';
  const b=scenarioBasis(view.mode,held,idea);
@@ -2988,6 +3008,9 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  }
  case 'toggle-plan-details':{
    const id=el.dataset.planId;
+   if(plannerTogglePress)releasePlannerTogglePress(false);
+   // An incoming board update may have removed this idea during the press.
+   if(!plannerIdeas().some(idea=>idea.id===id)){renderPlanner(analytics());break;}
    if(selectedPreviewId===id&&optionPanelMode==='analyze'){closeIdeaAnalysis();break;}
    const closing=expandedPlanId===id||selectedPreviewId===id;
    expandedPlanId=closing?null:id;
@@ -3087,6 +3110,15 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  default:break;
  }}catch(err){console.error(err);showToast(err.message||'Unexpected error.');}}
 
+$('quickPlanner').addEventListener('pointerdown',event=>{
+ const toggle=event.target.closest('[data-action="toggle-plan-details"]');
+ if(!toggle||event.button!==0||event.isPrimary===false)return;
+ clearTimeout(plannerToggleReleaseTimer);plannerToggleReleaseTimer=null;
+ plannerTogglePress={pointerId:event.pointerId,accountId:account().id};
+});
+window.addEventListener('pointerup',schedulePlannerToggleRelease);
+window.addEventListener('pointercancel',schedulePlannerToggleRelease);
+window.addEventListener('blur',()=>releasePlannerTogglePress());
 document.addEventListener('click',e=>{const section=e.target.closest('[data-desk-section]');if(section){navigateDeskSection(section.dataset.deskSection);return;}const tab=e.target.closest('[data-tab]');if(tab){const alreadyOnDashboard=activeTab==='dashboard'&&tab.dataset.tab==='dashboard';switchTab(tab.dataset.tab);if(alreadyOnDashboard)window.scrollTo?.({top:0,behavior:'instant'});return;}const filter=e.target.closest('[data-filter]');if(filter){positionFilter=filter.dataset.filter;renderPositions(analytics());return;}const action=e.target.closest('[data-action]');if(action){runAction(action.dataset.action,action);}});
 $('editorDialog').addEventListener('click',e=>{if(e.target===$('editorDialog'))$('editorDialog').close();});
 initPositionAnalysis();

@@ -191,12 +191,34 @@ try{
   console.log('Workspace navigation passed at '+width+'px');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
+ // Navigation was asserted above; establish an explicit stable scroll origin for the next fixture.
+ await until('!document.querySelector("#view-dashboard").hidden');
+ await evaluate('(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));window.scrollTo({top:0,behavior:"instant"});return true})()');
  await until('window.scrollY<2');
  // Swing planner: exercise real editor controls and automatic sizing.
  for(const width of [1280,1024,820,768,690,390,320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<=390});
   assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===8&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1&&[...item.children].every(text=>getComputedStyle(text).whiteSpace==="nowrap")})})()`),true,'all summary tiles fit at '+width);
  }
+ // A real pointer gesture must survive a planner synchronization redraw between down and up.
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  for(const expanded of [true,false]){
+   // Wait for the viewport and scroll to settle, then capture the actual pressed
+   // element (not a reference obtained before CDP delivers the pointer event).
+   await evaluate(`(async()=>{document.querySelector('#quickPlanner [data-action=toggle-plan-details]').scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));window.qaPressedToggle=null;document.addEventListener('pointerdown',e=>{window.qaPressedToggle=e.target.closest('[data-action=toggle-plan-details]')},{capture:true,once:true});return true})()`);
+   const {x,y,hit}=await evaluate(`(()=>{const t=document.querySelector('#quickPlanner [data-action=toggle-plan-details]'),r=t.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:document.elementFromPoint(x,y)?.closest('[data-action=toggle-plan-details]')===t}})()`);
+   assert.equal(hit,true,'toggle hit-test at '+width);
+   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+   assert.equal(await evaluate('!!window.qaPressedToggle?.isConnected'),true,'native pointerdown reaches the toggle at '+width);
+   await evaluate(`(()=>{const key='swing-risk-desk:planning-board:v3',raw=localStorage.getItem(key);dispatchEvent(new StorageEvent('storage',{key,newValue:raw}));return true})()`);
+   assert.equal(await evaluate('window.qaPressedToggle.isConnected'),true,'sync must not detach pressed +/- at '+width);
+   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+   assert.equal(await evaluate('document.querySelector("#quickPlanner [data-action=toggle-plan-details]").getAttribute("aria-expanded")'),String(expanded),'one click toggles at '+width);
+  }
+ }
+ await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
  await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
  await evaluate('(()=>{const c=document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct])");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');
@@ -400,6 +422,12 @@ try{
   return true;
  })()`);
  await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ // v3.69.0 added explicit scenario bases. With a positive proposed add, the default is Proposed purchase, not Current holdings.
+ await until('document.querySelector("#optionPreview [data-desk-mode=buy]")?.getAttribute("aria-pressed")==="true"');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Planned quantity3 contracts/);
+ await evaluate('document.querySelector("#optionPreview [data-desk-mode=add]").click();true');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Combined quantity4 contracts/);
+ await evaluate('document.querySelector("#optionPreview [data-desk-mode=held]").click();true');
  await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
  assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held quantity1 contractEntry premium \/ shareUSD \$1\.00Cost incl\. feesUSD \$100\.40/);
  await evaluate(`(()=>{
@@ -468,7 +496,8 @@ try{
  await until('!document.querySelector("#toast").classList.contains("show")');
  await evaluate('document.querySelector("#deskNav [data-tab=positions]").click();true');
  await until('document.querySelector("#positionsUnrealized").textContent.includes("USD $49.60")');
- assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\+2\.0%/);
+ assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\s*\+2\.0%/);
+ assert.ok(await evaluate('!!document.querySelector("#positionsUnrealized [data-action=refresh-portfolio]")'),'portfolio quote refresh is present');
  assert.deepEqual(await evaluate(`(()=>{
   const card=document.querySelector('#positionsFull [data-position="partial-swing"]'),toggle=card.querySelector('.pos-toggle');
   const visibleActions=()=>[...card.querySelectorAll('.pos-actions button')].filter(b=>b.getClientRects().length).map(b=>b.dataset.action);

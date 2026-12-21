@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Quick Size Check click stability
+
+A planner redraw during a pointer gesture must not destroy the pressed expand/collapse button. Apply the latest model when the native click completes, cancel safely, and never convert a presentation action into a ledger edit.
+
 ## v3.69.0 — Analyze % and portfolio refresh
 
 Keep current holdings scoped to the selected portfolio and exact option contract. Hypothetical adds must never become executions, consume capacity or alter the recorded basis. Preserve frozen snapshots. Mark failed refreshes as stale, retain prior values and deduplicate pending requests.
