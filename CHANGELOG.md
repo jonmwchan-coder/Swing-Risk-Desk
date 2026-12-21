@@ -2,7 +2,7 @@
 
 ## v3.69.1 — Quick Size Check interaction stability
 
-Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes. Browser regression updated for the v3.69.0 scenario-basis selector. Release verification tracked in PR #90.
+Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes. Restore current holdings and combined Analyze % bases on weekends/holidays by comparing effective trading sessions; historical session restrictions remain. Browser regression explicitly verifies the v3.69.0 scenario-basis selector and portfolio refresh. Release verification tracked in PR #90.
 
 ## v3.69.0 — Analyze % and portfolio refresh
 
