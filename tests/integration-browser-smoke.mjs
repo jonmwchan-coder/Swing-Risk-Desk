@@ -191,6 +191,9 @@ try{
   console.log('Workspace navigation passed at '+width+'px');
  }
  await evaluate('document.querySelector("#deskNav [data-tab=dashboard]").click();true');
+ // Navigation was asserted above; establish an explicit stable scroll origin for the next fixture.
+ await until('!document.querySelector("#view-dashboard").hidden');
+ await evaluate('(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));window.scrollTo({top:0,behavior:"instant"});return true})()');
  await until('window.scrollY<2');
  // Swing planner: exercise real editor controls and automatic sizing.
  for(const width of [1280,1024,820,768,690,390,320]){
