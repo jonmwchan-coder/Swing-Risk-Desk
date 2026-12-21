@@ -1776,7 +1776,9 @@ function previewViewModel(idea){
  let qty=Number(idea.qty),price=Number(idea.price),fee=Number(idea.fee||0);
  const portfolio=account();
  const matches=contract?openContractMatches(idea,analytics().positions,portfolio.id):[];
- const held=matches.length===1&&asOf()===onOrBeforeSession(today(),state.customClosed||[])?currentAnalysisBasis(matches[0].position,matches[0].metrics,portfolio,asOf()):null;
+ // Weekend/holiday views use the most recent trading session, not the raw calendar date.
+ const viewedSession=onOrBeforeSession(asOf(),state.customClosed||[]);
+ const held=matches.length===1&&viewedSession===onOrBeforeSession(today(),state.customClosed||[])?currentAnalysisBasis(matches[0].position,matches[0].metrics,portfolio,viewedSession):null;
  const view=quickViews.get(idea)||{mode:'buy'};quickViews.set(idea,view);
  if(!held)view.mode='buy';
  const b=scenarioBasis(view.mode,held,idea);
