@@ -413,6 +413,12 @@ try{
   return true;
  })()`);
  await evaluate('document.querySelector("#quickPlanner .draft-preview-btn").click();true');
+ // v3.69.0 added explicit scenario bases. With a positive proposed add, the default is Proposed purchase, not Current holdings.
+ await until('document.querySelector("#optionPreview [data-desk-mode=buy]")?.getAttribute("aria-pressed")==="true"');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Planned quantity3 contracts/);
+ await evaluate('document.querySelector("#optionPreview [data-desk-mode=add]").click();true');
+ assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Combined quantity4 contracts/);
+ await evaluate('document.querySelector("#optionPreview [data-desk-mode=held]").click();true');
  await until('document.querySelector("#optionPreviewResults")?.textContent.includes("Held position cost incl. fees")');
  assert.match(await evaluate('document.querySelector("[data-analysis-basis]").textContent'),/Held quantity1 contractEntry premium \/ shareUSD \$1\.00Cost incl\. feesUSD \$100\.40/);
  await evaluate(`(()=>{
