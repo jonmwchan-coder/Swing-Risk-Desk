@@ -201,8 +201,14 @@ try{
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   for(const expanded of [true,false]){
-   const {x,y}=await evaluate(`(()=>{const t=document.querySelector('#quickPlanner [data-action=toggle-plan-details]');t.scrollIntoView({block:'center',behavior:'instant'});const r=t.getBoundingClientRect();window.qaPressedToggle=t;return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
-   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+   // Wait for the viewport and scroll to settle, then capture the actual pressed
+   // element (not a reference obtained before CDP delivers the pointer event).
+   await evaluate(`(async()=>{document.querySelector('#quickPlanner [data-action=toggle-plan-details]').scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));window.qaPressedToggle=null;document.addEventListener('pointerdown',e=>{window.qaPressedToggle=e.target.closest('[data-action=toggle-plan-details]')},{capture:true,once:true});return true})()`);
+   const {x,y,hit}=await evaluate(`(()=>{const t=document.querySelector('#quickPlanner [data-action=toggle-plan-details]'),r=t.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:document.elementFromPoint(x,y)?.closest('[data-action=toggle-plan-details]')===t}})()`);
+   assert.equal(hit,true,'toggle hit-test at '+width);
+   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+   assert.equal(await evaluate('!!window.qaPressedToggle?.isConnected'),true,'native pointerdown reaches the toggle at '+width);
    await evaluate(`(()=>{const key='swing-risk-desk:planning-board:v3',raw=localStorage.getItem(key);dispatchEvent(new StorageEvent('storage',{key,newValue:raw}));return true})()`);
    assert.equal(await evaluate('window.qaPressedToggle.isConnected'),true,'sync must not detach pressed +/- at '+width);
    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
