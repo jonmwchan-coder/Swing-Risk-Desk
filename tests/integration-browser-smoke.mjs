@@ -496,7 +496,8 @@ try{
  await until('!document.querySelector("#toast").classList.contains("show")');
  await evaluate('document.querySelector("#deskNav [data-tab=positions]").click();true');
  await until('document.querySelector("#positionsUnrealized").textContent.includes("USD $49.60")');
- assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\+2\.0%/);
+ assert.match(await evaluate('document.querySelector("#positionsUnrealized").textContent'),/Portfolio impact\s*\+2\.0%/);
+ assert.ok(await evaluate('!!document.querySelector("#positionsUnrealized [data-action=refresh-portfolio]")'),'portfolio quote refresh is present');
  assert.deepEqual(await evaluate(`(()=>{
   const card=document.querySelector('#positionsFull [data-position="partial-swing"]'),toggle=card.querySelector('.pos-toggle');
   const visibleActions=()=>[...card.querySelectorAll('.pos-actions button')].filter(b=>b.getClientRects().length).map(b=>b.dataset.action);
