@@ -197,6 +197,19 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<=390});
   assert.equal(await evaluate(`(()=>{const strip=document.querySelector('#plannerSummaryStrip'),items=[...strip.children],r=strip.getBoundingClientRect();return items.length===8&&strip.scrollWidth<=strip.clientWidth+1&&items.every(item=>{const b=item.getBoundingClientRect();return b.width>0&&b.left>=r.left&&b.right<=r.right&&item.scrollWidth<=item.clientWidth+1&&[...item.children].every(text=>getComputedStyle(text).whiteSpace==="nowrap")})})()`),true,'all summary tiles fit at '+width);
  }
+ // A real pointer gesture must survive a planner synchronization redraw between down and up.
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  for(const expanded of [true,false]){
+   const {x,y}=await evaluate(`(()=>{const t=document.querySelector('#quickPlanner [data-action=toggle-plan-details]');t.scrollIntoView({block:'center',behavior:'instant'});const r=t.getBoundingClientRect();window.qaPressedToggle=t;return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+   await evaluate(`(()=>{const key='swing-risk-desk:planning-board:v3',raw=localStorage.getItem(key);dispatchEvent(new StorageEvent('storage',{key,newValue:raw}));return true})()`);
+   assert.equal(await evaluate('window.qaPressedToggle.isConnected'),true,'sync must not detach pressed +/- at '+width);
+   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+   assert.equal(await evaluate('document.querySelector("#quickPlanner [data-action=toggle-plan-details]").getAttribute("aria-expanded")'),String(expanded),'one click toggles at '+width);
+  }
+ }
+ await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate('document.querySelector("[data-action=toggle-plan-details]").click();true');
  await until('!!document.querySelector("#quickPlanner [data-draft-id] [name=plannedLossPct]")');
  await evaluate('(()=>{const c=document.querySelector("#quickPlanner [data-draft-id]:has([name=plannedLossPct])");for(const [key,value] of [["price","1"],["plannedLossPct","25"]]){const input=c.querySelector("[name="+key+"]");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));}return true})()');

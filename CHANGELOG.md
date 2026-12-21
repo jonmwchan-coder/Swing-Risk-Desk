@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.69.1 — candidate (unreleased)
+
+Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes.
+
 ## v3.69.0 — Analyze % and portfolio refresh
 
 Unified the Analyze % basis controls, remaining entry summary, scenario history and portfolio target copying. Added manual portfolio quote refresh with stale marks. Updated app.js, styles.css, index.html, sw.js and package.json. The available Node subset passed 122 tests including tests/desk-scenarios.test.mjs. Synthetic position checks covered two portfolios, saved scenarios and failed refresh. Full browser validation remains outstanding.

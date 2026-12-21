@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.69.1 — Quick Size Check toggle race (candidate, not authorized for production)
+
+Production baseline v3.69.0 / 865c8f8 / dpl_81dzKy55PYdCjkEvUeYtU2Lo7RAe. After recording an SPCX add the idea toggle intermittently ignored clicks. Full planner redraws can detach a pressed button. Defer redraws during the primary +/- pointer gesture, flush on click or cancellation, and reject stale IDs. No risk, ledger, RPC or storage schema changes. Require Node and actual desktop/mobile Chromium checks before an authorized release.
+
 ## v3.69.0 — Analyze % and portfolio refresh
 
 Approved for production on December 21, 2026. Verify deployment against the GitHub commit and check the signed-in layout on desktop and mobile. Cross-portfolio target copying is explicit. No background polling or database migration.

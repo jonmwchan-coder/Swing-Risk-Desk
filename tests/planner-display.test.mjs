@@ -21,13 +21,15 @@ globalThis.location={protocol:'file:'};
 globalThis.window=new EventTarget();
 globalThis.fetch=async()=>({ok:false,status:503,json:async()=>({code:'NOT_CONFIGURED'})});
 Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});
-const els=new Map(),statuses=new Map();
+const els=new Map(),statuses=new Map(),handlers=new Map();
+let plannerRenders=0;
+globalThis.addEventListener=(type,fn)=>handlers.set("global:"+type,fn);
 function elem(id){
  const obj={id,value:'',checked:false,innerHTML:'',textContent:'',hidden:false,style:{},dataset:{},className:'',
-  classList:{toggle:()=>{},add:()=>{},remove:()=>{}},setAttribute:()=>{},addEventListener:()=>{},scrollIntoView:()=>{},querySelectorAll:()=>[],querySelector:()=>null,showModal:()=>{},close:()=>{}};
+  classList:{toggle:()=>{},add:()=>{},remove:()=>{}},setAttribute:()=>{},addEventListener:(type,fn)=>handlers.set(id+":"+type,fn),scrollIntoView:()=>{},querySelectorAll:()=>[],querySelector:()=>null,showModal:()=>{},close:()=>{}};
  if(id==='quickPlanner'){
   let html='';Object.defineProperty(obj,'innerHTML',{get:()=>html,set:value=>{
-   html=String(value);statuses.clear();
+   plannerRenders++;html=String(value);statuses.clear();
    for(const m of html.matchAll(/data-plan-status="([^"]+)"/g))statuses.set(m[1],{dataset:{planStatus:m[1]},innerHTML:'',className:''});
   }});
  }
@@ -35,7 +37,7 @@ function elem(id){
  return obj;
 }
 function getElementById(id){if(!els.has(id))els.set(id,elem(id));return els.get(id);}
-globalThis.document={getElementById,querySelectorAll:selector=>selector==='[data-plan-status]'?[...statuses.values()]:[],querySelector:()=>null,addEventListener:()=>{},body:{appendChild:()=>{}},createElement:()=>({click:()=>{},remove:()=>{}})};
+globalThis.document={getElementById,querySelectorAll:selector=>selector==='[data-plan-status]'?[...statuses.values()]:[],querySelector:()=>null,addEventListener:(type,fn)=>handlers.set("document:"+type,fn),body:{appendChild:()=>{}},createElement:()=>({click:()=>{},remove:()=>{}})};
 await import(new URL('../app.js', import.meta.url).href);
 
 test('a priced idea shows USD premiums, estimated buy fees, and CAD risk-budget capacity',()=>{
@@ -73,4 +75,32 @@ test('sticky summary reflects exact CAD portfolio totals without a ledger write'
  assert.doesNotMatch(strip,/USD/);
  assert.match(strip,/<span>STATUS<\/span><strong>CAP REVIEW<\/strong>/);
  assert.equal(storage.get('swing-risk-desk:data:v1'),original);
+});
+
+
+test('a board update during the expand/collapse press preserves the click and newest draft',()=>{
+ const key='swing-risk-desk:planning-board:v3';
+ const toggle={dataset:{action:'toggle-plan-details',planId:'priced-one'},closest(selector){return selector==='[data-action="toggle-plan-details"]'||selector==='[data-action]'?this:null;}};
+ const press=()=>handlers.get('quickPlanner:pointerdown')?.({target:toggle,button:0,pointerId:1,isPrimary:true});
+ const remoteUpdate=name=>{
+  const board=JSON.parse(storage.get(key));board.accounts.bdi[0].name=name;
+  storage.set(key,JSON.stringify(board));
+  handlers.get('global:storage')({key,newValue:storage.get(key)});
+ };
+ const click=()=>handlers.get('document:click')({target:toggle});
+ for(const [name,expanded] of [['Updated while opening',true],['Updated while closing',false]]){
+  press();const before=plannerRenders;
+  remoteUpdate(name);
+  assert.equal(plannerRenders,before,'background render must not replace pressed button');
+  window.dispatchEvent(Object.assign(new Event('pointerup'),{pointerId:1}));click();
+  assert.equal(plannerRenders,before+1,'one redraw applies both the click and latest board');
+  const html=getElementById('quickPlanner').innerHTML;
+  assert.ok(html.includes(name));
+  assert.equal(html.includes('class="draft-editor"'),expanded);
+ }
+ press();const before=plannerRenders;remoteUpdate('Updated during cancelled press');
+ window.dispatchEvent(Object.assign(new Event('pointercancel'),{pointerId:1}));
+ assert.equal(plannerRenders,before+1,'cancelled gesture still flushes deferred update');
+ assert.ok(getElementById('quickPlanner').innerHTML.includes('Updated during cancelled press'));
+ assert.equal(storage.get('swing-risk-desk:data:v1'),original,'UI gestures do not alter the ledger');
 });
