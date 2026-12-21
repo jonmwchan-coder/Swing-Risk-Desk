@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.69.0 — Analyze % and portfolio refresh
+
+The shared Analyze % controls compute held, proposed and blended costs in memory. From-mid return uses estimated exit proceeds less current midpoint value divided by that value. Position edits append to analysisHistory after 1.8 seconds of inactivity or on close. Copy targets clones prices, never quantities or fills. The existing quote queue handles manual portfolio refresh. No schema, RPC or risk ledger change.
+
 ## v3.68.0 — event-driven planner board
 
 Owner-scoped desk_planner_boards remains canonical. read_desk_planner_board is an authenticated, RLS-enforced POST snapshot for startup/reconnect/gaps. patch_desk_planner_board uses a locked revision CAS, structured conflict result and atomic field/identity changes, with no ledger writes. A trigger emits changed idea after-images in a singleton owner-scoped desk_planner_events row, published through Supabase Realtime; it is not a growing log. Browser local storage keeps the acknowledged base; remote deltas do not echo writes. Derived quote/sizing fields are excluded from change comparison. Meaningful local edits debounce for 650 ms; a revision conflict gets one fresh snapshot retry then pauses. Legacy whole-board writes are retired on the backend: the original RPC signature returns HTTP 410 and a negative (truthy error-body) sentinel, without accessing or changing the board or raising a database exception. Cached clients must reload to stop their obsolete polls and recover local unsynced drafts; do not clear browser storage. Current read, patch, and Realtime paths are unchanged. SQL migration and rollback fixture are isolated from risk, history, and authentication.

@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.69.0 — Analyze % and portfolio refresh
+
+Approved for production on December 21, 2026. Verify deployment against the GitHub commit and check the signed-in layout on desktop and mobile. Cross-portfolio target copying is explicit. No background polling or database migration.
+
 ## Urgent planner sync hotfix — issue #87 (v3.68.0)
 
 v3.68.0 is live. Backend retirement of legacy whole-board writes deployed 2026-12-20; the old endpoint is a non-mutating HTTP 410 route. Existing v3.67.4 tabs must close or reload to stop their requests; never clear browser storage. Database rollback-only tests and 421 local Node tests passed. Keep the replacement read/patch RPCs and Realtime publication intact; a frontend rollback to v3.67.4 cannot sync planner writes and must not automatically reopen the legacy route. Physical-device end-to-end verification remains pending.

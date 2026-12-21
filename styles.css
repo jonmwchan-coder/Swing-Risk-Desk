@@ -1372,3 +1372,29 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 
 /* Dashboard navigation sets its own scroll targets while cards reflow. */
 #view-dashboard{overflow-anchor:none}
+
+/* Shared Analyze % controls */
+.impact-refresh,.desk-head button,.position-analysis-body [data-pa-action="load-targets"]{display:inline-flex;align-items:center;justify-content:center;background:#193548;border:1px solid #426579;border-radius:8px;color:#d5e9ef;padding:6px 9px;font:600 12px/1.25 inherit;cursor:pointer}
+.impact-refresh{padding:4px;vertical-align:middle;color:#95dacf;margin-left:3px}
+.impact-refresh:hover,.desk-head button:hover{border-color:#74d6bf}
+.impact-refresh[aria-busy=true] svg{animation:impact-spin .8s linear infinite}
+@keyframes impact-spin{to{transform:rotate(360deg)}}
+.quote-stale{color:#ffcf83}
+[data-position-strip],[data-desk-strip]{position:sticky;top:0;z-index:8;background:#102434;border-radius:12px;margin:8px 0 12px;box-shadow:0 4px 14px #06111a55}
+.desk-summary{padding:10px 12px;border:1px solid #365367;border-radius:12px}
+.desk-head,.desk-tabs,.desk-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.desk-head{justify-content:space-between;font-size:12px;color:#b8d0df}
+.desk-head select,.desk-head input{max-width:100%;min-width:0;background:#102234;color:#eef9ff;border:1px solid #46667b;border-radius:7px;padding:6px}
+.desk-head label{flex:1 1 84px;min-width:0}
+.desk-head input{display:block;width:100%}
+.desk-head button{font:inherit;font-weight:650}
+.desk-head button[aria-pressed=true]{background:#164b47;border-color:#55c4a5;color:#caffed}
+.desk-stats{gap:10px 20px;margin:10px 0;font-size:11px;color:#b5c9d8}
+.desk-stats strong{display:block;font-size:14px;color:#f1f7ff}
+.desk-stats strong.pos{color:#7fe8bc}.desk-stats strong.neg{color:#ff9b9b}
+@media(max-width:690px),(max-height:620px){
+ .desk-summary{padding:6px}.desk-stats{gap:4px 10px;margin:5px 0;font-size:10px}.desk-stats strong{font-size:12px}
+ .desk-head button{font-size:11px;padding:5px}.desk-tabs{gap:3px}
+ [data-position-strip],[data-desk-strip]{position:static}
+}
+

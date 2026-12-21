@@ -823,7 +823,7 @@ function quoteForPosition(p,z,m){
  if(m.asOf!==onOrBeforeSession(today(),state.customClosed||[]))return {value:null,detail:'Historical view · no quote',refresh:false};
  const symbol=currentPositionQuoteSymbol(p,z,m),q=positionQuotes.get(symbol);
  if(!symbol)return {value:null,detail:'Quote unavailable',refresh:false};
- return {value:q?.mid!=null?z.qty*Number(p.multiplier||100)*q.mid:null,detail:q?.loading?'Refreshing…':q?.error?'Quote unavailable · retry':q?.mid!=null?`Mid ${usd(q.mid)} · ${q.at?new Date(q.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Toronto'})+' ET':'time unknown'} · indicative`:'Loading indicative quote…',refresh:true,loading:!!q?.loading};
+ return {value:q?.mid!=null?z.qty*Number(p.multiplier||100)*q.mid:null,detail:q?.loading?'Refreshing…':q?.error?(q.mid!=null?'Stale · refresh failed':'Quote unavailable · retry'):q?.mid!=null?`Mid ${usd(q.mid)} · ${q.at?new Date(q.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Toronto'})+' ET':'time unknown'} · indicative`:'Loading indicative quote…',refresh:true,loading:!!q?.loading};
 }
 function positionMarketMarkup(p,z,m){
  const quote=quoteForPosition(p,z,m);
@@ -848,7 +848,7 @@ function updatePositionQuoteCells(){
 }
 function enqueuePositionQuote(symbol,manual=false){
  if(!symbol||positionQuotes.get(symbol)?.loading||(!manual&&positionQuotes.has(symbol)))return;
- positionQuotes.set(symbol,{loading:true});positionQuoteQueue.push({symbol,manual});
+ positionQuotes.set(symbol,{...positionQuotes.get(symbol),loading:true});positionQuoteQueue.push({symbol,manual});
 }
 function schedulePositionQuotes(m){
  if(!['dashboard','positions'].includes(activeTab))return;
@@ -865,12 +865,12 @@ function pumpPositionQuotes(){
 async function fetchPositionQuote({symbol,manual}){
  updatePositionQuoteCells();
  try{
-  const response=await fetch(`/api/option-quote?symbol=${encodeURIComponent(symbol)}`,{cache:'no-store'});
+  const response=await fetch(`/api/option-quote?symbol=${encodeURIComponent(symbol)}`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
   const data=await response.json().catch(()=>({}));
   const bid=Number(data.optionBidUsd),ask=Number(data.optionAskUsd);
   if(!response.ok||data.symbol!==symbol||data.optionBidUsd==null||data.optionAskUsd==null||!Number.isFinite(bid)||!Number.isFinite(ask)||bid<0||ask<=0||ask<bid)throw Error(data.error||'No valid indicative bid/ask');
-  positionQuotes.set(symbol,{mid:(bid+ask)/2,at:data.quoteAt&&Number.isFinite(Date.parse(data.quoteAt))?data.quoteAt:null});
- }catch(err){positionQuotes.set(symbol,{error:true});if(manual)showToast(String(err.message||'Quote unavailable').slice(0,180));}
+  positionQuotes.set(symbol,{refreshedAt:Date.now(),mid:(bid+ask)/2,at:data.quoteAt&&Number.isFinite(Date.parse(data.quoteAt))?data.quoteAt:null});
+ }catch(err){positionQuotes.set(symbol,{...positionQuotes.get(symbol),loading:false,error:true});if(manual)showToast(String(err.message||'Quote unavailable').slice(0,180));}
  finally{updatePositionQuoteCells();}
 }
 function refreshPositionQuote(id){
@@ -912,6 +912,17 @@ function positionsBudgetMarkup(m){
  <strong class="${locked?'locked-risk-text':m.availableCad<0?'neg':''}">${usd(m.availableCad/m.account.fx)}</strong>
  ${$('compactRiskStatus').textContent?`<span class="compact-risk-status">${esc($('compactRiskStatus').textContent)}</span>`:''}`;
 }
+function portfolioRefresh(open,m){
+ const symbols=[...new Set(open.map(x=>currentPositionQuoteSymbol(x.position,x.metrics,m)).filter(Boolean))];
+ const quotes=symbols.map(symbol=>positionQuotes.get(symbol));
+ const busy=quotes.some(q=>q?.loading),failed=quotes.some(q=>q?.error);
+ const times=quotes.map(q=>Date.parse(q?.at));
+ const last=times.length&&times.every(Number.isFinite)?analysisTime(Math.min(...times)):'unavailable';
+ const success=quotes.map(q=>q?.refreshedAt);
+ const time=success.length&&success.every(Number.isFinite)?analysisTime(Math.min(...success)):'unavailable';
+ const hint='Refresh open position quotes · last full refresh '+time+' · oldest quote '+last+(failed?' · incomplete or stale':'');
+ return `<button type="button" class="impact-refresh" data-action="refresh-portfolio" aria-label="${esc(hint)}" title="${esc(hint)}" aria-busy="${busy}" ${busy||!symbols.length?'disabled':''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>${failed?'<small class="quote-stale">Stale</small>':''}`;
+}
 function renderPositionsUnrealized(m){
  const open=m.positions.filter(({metrics})=>metrics.qty>0);
  let pnlUsd=0,quoted=0;
@@ -927,7 +938,7 @@ function renderPositionsUnrealized(m){
  const coverage=complete?'Indicative midpoint less open cost basis, including buy fees':`${quoted} of ${open.length} open positions have indicative quotes`;
  $('positionsUnrealized').innerHTML=`<div title="${coverage}"><span class="compact-risk-label">Unrealized P/L</span><strong class="${complete?tone:''}">${complete?usd(pnlUsd):'—'}</strong>
  ${complete?'':`<span class="positions-quote-coverage">${quoted}/${open.length} quoted</span>`}</div>
- <div title="Unrealized P/L divided by tracked portfolio equity"><span class="compact-risk-label">Portfolio impact</span><strong class="${portfolioReturn===null?'':tone}">${portfolioReturn===null?'—':formattedReturn(portfolioReturn)}</strong></div>`;
+ <div title="Unrealized P/L divided by tracked portfolio equity"><span class="compact-risk-label">Portfolio impact ${portfolioRefresh(open,m)}</span><strong class="${portfolioReturn===null?'':tone}">${portfolioReturn===null?'—':formattedReturn(portfolioReturn)}</strong></div>`;
 }
 function renderPositions(m,planning){const arr=sortPositions(m.positions.filter(x=>positionFilter==='all'||(positionFilter==='open'?x.metrics.qty>0:x.metrics.qty===0)),positionSortMode,m.asOf);$('openCount').textContent=m.positions.filter(x=>x.metrics.qty>0).length;
   for(const f of document.querySelectorAll('.filter'))f.classList.toggle('active',f.dataset.filter===positionFilter);
@@ -1703,25 +1714,66 @@ function intradayResultNotice(result){
  const quote=age===null?'Quote time unverified/manual.':age<-.5?'Quote timestamp is later than model time; verify inputs.':age>2?'Option quote is '+Math.round(age)+' min old; refresh or enter current broker values.':'Option quote age: '+Math.max(0,age).toFixed(1)+' min.';
  return `<p class="preview-expiry-note" role="note"><strong>0DTE · Model time ${esc(scenarioClock(t.asOfMs))} · ${Math.floor(t.remainingMinutes)} min to ${esc(t.cutoffLabel)} cutoff.</strong> ${esc(quote)} Indicative option prices and underlying/IV may be stale or asynchronous; fixed IV is assumed. ${t.beforeOpen?'Pre-open estimates are theoretical, not executable during the regular-session closure. ':''}Close is the modeled underlying cash-close horizon, not a guaranteed execution or settlement; verify contract-specific and broker cutoffs.</p>`;
 }
+const quickViews=new WeakMap();
+function studioStrip(view,b,held,v,extra=''){
+ const mid=studioMid(v),cost=b?b.qty*b.price*100+b.fee:null;
+ const values=[['Avg. entry',held?usd(held.price,4):'—'],['Held',held?.qty??0],['Market mid',mid?usd(mid):'—']];
+ if(held&&mid){
+  const base=held.price*held.qty*100+held.fee,net=mid*held.qty*100-base;
+  values.push(['Unrealized',usd(net)+' · '+formattedReturn(net/base*100),net>=0?'pos':'neg']);
+ }
+ if(b)values.push([view.mode==='held'?'Entry cost':'Scenario cost',usd(cost)]);
+ if(b&&view.mode!=='held')values.push(['Modeled entry',usd(b.price,4)+' × '+b.qty]);
+ return `<div class="desk-summary"><div class="desk-head">${extra}<div class="desk-tabs">${[['held','Current holdings'],['buy','Proposed purchase'],['add','After planned add']].filter(([k])=>held||k==='buy').map(([k,label])=>`<button type="button" data-desk-mode="${k}" aria-pressed="${view.mode===k}">${label}</button>`).join('')}</div></div>
+ <div class="desk-stats">${values.map(([name,value,tone])=>`<div>${name}<strong class="${tone||''}">${esc(String(value))}</strong></div>`).join('')}</div>
+ <div class="desk-head"><small>USD · ${esc(v.quoteAt?analysisTime(v.quoteAt):'Manual or unavailable quote')} · before exit fees</small>
+ <button type="button" data-desk-toggle aria-pressed="${!!view.market&&!!mid}" ${mid?'':'disabled'}>${view.market&&mid?'From market mid':'Since entry'} ⇄</button></div></div>`;
+}
+function studioMid(v){
+ const bid=Number(v?.bid),ask=Number(v?.ask);
+ return String(v?.bid??'').trim()&&Number.isFinite(ask)&&bid>=0&&ask>=bid&&ask>0?(bid+ask)/2:null;
+}
+function scenarioBasis(mode,held,buy){
+ if(mode==='held')return held;
+ const qty=Number(buy.qty),price=Number(buy.price),fee=Number(buy.fee);
+ if(!Number.isSafeInteger(qty)||qty<=0||!Number.isFinite(price)||price<=0||fee<0||!Number.isFinite(fee))return null;
+ if(mode==='buy')return {qty,price,fee};
+ if(!held)return null;
+ const total=qty+held.qty;
+ return {qty:total,price:(qty*price+held.qty*held.price)/total,fee:fee+held.fee};
+}
+function compareMarket(result,b,preview,view){
+ const mid=studioMid(preview);
+ if(!mid||!result.valid||!b)return;
+ const mark=mid*b.qty*100;
+ for(const row of result.rows)for(const cell of row.values){
+  if(!cell.valid)continue;
+  const delta=cell.netUsd+result.baseCostUsd-mark;
+  cell.other=view.market?'Since entry '+usd(cell.netUsd):'From mid '+usd(delta);
+  if(view.market){cell.netUsd=delta;cell.returnPct=delta/mark*100;}
+ }
+}
 function previewViewModel(idea){
  const contract=draftContract(idea);
  let qty=Number(idea.qty),price=Number(idea.price),fee=Number(idea.fee||0);
  const portfolio=account();
  const matches=contract?openContractMatches(idea,analytics().positions,portfolio.id):[];
- let basisLabel='Planned entry cost incl. fees',basisKind='Planned';
- if(matches.length){
-  const {position,metrics}=matches[0];
-  const basis=matches.length===1?currentAnalysisBasis(position,metrics,portfolio,asOf()):null;
-  if(!basis)return {contract,result:{valid:false,reason:'Open Positions to analyze the matching holding individually.'}};
-  ({qty,price,fee}=basis);
-  basisLabel='Held position cost incl. fees';basisKind='Held';
- }
+ const held=matches.length===1&&asOf()===onOrBeforeSession(today(),state.customClosed||[])?currentAnalysisBasis(matches[0].position,matches[0].metrics,portfolio,asOf()):null;
+ const view=quickViews.get(idea)||{mode:'buy'};quickViews.set(idea,view);
+ if(!held)view.mode='buy';
+ const b=scenarioBasis(view.mode,held,idea);
+ const strip=$('optionPreview').querySelector('[data-desk-strip]');
+ if(strip)strip.innerHTML=studioStrip(view,b,held,idea.preview,held?`<button type="button" data-desk-open="${esc(matches[0].position.id)}">Position & history</button>`:'');
+ if(!b)return {contract,result:{valid:false,reason:'Enter purchase quantity and premium in Quick Calculator.'}};
+ ({qty,price,fee}=b);
+ const basisKind={held:'Held',buy:'Planned',add:'Combined'}[view.mode],basisLabel=basisKind+' position cost incl. fees';
  const basisSummary=qty>0&&price>0?[
   [basisKind+' quantity',qty+' contract'+(qty===1?'':'s')],
   ['Entry premium / share',usd(price,4).replace(/(\.\d{2})0+$/,'$1')],
   ['Cost incl. fees',usd(qty*price*100+fee)]
  ]:null;
- const result=projectOptionReturns({contract,preview:{...idea.preview,dates:visibleTickerDates(idea).visible.map(x=>x.date),ratePct:'4',dividendPct:'0'},qty,entryPremium:price,entryFeeUsd:fee,sellFeePerContractUsd:ratePerContract(account(),'SELL'),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true});
+ const result=projectOptionReturns({contract,allowEntryAnchor:view.mode==='buy',preview:{...idea.preview,dates:visibleTickerDates(idea).visible.map(x=>x.date),ratePct:'4',dividendPct:'0'},qty,entryPremium:price,entryFeeUsd:fee,sellFeePerContractUsd:ratePerContract(account(),'SELL'),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true});
+ compareMarket(result,b,idea.preview,view);
  return {contract,result,basisLabel,basisSummary};
 }
 function analysisInputIssues(idea,heldQty){
@@ -1780,7 +1832,7 @@ function closeIdeaAnalysis(){
 function percentCell(cell){
  if(!cell?.valid)return `<span class="preview-missing" title="${esc(cell?.reason||'Unavailable')}">----</span>`;
  const value=cell.returnPct;
- return `<div class="preview-return ${value>=0?'preview-positive':'preview-negative'}">${value>0?'+':''}${value.toFixed(1)}%</div><small>USD ${money(cell.netUsd)} net</small><small>USD ${money(cell.projectedSellPremium)} model exit/sh</small>${cell.dateAtExpiry?`<small>Intrinsic: ${usd(cell.intrinsicPremium)} / sh</small>`:''}`;
+ return `<div class="preview-return ${value>=0?'preview-positive':'preview-negative'}">${value>0?'+':''}${value.toFixed(1)}%</div><small>USD ${money(cell.netUsd)} net</small><small>USD ${money(cell.projectedSellPremium)} model exit/sh</small>${cell.other?'<small>'+esc(cell.other)+'</small>':''}${cell.dateAtExpiry?`<small>Intrinsic: ${usd(cell.intrinsicPremium)} / sh</small>`:''}`;
 }
 // The ATM expected move is shared across BOTH chain and return preview.
 // It is ticker + expiration specific; never keyed to selected strike, side or account.
@@ -1889,7 +1941,7 @@ function renderOptionPreview(){
   '<dl class="studio-analysis-basis" data-analysis-basis hidden></dl>'+
   '<span class="studio-expected-range" data-expected-range data-range-status="'+esc(expectedRange.state)+'" title="'+esc(expectedRange.title)+'">'+esc(expectedRange.label)+'</span>';
  el.innerHTML=`<div class="option-preview-heading"><div class="preview-title-stack"><div class="overline">SCENARIO STUDIO · WHAT-IF MODEL</div><h3>Projected option return by ${timing?'time':'date'}${timing?' · 0DTE':''}</h3>${previewIdentity}</div><div class="preview-heading-actions"><button type="button" class="preview-close" data-action="close-option-preview" aria-label="Close option return preview">×</button></div></div>
-  <p class="preview-explainer">Today’s underlying price and quoted IV are requested automatically when you select <strong>Analyze %</strong> (or press Refresh). ${timing?'Minute intervals are repriced at that':'Future dates are repriced at that'} <strong>unchanged IV</strong>, showing estimated time decay. Nothing is fetched in the background.</p>
+  <div data-desk-strip></div><p class="preview-explainer">Today’s underlying price and quoted IV are requested automatically when you select <strong>Analyze %</strong> (or press Refresh). ${timing?'Minute intervals are repriced at that':'Future dates are repriced at that'} <strong>unchanged IV</strong>, showing estimated time decay. Nothing is fetched in the background.</p>
   <div class="preview-quote-card">
    <div class="preview-workspace-step"><span>01</span><strong>Market reference</strong><small>Indicative snapshot or your manual inputs</small></div>
    <div class="preview-market-grid"><div data-market-key="spot"><span>Underlying (USD)</span><strong>${marketNumber(p.spot,'USD')}</strong></div><div data-market-key="ivPct"><span>Option IV</span><strong>${String(p.ivPct??'').trim()&&Number(p.ivPct)>0?`${Number(p.ivPct).toFixed(1)}%`:'----'}</strong><small class="preview-iv-source">${p.ivManual?'Broker-entered IV':'Alpaca IV when available'}</small></div><div data-market-key="bid"><span>Indicative bid (USD/share)</span><strong>${marketNumber(p.bid,'USD')}</strong></div><div data-market-key="ask"><span>Indicative ask (USD/share)</span><strong>${marketNumber(p.ask,'USD')}</strong></div></div>
@@ -1927,7 +1979,7 @@ function updateOptionPreviewResults(){
  container.innerHTML=`${intradayResultNotice(result)}<div class="preview-result-summary">${scenarioThetaMarkup(result)}<div><span>${basisLabel}</span><strong>${usd(result.baseCostUsd)}</strong></div><div><span>IV assumed at every ${result.intraday||result.hasExpiryDayTimes?'time':'date'}</span><strong>${result.ivPct.toFixed(1)}%</strong></div></div>
   <div class="preview-matrix-legend"><span class="preview-legend-gain">Positive modeled net return</span><span class="preview-legend-loss">Negative modeled net return</span></div>
   ${sections}
-  <small class="preview-footnote">Valuation anchored to ${esc(result.anchorLabel)} at current spot; that anchor mismatch is reduced toward expiration. Percent = net modeled USD P/L ÷ displayed USD cost basis. Estimated sell fees are deducted. ${result.spread>0?`Assumes half the current indicative ${usd(result.spread)} bid/ask spread is lost on exit.`:'No spread discount: enter a bid and ask to model half-spread exit slippage.'} These are scenario estimates, not statistical expectancy or guaranteed proceeds.</small>`;
+  <small class="preview-footnote">Valuation anchored to ${esc(result.anchorLabel)} at current spot; that anchor mismatch is reduced toward expiration. ${quickViews.get(idea)?.market&&studioMid(idea.preview)?'Return relative to midpoint market value.':'Percent = net modeled USD P/L ÷ displayed USD cost basis.'} Estimated sell fees are deducted. ${result.spread>0?`Assumes half the current indicative ${usd(result.spread)} bid/ask spread is lost on exit.`:'No spread discount: enter a bid and ask to model half-spread exit slippage.'} These are scenario estimates, not statistical expectancy or guaranteed proceeds.</small>`;
 }
 // One-time quote on contract selection for any draft, without opening the analysis panel.
 // Both quote buttons use one per-idea request. Direct refresh never calls the
@@ -2310,12 +2362,44 @@ function positionAnalysisContext(session){
  const live=m.asOf===onOrBeforeSession(today(),state.customClosed||[])&&x.metrics.qty>0&&(timing?timing.session&&!timing.expired:easternCloseMs(x.position.expiry)>Date.now());
  return {m,x,live,basis:live?currentAnalysisBasis(x.position,x.metrics,m.account,m.asOf):null};
 }
+function deskPositions(p){
+ return state.positions.filter(x=>draftContractKey(x)===draftContractKey(p)&&state.accounts.some(a=>a.id===x.accountId)&&calculatePosition(x,state.accounts.find(a=>a.id===x.accountId),asOf()).qty>0);
+}
+function deskHeader(session,ctx,b){
+ const p=ctx.x.position,rows=deskPositions(p);
+ const choose=rows.length>1?`<select aria-label="Analyze holding in portfolio" data-desk-position>${rows.map(x=>`<option value="${esc(x.id)}" ${p.id===x.id?'selected':''}>${esc(state.accounts.find(a=>a.id===x.accountId).name)} · ${usd(calculatePosition(x,state.accounts.find(a=>a.id===x.accountId),asOf()).averageEntryUsd,4)}</option>`).join('')}</select>`:`<strong>${esc(ctx.m.account.name)}</strong>`;
+ return studioStrip({mode:session.view,market:session.market},b,ctx.basis,session.working,choose);
+}
+function saveWorking(session){
+ if(!session?.dirty)return true;
+ const ctx=positionAnalysisContext(session);
+ if(!ctx?.live||!ctx.basis)return false;
+ const live=findPosition(session.positionId);
+ clearTimeout(session.autosave);
+ const event=appendAnalysisRevision(live,session.working,ctx.basis,uid());
+ if(!save()){live.analysisHistory=live.analysisHistory.filter(x=>x.id!==event.id);return false;}
+ session.dirty=false;session.source=event;session.status='Scenario saved to position history.';
+ return true;
+}
 function openPositionAnalysis(id){
  const p=findPosition(id),m=analytics(),key=draftContractKey(p),dialog=$('positionAnalysisDialog');
  if(!dialog)return;
  if(positionAnalysisSession?.controller)positionAnalysisSession.controller.abort();
  const initial=workingAnalysisPreview(p,today(),state.customClosed||[]);
+ // Preserve explicit working targets across later scale-ins with a different draft.
+ const revision=positionAnalysisEvents(p).filter(x=>x.kind==='revision'&&x.preview&&draftContractKey(x.contract)===key).at(-1);
+ if(revision&&initial.source!==revision){
+  const prior=workingAnalysisPreview({...p,analysisHistory:[revision]},today(),state.customClosed||[]);
+  initial.preview.targets=prior.preview.targets;initial.source=revision;
+ }
  const session={positionId:id,accountId:m.account.id,contractKey:key,working:initial.preview,source:initial.source,mode:'current',status:'',busy:false,dirty:false,controller:null,token:0};
+ const drafts=(plannerDrafts[m.account.id]||[]).filter(d=>draftContractKey(d)===key);
+ const draft=drafts.length===1?drafts[0]:null;
+ session.view='held';
+ const q=Number(draft?.qty)>0?Number(draft.qty):1;
+ session.buy={qty:q,price:draft?.price||'',fee:draft?.feeManual?draft.fee:estimateOrderFee(m.account,'BUY',q).toFixed(2)};
+ session.manualFee=!!draft?.feeManual;
+ session.draft=draft;
  const ctx=positionAnalysisContext(session),events=positionAnalysisEvents(p);
  if(!ctx?.live||!ctx.basis)session.mode=events.at(-1)?.id||'none';
  positionAnalysisSession=session;
@@ -2324,7 +2408,7 @@ function openPositionAnalysis(id){
  if(session.mode==='current')void refreshPositionAnalysisQuote();
 }
 function positionAnalysisSelection(session,ctx){
- if(session.mode==='current')return {preview:session.working,basis:ctx.basis,contract:draftContract(ctx.x.position),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true,multiplier:Number(ctx.x.position.multiplier||100),editable:true,event:null};
+ if(session.mode==='current')return {preview:session.working,basis:scenarioBasis(session.view,ctx.basis,session.buy),contract:draftContract(ctx.x.position),asOf:new Date(),closed:state.customClosed||[],includeExpiryDay:true,multiplier:Number(ctx.x.position.multiplier||100),editable:true,event:null};
  const event=positionAnalysisEvents(ctx.x.position).find(e=>e.id===session.mode);
  return event?{preview:event.preview,basis:event.basis,contract:event.contract,asOf:event.capturedAt,includeExpiryDay:true,multiplier:event.multiplier,editable:false,event}:null;
 }
@@ -2339,17 +2423,21 @@ function renderPositionAnalysis(){
  if(!ctx){root.innerHTML='<p class="preview-warning">The position or portfolio changed. Close and reopen Analyze %.</p>';return;}
  const p=ctx.x.position,events=positionAnalysisEvents(p),selection=positionAnalysisSelection(session,ctx);
  $('positionAnalysisTitle').textContent=p.ticker+' '+p.strike+(p.optionType==='Put'?'P':'C')+' · Analyze %';
- const options=[...(ctx.live&&ctx.basis?[['current','Current position · editable']]:[]),...events.map((e,i)=>[e.id,(e.kind==='entry'?'Recorded entry #'+(events.slice(0,i+1).filter(v=>v.kind==='entry').length):'Saved scenario')+' · '+analysisTime(e.capturedAt)])];
+ const options=[...(ctx.live&&ctx.basis?[['current','Working scenario · editable targets']]:[]),...events.map((e,i)=>[e.id,(e.kind==='entry'?'History · original entry #'+(events.slice(0,i+1).filter(v=>v.kind==='entry').length):'History · saved scenario')+' · '+analysisTime(e.capturedAt)])];
  if(!options.some(x=>x[0]===session.mode))options.push([session.mode,'No recorded scenario available']);
  const selector=`<label class="position-analysis-select"><span>ANALYSIS VIEW</span><select name="position-analysis-mode">${options.map(([id,label])=>`<option value="${esc(id)}" ${id===session.mode?'selected':''}>${esc(label)}</option>`).join('')}</select></label>`;
  if(!selection){root.innerHTML=selector+'<div class="preview-prompt">No original analysis snapshot was recorded for this position. Earlier quotes, IV and targets cannot be reconstructed. An eligible open position can be analyzed using a new scenario.</div>';return;}
  const {preview:v,basis:b,contract,editable,event}=selection;
  const timing=intradayTiming(contract,selection.asOf,selection.closed||[]);
  const identity=`<div class="studio-contract-identity"><span class="studio-contract-ticker">${esc(contract?.ticker||p.ticker)}</span><span class="studio-contract-expiry">${esc(contract?.expiry||p.expiry)}</span><strong class="studio-contract-strike">${esc(contract?.strike??p.strike)}${(contract?.optionType||p.optionType)==='Put'?'P':'C'}</strong></div><div class="studio-account-identity"><span>ACCOUNT</span><strong>${esc(ctx.m.account.name)}</strong></div>`;
- const basisText=b?`${esc(b.qty)} contract(s) · avg entry ${usd(b.price)} (${cad(b.price*ctx.m.account.fx)})/share · entry cost incl. buy fees ${usd(Number(b.qty)*Number(b.price)*Number(selection.multiplier||100)+Number(b.fee))}`:'Entry basis unavailable';
- const statusText=editable?'Remaining contracts only; percentages use actual weighted entry cost and allocated buy commissions. Closed contracts and realized P/L are excluded from this matrix.':'Frozen scenario from '+analysisTime(event.capturedAt)+'. The original input values are read-only. This models the recorded fill / saved basis, not the later trade outcome.';
+ const basisText=editable?'':b?`${esc(b.qty)} contract(s) · avg entry ${usd(b.price)} (${cad(b.price*ctx.m.account.fx)})/share · entry cost incl. buy fees ${usd(Number(b.qty)*Number(b.price)*Number(selection.multiplier||100)+Number(b.fee))}`:'Entry basis unavailable';
+ const statusText=editable&&session.view!=='held'?'Hypothetical purchase. Only targets and market assumptions are saved with your current holding.':editable?'Remaining contracts only; percentages use actual weighted entry cost and allocated buy commissions. Closed contracts and realized P/L are excluded from this matrix.':'Frozen scenario from '+analysisTime(event.capturedAt)+'. The original input values are read-only. This models the recorded fill / saved basis, not the later trade outcome.';
  const provenance=editable?(session.source?`Targets loaded from ${session.source.kind==='entry'?'recorded entry':'saved scenario'} · ${analysisTime(session.source.capturedAt)}.`:'No original Analyze % data was saved; start a new scenario. No historical values inferred.'):`Recorded in ledger ${analysisTime(event.recordedAt)}. ${event.kind==='entry'?'Draft assumptions captured when Record was clicked; confirmed execution is stored separately.':''}`;
- const header=selector+identity+(timing?'<span class="preview-0dte-tag">0DTE · Intraday estimates</span>':'')+`<p class="preview-explainer"><strong>${esc(basisText)}</strong><br>${esc(statusText)}<br>${esc(provenance)}</p>`;
+ const copySources=editable?deskPositions(p).filter(x=>x.id!==p.id&&workingAnalysisPreview(x,today()).preview.targets.some(t=>t.price)):[];
+ const tools=editable?`<div class="desk-head">${session.draft?.preview?.targets?.some(t=>t.price)?'<button type="button" data-pa-action="draft-targets">Use calculator targets</button>':''}${copySources.map(x=>`<button type="button" data-pa-action="copy-targets" data-source="${esc(x.id)}">Copy targets from ${esc(state.accounts.find(a=>a.id===x.accountId).name)}</button>`).join('')}</div>`:
+ (ctx.live&&ctx.basis&&v?.targets?.some(t=>t.price)?'<button type="button" class="btn btn-outline" data-pa-action="load-targets">Load targets into current holdings</button>':'');
+ const buyFields=editable&&session.view!=='held'?`<div class="desk-head">${[['qty','Purchase qty'],['price','Premium USD'],['fee','Buy fees USD']].map(([k,label])=>`<label>${label}<input data-desk-buy="${k}" type="number" min="${k==='fee'?0:k==='qty'?1:0.0001}" step="${k==='qty'?1:'any'}" value="${esc(session.buy[k])}"></label>`).join('')}<small>What-if only · no trade recorded</small></div>`:'';
+ const header=(editable?`<div data-position-strip>${deskHeader(session,ctx,b)}</div>`:'')+selector+identity+tools+buyFields+(timing?'<span class="preview-0dte-tag">0DTE · Intraday estimates</span>':'')+`<p class="preview-explainer"><strong>${esc(basisText)}</strong><br>${esc(statusText)}<br>${esc(provenance)}</p>`;
  if(!v){root.innerHTML=header+'<div class="preview-prompt">No scenario inputs were captured for this entry.</div>';return;}
  const dates=Array.isArray(v.dates)?v.dates:[],targets=Array.isArray(v.targets)?v.targets:[];
  const disable=editable?'':'disabled';
@@ -2374,19 +2462,31 @@ function renderPositionAnalysis(){
   <div class="preview-output-title"><span class="preview-step-number">04</span><div><strong>Scenario return matrix</strong><small>Price × ${timing?'time':'date / time'} · net projected percentage after fees</small></div><span class="preview-output-tag">MODEL, NOT FORECAST</span></div>
   <div id="positionAnalysisResults" aria-live="polite"></div>
   <p class="preview-caution">Same European-style model as Quick Size Check; fixed assumed IV, rates and dividends. Quotes are indicative, not guaranteed fills. The current view never treats old entry premium as today's market value.</p>
-  ${editable?`<div class="modal-actions position-analysis-footer"><small id="positionAnalysisSaveHint">${session.dirty?'Unsaved scenario edits.':'Save to retain the current targets and assumptions.'}</small><button type="button" class="btn btn-primary" data-pa-action="save">Save scenario</button></div>`:''}`;
+  ${editable?`<div class="modal-actions position-analysis-footer"><small id="positionAnalysisSaveHint">${session.dirty?'Unsaved scenario edits.':'Target edits save automatically to this position.'}</small><button type="button" class="btn btn-primary" data-pa-action="save">Save now</button></div>`:''}`;
  updatePositionAnalysisResults();
 }
 function updatePositionAnalysisResults(){
  const session=positionAnalysisSession,container=$('positionAnalysisResults');if(!session||!container)return;
  const ctx=positionAnalysisContext(session),selection=ctx&&positionAnalysisSelection(session,ctx);if(!selection)return;
  rememberExpirySection(container);
+ if(selection.editable){
+  const strip=$('positionAnalysisBody').querySelector('[data-position-strip]');
+  if(strip)strip.innerHTML=deskHeader(session,ctx,selection.basis);
+  if(!selection.basis){container.innerHTML='<p>Enter a positive whole quantity, premium and nonnegative fees.</p>';return;}
+ }
  const result=modelPositionAnalysis(selection);
+ if(selection.editable)compareMarket(result,selection.basis,selection.preview,session);
  if(!result.valid){container.innerHTML=`<div class="preview-prompt">${esc(result.reason)}</div>`;return;}
  const sections=scenarioSectionsMarkup(result,selection.contract,{key:JSON.stringify(['position',session.accountId,session.positionId,session.mode,selection.contract.expiry]),name:'pa-expiry-day-times',editable:selection.editable});
- container.innerHTML=`${intradayResultNotice(result)}<div class="preview-result-summary">${scenarioThetaMarkup(result,true)}<div><span>Actual analyzed acquisition cost</span><strong>${usd(result.baseCostUsd)}</strong></div><div><span>IV assumed at every ${result.intraday||result.hasExpiryDayTimes?'time':'date'}</span><strong>${result.ivPct.toFixed(1)}%</strong></div></div>${sections}<small class="preview-footnote">Valuation anchored to ${esc(result.anchorLabel)}. Return = modeled net USD P/L divided by this view's actual acquisition cost, including buy fees. Estimated sell fees and half the indicative spread (when available) are deducted. ${result.intraday?'Times after the model cutoff are unavailable.':'Past/after-expiry dates are unavailable; use Next sessions in the current view.'}</small>`;
+ container.innerHTML=`${intradayResultNotice(result)}<div class="preview-result-summary">${scenarioThetaMarkup(result,true)}<div><span>Scenario cost incl. fees</span><strong>${usd(result.baseCostUsd)}</strong></div><div><span>IV assumed at every ${result.intraday||result.hasExpiryDayTimes?'time':'date'}</span><strong>${result.ivPct.toFixed(1)}%</strong></div></div>${sections}<small class="preview-footnote">Valuation anchored to ${esc(result.anchorLabel)}. ${selection.editable&&session.market&&studioMid(selection.preview)?'Return relative to midpoint market value.':'Return relative to scenario cost including buy fees.'} Estimated sell fees and half the indicative spread (when available) are deducted. ${result.intraday?'Times after the model cutoff are unavailable.':'Past/after-expiry dates are unavailable; use Next sessions in the current view.'}</small>`;
 }
 function markPositionAnalysisDirty(session){
+ clearTimeout(session.autosave);
+ session.autosave=setTimeout(()=>{
+  if(session!==positionAnalysisSession||!session.dirty)return;
+  const ok=saveWorking(session),hint=$('positionAnalysisSaveHint');
+  if(hint)hint.textContent=ok?'Saved to this position.':'Could not save changes.';
+ },1800);
  session.dirty=true;const hint=$('positionAnalysisSaveHint');if(hint)hint.textContent='Unsaved scenario edits.';
 }
 async function refreshPositionAnalysisQuote(){
@@ -2409,7 +2509,7 @@ async function refreshPositionAnalysisQuote(){
   v.bid=valid?String(bid):'';v.ask=valid?String(ask):'';
   v.quoteAt=typeof data.quoteAt==='string'&&Number.isFinite(Date.parse(data.quoteAt))?data.quoteAt:'';
   v.quoteSource=data.provider||'Alpaca indicative';session.status=[!v.spot?'Underlying unavailable; enter manually.':'',!v.ivPct?'IV unavailable; enter broker IV.':'',!valid?'No valid option midpoint; theoretical model only.':'Indicative bid/ask loaded.',v.ivManual?'Using saved/manual IV.':''].filter(Boolean).join(' ');
-  if(valid)positionQuotes.set(symbol,{mid:(bid+ask)/2,at:v.quoteAt||null});
+  if(valid)positionQuotes.set(symbol,{refreshedAt:Date.now(),mid:(bid+ask)/2,at:v.quoteAt||null});
   updatePositionQuoteCells();
  }catch(err){
   if(positionAnalysisSession===session&&session.token===token)session.status='Quote unavailable. '+(controller.signal.aborted?'Request timed out.':String(err.message||'Refresh failed').slice(0,180))+' Enter current assumptions manually.';
@@ -2417,6 +2517,16 @@ async function refreshPositionAnalysisQuote(){
 }
 function positionAnalysisInput(e){
  const session=positionAnalysisSession;if(!session||session.mode!=='current')return;
+ if(e.target.dataset.deskBuy){
+  const key=e.target.dataset.deskBuy;
+  session.buy[key]=e.target.value;
+  if(key==='fee')session.manualFee=true;
+  if(key==='qty'&&!session.manualFee){
+   session.buy.fee=estimateOrderFee(account(),'BUY',Number(session.buy.qty)).toFixed(2);
+   $('positionAnalysisBody').querySelector('[data-desk-buy="fee"]').value=session.buy.fee;
+  }
+  updatePositionAnalysisResults();return;
+ }
  const name=e.target.name,v=session.working,index=Number(e.target.dataset.index);
  if(['pa-spot','pa-ivPct','pa-bid','pa-ask'].includes(name)){
   const key=name.slice(3);v[key]=e.target.value;if(key==='ivPct')v.ivManual=Number(v.ivPct)>0;
@@ -2425,12 +2535,23 @@ function positionAnalysisInput(e){
   if(session.busy){session.token++;session.controller?.abort();session.controller=null;session.busy=false;}
   const status=$('positionAnalysisBody').querySelector('[data-pa-status]');if(status)status.textContent=session.status;
   const refresh=$('positionAnalysisBody').querySelector('[data-pa-action="refresh"]');if(refresh){refresh.disabled=false;refresh.textContent='Refresh quote';}
- }else if(name==='pa-target'&&v.targets[index])v.targets[index].price=e.target.value;
+ }else if(name==='pa-target'&&v.targets[index]){
+  if(String(v.targets[index].price)===e.target.value)return;
+  v.targets[index].price=e.target.value;
+ }
  else return;
  markPositionAnalysisDirty(session);updatePositionAnalysisResults();
 }
 function positionAnalysisAction(action,element){
  const session=positionAnalysisSession,ctx=session&&positionAnalysisContext(session);
+ if(['load-targets','draft-targets','copy-targets'].includes(action)&&ctx?.live&&ctx.basis){
+  const other=deskPositions(ctx.x.position).find(x=>x.id===element.dataset.source);
+  const src=action==='load-targets'?positionAnalysisSelection(session,ctx)?.preview:action==='draft-targets'?session.draft?.preview:other&&workingAnalysisPreview(other,today()).preview;
+  if(!src?.targets?.length)return;
+  if(JSON.stringify(session.working.targets)===JSON.stringify(src.targets)){session.mode='current';session.view='held';renderPositionAnalysis();return;}
+  session.working.targets=structuredClone(src.targets);session.mode='current';session.view='held';
+  markPositionAnalysisDirty(session);renderPositionAnalysis();return;
+ }
  if(!session||session.mode!=='current'||!ctx?.live||!ctx.basis)return;
  const v=session.working,p=ctx.x.position,index=Number(element.dataset.index);
  if(action==='refresh'){void refreshPositionAnalysisQuote();return;}
@@ -2446,18 +2567,35 @@ function positionAnalysisAction(action,element){
   v.dates.push(next.date);v.dates.sort();
  }else if(action==='remove-date'&&v.dates.length>1&&v.dates[index])v.dates.splice(index,1);
  else if(action==='save'){
-  const live=findPosition(session.positionId),event=appendAnalysisRevision(live,v,ctx.basis,uid());
-  if(!save()){live.analysisHistory=live.analysisHistory.filter(x=>x.id!==event.id);session.status='Could not save. Original scenario history remains unchanged.';renderPositionAnalysis();return;}
-  session.dirty=false;session.source=event;session.status='Scenario saved to position history.';renderPositionAnalysis();return;
+  if(!saveWorking(session))session.status='Cannot save scenario.';
+  renderPositionAnalysis();return;
  }else return;
  markPositionAnalysisDirty(session);renderPositionAnalysis();
 }
 function initPositionAnalysis(){
  const dialog=$('positionAnalysisDialog'),root=$('positionAnalysisBody');if(!dialog||!root)return;
+ for(const host of [root,$('optionPreview')])host?.addEventListener('click',e=>{
+  const button=e.target.closest('[data-desk-mode],[data-desk-toggle],[data-desk-open]');
+  if(!button)return;
+  const session=positionAnalysisSession,idea=currentPreviewIdea(),view=host===root?session:quickViews.get(idea);
+  if(!view)return;
+  if(button.dataset.deskOpen){openPositionAnalysis(button.dataset.deskOpen);return;}
+  if(button.dataset.deskMode)view[host===root?'view':'mode']=button.dataset.deskMode;
+  else view.market=!view.market;
+  if(host===root)renderPositionAnalysis();else updateOptionPreviewResults();
+ });
  root.addEventListener('input',positionAnalysisInput);
  root.addEventListener('change',e=>{
   const session=positionAnalysisSession;if(!session)return;
+  if(e.target.hasAttribute('data-desk-position')){
+   const ctx=positionAnalysisContext(session),next=ctx&&deskPositions(ctx.x.position).find(x=>x.id===e.target.value);
+   if(!next||!saveWorking(session)){renderPositionAnalysis();return;}
+   $('accountSelect').value=next.accountId;
+   $('accountSelect').dispatchEvent(new Event('change'));
+   openPositionAnalysis(next.id);return;
+  }
   if(e.target.name==='position-analysis-mode'){
+   session.view='held';
    session.mode=e.target.value;renderPositionAnalysis();
    if(session.mode==='current'&&!session.working.spot&&!session.busy)void refreshPositionAnalysisQuote();
   }else if(e.target.name==='pa-target'&&session.mode==='current'){
@@ -2481,9 +2619,10 @@ function initPositionAnalysis(){
  });
  dialog.addEventListener('click',e=>{
   const el=e.target.closest('[data-pa-action]');if(!el)return;
-  if(el.dataset.paAction==='close'){dialog.close();return;}
+  if(el.dataset.paAction==='close'){if(saveWorking(positionAnalysisSession))dialog.close();else showToast('Could not save scenario');return;}
   try{positionAnalysisAction(el.dataset.paAction,el);}catch(err){showToast(err.message);const status=root.querySelector('[data-pa-status]');if(status)status.textContent=err.message;}
  });
+ dialog.addEventListener('cancel',e=>{if(!saveWorking(positionAnalysisSession))e.preventDefault();});
  dialog.addEventListener('close',()=>{rememberExpirySection(root);const session=positionAnalysisSession;positionAnalysisSession=null;session?.controller?.abort();root.innerHTML='';});
 }
 
@@ -2785,6 +2924,11 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'view-position':openPositionDetail(id);break;
  case 'add-fill':addFill(id);break;
  case 'merge-positions':mergePositions(id);break;
+ case 'refresh-portfolio':{
+  const m=analytics();
+  for(const {position,metrics} of m.positions)enqueuePositionQuote(currentPositionQuoteSymbol(position,metrics,m),true);
+  updatePositionQuoteCells();pumpPositionQuotes();break;
+ }
  case 'refresh-position-quote':void refreshPositionQuote(id);break;
  case 'close-recorded-idea':$('editorDialog').close();dropPlannerIdea(el.dataset.planId);break;
  case 'manual-pnl':manualPnl();break;
@@ -2864,6 +3008,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   if(!idea)break;
   const m=analytics();
   const heldQty=openContractMatches(idea,m.positions,m.account.id).reduce((sum,match)=>sum+match.metrics.qty,0);
+  quickViews.set(idea,{mode:heldQty&&!(Number(idea.qty)>0&&Number(idea.price)>0)?'held':'buy'});
   if(analysisInputIssues(idea,heldQty).length){
    analysisValidationIdea=idea;
    selectedPreviewId=null;expandedPlanId=idea.id;chainFetchToken++;

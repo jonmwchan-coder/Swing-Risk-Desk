@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.69.0 — Analyze % and portfolio refresh
+
+Unified the Analyze % basis controls, remaining entry summary, scenario history and portfolio target copying. Added manual portfolio quote refresh with stale marks. Updated app.js, styles.css, index.html, sw.js and package.json. The available Node subset passed 122 tests including tests/desk-scenarios.test.mjs. Synthetic position checks covered two portfolios, saved scenarios and failed refresh. Full browser validation remains outstanding.
+
 ## v3.68.0 — backend legacy planner RPC retirement (2026-12-20)
 
 - Retired full-board `save_desk_planner_board` writes; original signature returns HTTP 410 with a negative error-body sentinel and never changes the board. Older tabs can keep sending rejected requests until reload; local drafts are not acknowledged as saved.
