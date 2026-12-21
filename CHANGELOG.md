@@ -1,8 +1,8 @@
 # Swing Risk Desk — production release history
 
-## v3.69.1 — candidate (unreleased)
+## v3.69.1 — Quick Size Check interaction stability
 
-Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes.
+Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes. Browser regression updated for the v3.69.0 scenario-basis selector. Release verification tracked in PR #90.
 
 ## v3.69.0 — Analyze % and portfolio refresh
 
