@@ -1398,3 +1398,33 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
  [data-position-strip],[data-desk-strip]{position:static}
 }
 
+
+/* Phantom exposure is intentionally separate from the spendable risk donut. */
+#view-dashboard .metric-grid[hidden],.exposure-panel[hidden],#heroExposurePct[hidden],#heroExposureLabel[hidden],#compactExposurePct[hidden]{display:none!important}
+.ring-inner.has-exposure{background:var(--exposure-ring,#35515b);border:0;padding:8px;box-sizing:border-box}
+.ring-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;border-radius:50%;background:#122a33}
+.ring-inner.has-exposure #usedPct{font-size:clamp(20px,2.5vw,34px);line-height:1}
+.ring-inner #heroExposurePct{color:#efa2a8;font-size:clamp(14px,1.6vw,21px);line-height:1}
+.ring-inner #heroExposureLabel{font-size:7px;letter-spacing:.04em;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compact-risk-ring .compact-ring-center{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;width:34px;height:34px;background:#112935}
+.compact-risk-ring.has-exposure .compact-ring-center{box-shadow:inset 0 0 0 2px #112935;background:var(--exposure-ring,#35515b);position:relative;isolation:isolate}
+.compact-risk-ring.has-exposure .compact-ring-center:before{content:"";position:absolute;inset:4px;background:#112935;border-radius:50%;z-index:-1}
+.compact-risk-ring .compact-ring-center span{display:block;width:auto;height:auto;background:none;line-height:1.05;border-radius:0}
+.compact-risk-ring #compactExposurePct{font-size:9px;color:#efa2a8}
+#dashboardRefresh,#compactDashboardRefresh{display:inline-flex;vertical-align:middle}
+#dashboardRefresh .impact-refresh,#compactDashboardRefresh .impact-refresh{padding:2px;margin:0 2px;min-height:0}
+#compactDashboardRefresh .impact-refresh svg{width:12px;height:12px}
+.exposure-panel{margin:12px 0;padding:12px 15px}
+.exposure-panel summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);font-weight:750;list-style:none}
+.exposure-panel summary:before{content:'›';color:#a7c0c6;font-size:18px}
+.exposure-panel[open] summary:before{transform:rotate(90deg)}
+#exposureSummary{margin-left:auto;color:#efa2a8;font-size:12px;font-weight:650;text-align:right}
+.exposure-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 0;color:#a7c0c6;font-size:12px}
+.exposure-row{display:grid;grid-template-columns:10px minmax(0,1fr) minmax(0,max-content) 65px;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 9px;margin:4px 0;background:#142832;color:var(--text);border:1px solid #29404b;border-radius:8px;font-size:12px;cursor:pointer}
+.exposure-row[aria-pressed=true]{border-color:#75dec0;background:#1a3943}
+.exposure-row i{width:10px;height:10px;border-radius:50%}
+.exposure-name{display:grid;min-width:0;overflow-wrap:anywhere}
+.exposure-name small,.exposure-note{font-size:10px;color:#9cb2bc}
+.exposure-row>strong:last-child{text-align:right}
+.exposure-note{display:block;margin-top:8px}
+@media(max-width:690px){.ring-inner.has-exposure{padding:4px}.ring-inner #heroExposureLabel{font-size:6px}.compact-risk-ring .compact-ring-center{width:24px;height:24px}.compact-risk-ring.has-exposure .compact-ring-center:before{inset:2px}.compact-risk-ring #compactExposurePct{font-size:7px}.compact-risk-ring.has-exposure #compactUsed{font-size:8px}.exposure-row{grid-template-columns:8px minmax(0,1fr) minmax(0,max-content) 45px;font-size:11px;gap:5px;padding:7px 5px}.exposure-panel{padding:10px}}

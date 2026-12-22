@@ -389,6 +389,29 @@ try{
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px'],
   ['1','rgb(20, 117, 71)','rgb(255, 255, 255)','20px']
  ]);
+ // Swing exposure uses all open positions, never changes spendable risk, and filters locally.
+ await until('document.querySelector("#heroExposurePct").textContent.startsWith("0%")');
+ assert.equal(await evaluate('document.querySelector("#dashboardMetricGrid").hidden'),true);
+ assert.equal(await evaluate('document.querySelector("#openExposurePanel").hidden'),false);
+ const baselineRisk=await evaluate('document.querySelector("#availableBig").textContent');
+ await evaluate(`(()=>{const original=window.fetch.bind(window);window.exposureRequests=0;window.fetch=(url,...args)=>{
+  if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&new URL(url,location.href).searchParams.get('symbol')==='QQQ261218C00500000'){
+   window.exposureRequests++;return Promise.resolve(Response.json({symbol:'QQQ261218C00500000',optionBidUsd:0.3,optionAskUsd:0.5,quoteAt:'2026-12-12T17:00:00Z'}));
+  }
+  return original(url,...args);
+ };window.restoreExposureFetch=()=>window.fetch=original;document.querySelector('#dashboardRefresh button').click();return true})()`);
+ await until('parseFloat(document.querySelector("#heroExposurePct").textContent)>0');
+ assert.equal(await evaluate('window.exposureRequests'),1);
+ assert.equal(await evaluate('document.querySelector("#availableBig").textContent'),baselineRisk);
+ assert.equal(await evaluate('document.querySelector("#heroExposurePct").textContent'),await evaluate('document.querySelector("#compactExposurePct").textContent'));
+ await evaluate('document.querySelector("#exposureRows [data-id=partial-swing]").click();true');
+ assert.match(await evaluate('document.querySelector("#heroExposureLabel").textContent'),/QQQ LOSS/);
+ assert.equal(await evaluate('document.querySelector("#exposureRows [data-id=partial-swing]").getAttribute("aria-pressed")'),'true');
+ await evaluate('document.querySelector("#exposureRows [data-action=filter-exposure]:not([data-id])").click();document.querySelector("#openExposurePanel summary").click();true');
+ assert.equal(await evaluate('document.querySelector("#openExposurePanel").open'),false);
+ await evaluate('document.querySelector("#openExposurePanel summary").click();window.restoreExposureFetch();document.querySelector("#compactDashboardRefresh button").click();true');
+ await until('document.querySelector("#heroExposurePct").textContent.startsWith("0%")');
+ assert.equal(await evaluate('document.querySelector("#availableBig").textContent'),baselineRisk);
  await evaluate(`(()=>{
   document.querySelector('#quickPlanner .draft-toggle').click();
   const card=document.querySelector('#quickPlanner .is-expanded');

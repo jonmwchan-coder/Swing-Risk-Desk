@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.70.0 — isolated open exposure diagnostic
+
+The swing dashboard derives per-position P/L from the same in-memory indicative midpoint and fee-inclusive remaining cost basis used in Positions, converts at portfolio FX, and divides gross losing positions by the existing CAD rolling ceiling. Winners appear in the legend but do not offset gross losses; net P/L is displayed separately. Above 100%, segments share a full ring proportionately and numeric percentages retain actual values. Stable ID-derived colors; individual selection is portfolio-local and never changes the sticky aggregate. Missing marks make the aggregate unknown; marks older than 15 minutes or failed refreshes are flagged. The details preference is local UI state. Both dashboard refresh icons reuse the existing bounded, symbol-deduplicated quote queue; no polling, ledger writes or DB dependencies added. Intraday cards and risk rules unchanged.
+
 ## v3.69.1 — planner interaction guard
 
 A primary pointer press on the idea toggle temporarily defers full planner DOM replacement. Click, pointer cancellation, blur or release timeout flushes the latest model. Portfolio switching clears the guard. No changes to the persisted board or synchronization protocol.
