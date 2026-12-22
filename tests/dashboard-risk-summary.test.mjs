@@ -11,9 +11,10 @@ test('CAD headline displays available risk of full rolling ceiling, including ze
  assert.match(availableRiskMarkup({availableCad:-25,budgetCad:600}),/CAD -\$25\.00<\/span>.*of CAD \$600\.00/);
  assert.match(availableRiskMarkup({availableCad:0,budgetCad:0}),/CAD \$0\.00<\/span>.*of CAD \$0\.00/);
 });
-test('summary cards appear once and in requested order, with no obsolete DOM updates',()=>{
- const grid=html.slice(html.indexOf('<div class="metric-grid">'),html.indexOf('<div class="equity-tracker"'));
+test('legacy intraday summary cards appear once and remain available for intraday; swing hides them',()=>{
+ const grid=html.slice(html.indexOf('<div class="metric-grid" id="dashboardMetricGrid">'),html.indexOf('<div class="equity-tracker"'));
  assert.deepEqual([...grid.matchAll(/<strong id="([^"]+)"/g)].map(x=>x[1]),['costMetric','reservedMetric','lossMetric']);
+ assert.match(source,/\$\('dashboardMetricGrid'\)\.hidden=enabled/);
  assert.doesNotMatch(source,/\$\('capMetric'\)|\$\('capHint'\)/);
  assert.match(source,/\$\('costMetric'\)\.innerHTML=dualPositionMoney\(m\.positions\.reduce\(\(sum,x\)=>sum\+x\.metrics\.remainingCostUsd,0\),m\.fullPremiumCad\)/);
 });

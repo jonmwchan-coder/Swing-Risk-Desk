@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="Swing Risk Desk">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3-69-1">
-  <title>v3.69.1 | Swing Risk Desk</title>
+  <link rel="stylesheet" href="./styles.css?v=3-70-0">
+  <title>v3.70.0 | Swing Risk Desk</title>
 </head>
 <body>
 <div class="app-shell" id="app">
@@ -45,8 +45,8 @@
   <main>
     <section id="view-dashboard" class="view">
       <div class="compact-risk-anchor"><div id="compactRisk" class="compact-risk" aria-label="Risk summary" aria-hidden="true">
-        <div id="compactRiskRing" class="compact-risk-ring" role="img" aria-label="Capacity used: 0%"><span id="compactUsed">0%</span></div>
-        <div class="compact-risk-available"><span class="compact-risk-label">Available risk</span><div id="compactAvailable" class="compact-risk-number"></div><span id="compactRiskStatus" class="compact-risk-status" hidden></span></div>
+        <div id="compactRiskRing" class="compact-risk-ring" role="img" aria-label="Capacity used: 0%"><div id="compactRingCenter" class="compact-ring-center"><span id="compactUsed">0%</span><span id="compactExposurePct" hidden>—</span></div></div>
+        <div class="compact-risk-available"><span class="compact-risk-label">Available risk <span id="compactDashboardRefresh"></span></span><div id="compactAvailable" class="compact-risk-number"></div><span id="compactRiskStatus" class="compact-risk-status" hidden></span></div>
         <div class="compact-risk-loss"><span class="compact-risk-label">Realized losses</span><strong id="compactLoss"></strong></div>
         <div><span class="compact-risk-label">Reserved risk</span><strong id="compactReserved"></strong></div>
         <details id="compactPortfolioPicker" class="compact-portfolio-picker"><summary class="compact-portfolio-trigger" id="compactPortfolioTrigger"></summary><div id="compactPortfolioOptions" aria-label="Portfolios"></div></details>
@@ -54,7 +54,7 @@
       <div id="intradayGoalTop" hidden></div>
       <div id="riskHero" class="hero panel">
         <div class="hero-copy">
-          <div class="overline">AVAILABLE FOR NEW RISK <span id="heroBadge" class="pill pill-good">WITHIN PLAN</span></div>
+          <div class="overline">AVAILABLE FOR NEW RISK <span id="dashboardRefresh"></span> <span id="heroBadge" class="pill pill-good">WITHIN PLAN</span></div>
           <div class="hero-number" id="availableBig"><span class="hero-available-cad">CAD $600.00</span> <span class="hero-ceiling-cad">of CAD $600.00</span></div>
           <p class="hero-sub" id="heroSubtitle">Available after open risk and rolling realized losses.</p>
            <p class="hero-sub intraday-hero-rules" id="intradayHeroRules" aria-live="polite" hidden></p>
@@ -62,12 +62,13 @@
           <div class="track-legend"><span><i class="legend-dot dot-open"></i> Open reserve</span><span><i class="legend-dot dot-loss"></i> Realized losses</span><span><i class="legend-dot dot-free"></i> Available</span></div>
         </div>
         <div class="hero-ring-area">
-          <div id="riskRing" class="risk-ring"><div class="ring-inner"><span>CAPACITY USED</span><strong id="usedPct">0%</strong></div></div>
+          <div id="riskRing" class="risk-ring"><div class="ring-inner" id="heroRingInner"><div class="ring-center"><span>CAPACITY USED</span><strong id="usedPct">0%</strong><strong id="heroExposurePct" hidden>—</strong><span id="heroExposureLabel" hidden>OPEN LOSSES</span></div></div></div>
           <div class="ring-meta"><span id="windowLabel">5 trading sessions</span><small id="rangeLabel">Choose a session</small></div>
         </div>
       </div>
 
-      <div class="metric-grid">
+      <details id="openExposurePanel" class="panel exposure-panel" open hidden><summary><span>Open position exposure</span><span id="exposureSummary"></span></summary><div id="exposureRows"></div></details>
+      <div class="metric-grid" id="dashboardMetricGrid">
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol blue">&#9679;</span> OPEN COST BASIS</div><strong id="costMetric">$0.00</strong><small id="costHint">Acquisition cost of remaining contracts, including buy fees</small></article>
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol green">&#9679;</span> OPEN RISK RESERVED</div><strong id="reservedMetric">$0.00</strong><small id="reservedHint">No open positions</small></article>
         <article class="metric-card"><div class="metric-title"><span class="metric-symbol red">&#9679;</span> <span id="lossMetricTitle">ROLLING NET LOSSES</span></div><strong id="lossMetric">$0.00</strong><small id="lossHint">Profitable partials can offset losing exits only within the same position/attempt</small></article>
@@ -236,7 +237,7 @@
     </section>
   </main>
   </div>
-  <footer><span>SWING RISK DESK / v3.69.1</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
+  <footer><span>SWING RISK DESK / v3.70.0</span><span>Process over P&amp;L. USD/CAD display at portfolio FX; risk accounting in CAD.</span></footer>
 </div>
 <dialog id="editorDialog" class="editor-dialog"><div class="dialog-content"><div class="dialog-header"><div><div class="overline" id="dialogEyebrow">POSITION</div><h2 id="dialogTitle">New position</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close dialog">&#10005;</button></div><div id="dialogBody"></div></div></dialog>
 <dialog id="ideaDeleteDialog" class="editor-dialog idea-delete-dialog" aria-labelledby="ideaDeleteTitle" aria-describedby="ideaDeleteMessage">
@@ -248,6 +249,6 @@
 <input id="ibkrFile" type="file" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="linkedReceiptBanner" class="linked-receipt-banner" role="status" aria-live="polite" aria-atomic="true"></div>
-<script type="module" src="./app.js?v=3-69-1"></script>
+<script type="module" src="./app.js?v=3-70-0"></script>
 </body>
 </html>

@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.70.0 — dashboard exposure (approved for production after checks)
+
+Baseline v3.69.1 main a04b5294fa3b57114c64c2ee7977f3d129c795c9, production dpl_8MC4Cs5NLsB8GHPfQcq54fuXXfM7 READY (rollback). Approved Dec 22. Swing dashboard inner loss ring, position filter/legend, collapsed state, compact sticky aggregate and shared refresh icons. No risk, ledger, DB or sync protocol changes. Local 428/428 Node tests passed. Require strict integration and actual Chromium CI before merge; PR and Vercel track release verification.
+
 ## v3.69.1 — Quick Size Check toggle race (approved for production after checks)
 
 Production baseline v3.69.0 / 865c8f8 / dpl_81dzKy55PYdCjkEvUeYtU2Lo7RAe. After recording an SPCX add the idea toggle intermittently ignored clicks. Full planner redraws can detach a pressed button. Defer redraws during the primary +/- pointer gesture, flush on click or cancellation, and reject stale IDs. No risk, ledger, RPC or storage schema changes. Production authorization received December 21, 2026. Require Node and actual desktop/mobile Chromium checks before merging PR #90; its checks and production commit record release verification. The browser regression now explicitly covers all three v3.69.0 scenario bases; no scenario math changes.

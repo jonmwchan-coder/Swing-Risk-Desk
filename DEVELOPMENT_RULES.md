@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## v3.70.0 — phantom loss exposure
+
+Never add indicative unrealized losses to used capacity, alter reserved risk, or allow gains to offset gross loss monitoring. Keep sticky exposure unfiltered, selected-account only, and historical views without live marks. Missing marks must not be reported as zero. Reuse existing quote queue, no extra polling or synced UI preferences.
+
 ## Quick Size Check click stability
 
 A planner redraw during a pointer gesture must not destroy the pressed expand/collapse button. Apply the latest model when the native click completes, cancel safely, and never convert a presentation action into a ledger edit.

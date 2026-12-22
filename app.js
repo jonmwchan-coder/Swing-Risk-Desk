@@ -1,3 +1,4 @@
+import {summarizeOpenExposure,exposureGradient} from './lib/open-exposure.mjs';
 import {quickPremiumModel,impliedQuickUnderlying} from './lib/quick-premium.mjs';
 import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
@@ -75,6 +76,8 @@ let asOfOverride=null;
 let toastTimer=null;
 let plannerPrefill=null;
 const positionQuotes=new Map();
+const exposureSelection=new Map();
+const EXPOSURE_EXPANDED_KEY='swing-risk-desk:exposure-expanded:v1';
 const positionQuoteQueue=[];
 let positionQuoteActive=0;
 let selectedPreviewId=null;
@@ -794,6 +797,7 @@ function renderOverview(m,actual=m){
   $('compactUsed').style.color=ringColor;
   $('compactRiskRing').style.background=$('riskRing').style.background;
   $('compactRiskRing').setAttribute('aria-label','Capacity used: '+$('usedPct').textContent);
+  renderDashboardExposure(actual,m);
   $('compactRisk').dataset.tone=locked?'locked':isOver?'over':used>=60||m.availableCad<25?'warning':'good';
   const miniStatus=locked?'Locked out · not spendable':upcoming?(isOver?'Over budget · ':'')+'Preview '+fmtDate(m.asOf)+' · not spendable':asOfOverride?'Selected '+fmtDate(m.asOf)+(isOver?' · over budget':''):isOver?'Over budget':m.availableCad<=0?'No new risk':intra&&!isSession(m.asOf,state.customClosed)?'Market closed':'';
   $('compactRiskStatus').textContent=miniStatus;
@@ -857,6 +861,7 @@ function positionMarketMarkup(p,z,m){
 function updatePositionQuoteCells(){
  const m=analytics(),byId=new Map(m.positions.map(x=>[x.position.id,x]));
  renderPositionsUnrealized(m);
+ renderDashboardExposure(m,m);
  for(const card of document.querySelectorAll('.position-card[data-position]')){
   const x=byId.get(card.dataset.position),cell=card.querySelector('.pos-market-value');
   if(x&&cell)cell.innerHTML=positionMarketMarkup(x.position,x.metrics,m);
@@ -928,7 +933,7 @@ function positionsBudgetMarkup(m){
  <strong class="${locked?'locked-risk-text':m.availableCad<0?'neg':''}">${usd(m.availableCad/m.account.fx)}</strong>
  ${$('compactRiskStatus').textContent?`<span class="compact-risk-status">${esc($('compactRiskStatus').textContent)}</span>`:''}`;
 }
-function portfolioRefresh(open,m){
+function portfolioRefresh(open,m,compact=false){
  const symbols=[...new Set(open.map(x=>currentPositionQuoteSymbol(x.position,x.metrics,m)).filter(Boolean))];
  const quotes=symbols.map(symbol=>positionQuotes.get(symbol));
  const busy=quotes.some(q=>q?.loading),failed=quotes.some(q=>q?.error);
@@ -937,7 +942,49 @@ function portfolioRefresh(open,m){
  const success=quotes.map(q=>q?.refreshedAt);
  const time=success.length&&success.every(Number.isFinite)?analysisTime(Math.min(...success)):'unavailable';
  const hint='Refresh open position quotes · last full refresh '+time+' · oldest quote '+last+(failed?' · incomplete or stale':'');
- return `<button type="button" class="impact-refresh" data-action="refresh-portfolio" aria-label="${esc(hint)}" title="${esc(hint)}" aria-busy="${busy}" ${busy||!symbols.length?'disabled':''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>${failed?'<small class="quote-stale">Stale</small>':''}`;
+ return `<button type="button" class="impact-refresh" data-action="refresh-portfolio" aria-label="${esc(hint)}" title="${esc(hint)}" aria-busy="${busy}" ${busy||!symbols.length?'disabled':''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>${failed&&!compact?'<small class="quote-stale">Stale</small>':''}`;
+}
+function renderDashboardExposure(actual,m){
+ const open=actual.positions.filter(x=>x.metrics.qty>0);
+ const enabled=!m.intraday;
+ $('openExposurePanel').hidden=!enabled;
+ $('dashboardMetricGrid').hidden=enabled;
+ $('heroRingInner').classList.toggle('has-exposure',enabled);
+ $('compactRiskRing').classList.toggle('has-exposure',enabled);
+ for(const id of ['heroExposurePct','heroExposureLabel','compactExposurePct'])$(id).hidden=!enabled;
+ for(const id of ['dashboardRefresh','compactDashboardRefresh']){
+  $(id).innerHTML=portfolioRefresh(open,actual,true);
+ }
+ if(!enabled){$('heroRingInner').style.background='';$('compactRingCenter').style.background='';return;}
+ const rows=open.map(({position:p,metrics:z})=>{
+  const quote=quoteForPosition(p,z,actual);
+  const q=positionQuotes.get(currentPositionQuoteSymbol(p,z,actual));
+  const timestamp=Date.parse(q?.at);
+  const stale=quote.value!==null&&(!Number.isFinite(timestamp)||Date.now()-timestamp>15*60*1000||q?.error);
+  return {id:p.id,ticker:p.ticker,contract:[p.expiry,p.strike,p.optionType].filter(Boolean).join(' · '),value:quote.value,cost:z.remainingCostUsd,stale,detail:quote.detail};
+ });
+ const summary=summarizeOpenExposure(rows,m.budgetCad,m.account.fx);
+ const selected=exposureSelection.get(m.account.id);
+ const current=summary.entries.find(r=>r.id===selected);
+ if(selected&&!current)exposureSelection.delete(m.account.id);
+ const shown=current?(current.lossCad!==null&&m.budgetCad>0?current.lossCad/m.budgetCad*100:null):summary.percent;
+ const pct=n=>n===null?'—':Math.round(n)+'%';
+ const stale=summary.entries.some(r=>r.stale);
+ const status=!summary.complete?' · incomplete quotes':stale?' · stale/aged quotes':'';
+ $('heroRingInner').style.background=exposureGradient(summary,current?.id);
+ $('compactRingCenter').style.background=exposureGradient(summary);
+ $('heroExposurePct').textContent=pct(shown)+(shown!==null&&(current?current.stale:stale)?'*':'');
+ $('heroExposureLabel').textContent=current?current.ticker+' LOSS':'OPEN LOSSES';
+ $('heroExposurePct').title=(current?current.ticker+' gross loss':'Gross unrealized losses')+' · indicative'+status;
+ $('compactExposurePct').textContent=pct(summary.percent)+(summary.percent!==null&&stale?'*':'');
+ $('compactExposurePct').title='All open positions · gross unrealized loss / risk budget'+status;
+ $('compactRiskRing').setAttribute('aria-label','Capacity used: '+$('usedPct').textContent+'; all open loss exposure: '+pct(summary.percent)+status);
+ const netPercent=summary.complete&&m.budgetCad>0?Math.abs(summary.net)/m.budgetCad*100:null;
+ const net=summary.complete?cad(summary.net)+' · '+(netPercent===null?'—':Math.round(netPercent)+'%'):'—';
+ $('exposureSummary').textContent=summary.entries.length+' open · '+pct(summary.percent)+' gross loss'+status;
+ $('exposureRows').innerHTML='<div class="exposure-top"><span>Net unrealized P/L <strong class="'+(summary.net<0?'neg':summary.net>0?'pos':'')+'">'+esc(net)+'</strong></span><button type="button" class="tiny-btn" data-action="filter-exposure" aria-pressed="'+!current+'">All positions</button></div>'+
+  (summary.entries.length?summary.entries.map(r=>`<button type="button" class="exposure-row" data-action="filter-exposure" data-id="${esc(r.id)}" aria-pressed="${current?.id===r.id}" title="${esc(r.detail)}"><i style="background:${r.color}"></i><span class="exposure-name"><strong>${esc(r.ticker)}</strong><small>${esc(r.contract)}</small></span><span class="${r.pnlCad<0?'neg':r.pnlCad>0?'pos':''}">${r.pnlCad===null?'—':esc(cad(r.pnlCad))}</span><strong>${r.lossCad===null||!(m.budgetCad>0)?'—':(r.lossCad/m.budgetCad*100).toFixed(1)+'%'}</strong></button>`).join(''):'<div class="empty-inline">No open positions.</div>')+
+  '<small class="exposure-note">'+esc(!summary.complete?'Incomplete quotes · '+summary.entries.filter(r=>r.pnlCad!==null).length+'/'+summary.entries.length+' quoted':stale?'Indicative quotes · stale or older than 15 min':summary.percent>=100?'Gross open losses exceed or equal the rolling budget.':'Indicative midpoint · gross losses only; not an additional risk reserve.')+'</small>';
 }
 function renderPositionsUnrealized(m){
  const open=m.positions.filter(({metrics})=>metrics.qty>0);
@@ -2529,7 +2576,7 @@ async function refreshPositionAnalysisQuote(){
   v.bid=valid?String(bid):'';v.ask=valid?String(ask):'';
   v.quoteAt=typeof data.quoteAt==='string'&&Number.isFinite(Date.parse(data.quoteAt))?data.quoteAt:'';
   v.quoteSource=data.provider||'Alpaca indicative';session.status=[!v.spot?'Underlying unavailable; enter manually.':'',!v.ivPct?'IV unavailable; enter broker IV.':'',!valid?'No valid option midpoint; theoretical model only.':'Indicative bid/ask loaded.',v.ivManual?'Using saved/manual IV.':''].filter(Boolean).join(' ');
-  if(valid)positionQuotes.set(symbol,{refreshedAt:Date.now(),mid:(bid+ask)/2,at:v.quoteAt||null});
+  if(valid){positionQuotes.set(symbol,{refreshedAt:Date.now(),mid:(bid+ask)/2,at:v.quoteAt||null});updatePositionQuoteCells();}
   updatePositionQuoteCells();
  }catch(err){
   if(positionAnalysisSession===session&&session.token===token)session.status='Quote unavailable. '+(controller.signal.aborted?'Request timed out.':String(err.message||'Refresh failed').slice(0,180))+' Enter current assumptions manually.';
@@ -2944,6 +2991,9 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
  case 'view-position':openPositionDetail(id);break;
  case 'add-fill':addFill(id);break;
  case 'merge-positions':mergePositions(id);break;
+ case 'filter-exposure':{
+  const m=analytics();if(!id||exposureSelection.get(m.account.id)===id)exposureSelection.delete(m.account.id);else exposureSelection.set(m.account.id,id);renderDashboardExposure(m,m);break;
+ }
  case 'refresh-portfolio':{
   const m=analytics();
   for(const {position,metrics} of m.positions)enqueuePositionQuote(currentPositionQuoteSymbol(position,metrics,m),true);
@@ -3361,6 +3411,9 @@ if(typeof ResizeObserver==='function'&&$('compactRisk')?.getBoundingClientRect){
  const observer=new ResizeObserver(updateDeskScroll);
  observer.observe($('settingsSummary'));observer.observe($('positionsBudget').parentElement);observer.observe($('compactRisk'));observer.observe($('riskHero'));observer.observe($('view-dashboard'));
 }
+try{$('openExposurePanel').open=localStorage.getItem(EXPOSURE_EXPANDED_KEY)!=='false';}catch{}
+$('openExposurePanel').addEventListener('toggle',()=>{try{localStorage.setItem(EXPOSURE_EXPANDED_KEY,String($('openExposurePanel').open));}catch{}});
+
 render();
 const lockoutTicker=setInterval(updateRiskLockoutClock,1000);
 lockoutTicker?.unref?.(); // Browser timers are numeric; Node smoke tests can exit.

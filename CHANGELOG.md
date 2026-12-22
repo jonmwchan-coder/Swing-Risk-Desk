@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.70.0 — swing unrealized-loss exposure and dashboard refresh
+
+Added a segmented, filterable gross unrealized-loss inner ring, an all-position compact sticky percentage, a collapsible exposure legend replacing the three swing dashboard cards, net unrealized P/L and manual refresh in the hero/sticky banner. Indicative quote gaps remain unknown and aged quotes are marked; prices do not alter risk reserves or sizing. No schema changes. Release authorized Dec 22; production status tracked in PR and Vercel.
+
 ## v3.69.1 — Quick Size Check interaction stability
 
 Keep the Quick Size Check expand/collapse button connected until its click is handled, including when incoming planner state or a quote triggers a redraw. No risk accounting or database changes. Restore current holdings and combined Analyze % bases on weekends/holidays by comparing effective trading sessions; historical session restrictions remain. Browser regression explicitly verifies the v3.69.0 scenario-basis selector and portfolio refresh. Release verification tracked in PR #90.
