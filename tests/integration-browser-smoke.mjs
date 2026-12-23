@@ -631,7 +631,11 @@ try{
  await evaluate('document.querySelector("[data-action=today]").click();true');await budget('140.00');
  for(const width of [1280,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});assert.equal(await evaluate('document.getElementById("intradayCapForm").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);}
  // Deliberately finish a quote while the user is entering an underlying scenario.
+ // The fixture must be newer than the prior recovery snapshot, otherwise the
+ // real recovery confirmation intentionally blocks the browser.
+ swingFixture.revision=3000;
  await seed('2026-12-14T14:13:00Z',swingFixture);
+ console.log('QA: premarket premium and typing focus');
  await evaluate(`(()=>{const select=document.getElementById('accountSelect');select.value='swing-test';select.dispatchEvent(new Event('change'));document.querySelector('[data-action=add-plan-idea]').click();const card=document.querySelector('#quickPlanner .is-expanded');
   for(const [name,value] of [['ticker','TSLA'],['expiry','2026-12-18'],['strike','390']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
   const original=window.fetch.bind(window);window.fetch=(url,...args)=>{

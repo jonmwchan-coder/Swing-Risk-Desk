@@ -2,7 +2,7 @@
 
 ## v3.70.1 — quote and editor focus (awaiting production authorization)
 
-Base: live v3.70.0, main 2e157e1201b171f8c2851c430c0df25d6ad3a12d, deployment dpl_G1xjXsnJ4e9dianzTQQbRW4x3fzD (rollback). Live read-only sample of TSLA Dec 24 $390C at 9:15 ET returned bid USD 4.00, ask 5.65; $450C had zero bid and no IV. No valid midpoint is fabricated. Candidate requires full Node, independent integration and desktop/mobile Chromium checks; no merge/deployment without explicit approval.
+Base: live v3.70.0, main 2e157e1201b171f8c2851c430c0df25d6ad3a12d, deployment dpl_G1xjXsnJ4e9dianzTQQbRW4x3fzD (rollback). Live read-only sample of TSLA Dec 24 $390C at 9:15 ET returned bid USD 4.00, ask 5.65; $450C had zero bid and no IV. No valid midpoint is fabricated. Production authorization received Dec 23. Candidate requires passing full Node, independent integration and desktop/mobile Chromium checks before merge; initial browser fixture recovery prompt corrected.
 
 ## v3.70.0 — dashboard exposure (approved for production after checks)
 
