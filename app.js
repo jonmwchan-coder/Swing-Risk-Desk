@@ -675,7 +675,7 @@ function renderIntradayPanel(m,actual=m){
    const implied=impliedQuickUnderlying(model,c,v.price);
    f.elements.scenarioSpot.value=implied==null?'':implied.toFixed(2);
    spotNote.textContent=implied==null?(Number(v.price)>0?'Estimate unavailable':''):'Est. underlying';
-   premiumNote.textContent=Number(v.price)>0?'Manual premium':'';
+   premiumNote.textContent='';
   }else{
    if(driver!=='underlying')f.elements.scenarioSpot.value=trade?String(trade.price):'';
    spotNote.textContent=driver==='underlying'?'Manual underlying':trade?(pre&&!validOpeningSpot(trade,now,closed)?'Stale underlying':'Market underlying'):'';
@@ -700,7 +700,7 @@ function renderIntradayPanel(m,actual=m){
   if(model)source='IV '+model.ivPct.toFixed(1)+'%'+(model.manual?' (manual)':model.ivAt?' · quote date '+fmtDate(torontoToday(new Date(model.ivAt))):'')+ (range?' · IV ±20%: '+usd(range.low)+'–'+usd(range.high):'');
   openingResult.textContent=[source,exact?.mid>0?'Reference mid '+usd(exact.mid):'',exact?.quoteAt?'Quote '+analysisTime(exact.quoteAt):'',trade?'Underlying '+analysisTime(trade.at)+' · '+(trade.feed||''): '',!model?'Model unavailable · refresh or enter IV manually.':'',estimatedPremium?'Enter actual fill premium before recording.':''].filter(Boolean).join(' · ');
  };
- const invalidatePricing=()=>{openingToken++;loading=false;pricing=null;openingRefresh.disabled=!live||upcoming||locked;openingRefresh.textContent='↻ Refresh premium';f.elements.scenarioSpot.value='';spotNote.textContent='';openingResult.textContent='Contract changed · refresh quote.';f.elements.openingIv.value='';if(estimatedPremium){f.elements.price.value='';estimatedPremium=false;}driver=Number(f.elements.price.value)>0?'price':'';premiumNote.textContent=driver?'Manual premium':'';};
+ const invalidatePricing=()=>{openingToken++;loading=false;pricing=null;openingRefresh.disabled=!live||upcoming||locked;openingRefresh.textContent='↻ Refresh premium';f.elements.scenarioSpot.value='';spotNote.textContent='';openingResult.textContent='Contract changed · refresh quote.';f.elements.openingIv.value='';if(estimatedPremium){f.elements.price.value='';estimatedPremium=false;}driver=Number(f.elements.price.value)>0?'price':'';premiumNote.textContent='';};
  async function refreshIntradayPricing(){
   const c=currentContract(),symbol=buildOCCSymbol(c);
   if(!symbol||!live||upcoming||locked||loading)return;
@@ -1301,7 +1301,7 @@ function renderQuickPremiumFields(card,idea){
  const range=values.model&&Number(values.spot)>0&&(values.autoModel||idea.premiumDriver)?values.model.range(Number(values.spot)):null;
  const modelNote=card.querySelector('[data-model-premium]');
  modelNote.textContent=idea.modeledPremium||
-  (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':idea.priceManual?'Manual premium':
+  (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':idea.priceManual?'':
    Number(idea.marketMid)>0&&idea.price===idea.marketMid?(freshQuickMidpoint(draftContract(idea),idea)?'Indicative mid':'Prior indicative mid'):'');
  if(idea.modeledPremium==='Opening estimate unavailable')modelNote.textContent='Estimate unavailable';
  const pricingDetail=card.querySelector('[data-pricing-model-detail]');
