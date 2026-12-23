@@ -1428,3 +1428,10 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .exposure-row>strong:last-child{text-align:right}
 .exposure-note{display:block;margin-top:8px}
 @media(max-width:690px){.ring-inner.has-exposure{padding:4px}.ring-inner #heroExposureLabel{font-size:6px}.compact-risk-ring .compact-ring-center{width:24px;height:24px}.compact-risk-ring.has-exposure .compact-ring-center:before{inset:2px}.compact-risk-ring #compactExposurePct{font-size:7px}.compact-risk-ring.has-exposure #compactUsed{font-size:8px}.exposure-row{grid-template-columns:8px minmax(0,1fr) minmax(0,max-content) 45px;font-size:11px;gap:5px;padding:7px 5px}.exposure-panel{padding:10px}}
+
+/* Bidirectional pricing shares the existing compact contract row. */
+@media(min-width:851px){
+ .intraday-entry-form .quick-contract-row{grid-template-columns:minmax(0,.85fr) minmax(0,.7fr) minmax(0,1.75fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1.05fr) 76px}
+}
+.quick-iv-field{display:flex;flex-direction:column;gap:4px;max-width:112px}
+.quick-iv-field input{width:100%;min-width:0;min-height:32px;font-size:13px;padding:5px 7px}
