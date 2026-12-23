@@ -1,3 +1,7 @@
+## Permanent egress regression requirement
+
+Active/focused-only routine revision read, owner-scoped browser lease; local writes and manual sync bypass lease. Service-only compact receipt batch (40 IDs), durable per-owner weighted read circuit breaker (20/min, 600/hour, 1800/day). Risk reads cost 1, receipt reads cost 4. Mutations and final risk checks unchanged. Never remove the budget, identity validation, or stale-risk fail-closed behavior; test cross-tab leadership, receipt parity, offline retries and paired release before deployment.
+
 # Swing Risk Desk development rules
 
 ## Egress incident guard (2026-12-23)

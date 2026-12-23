@@ -5,7 +5,7 @@ const desk='https://desk.test',market='https://market.test',marketOrigin='https:
 const raw={instrument:'0DTE',status:'live',confirmedActualFill:true,accountKey:'IBKR 0DTE',recordId:'record-1',entry:{ticker:'SPXW',optionType:'Put',strike:7050,expiry:day,date:day,time:'14:59:00',qty:1,price:1.4,plannedPremiumUsd:1.55,stressPct:40,lotto:false}};
 const state={accounts:[{id:'cash',name:'Cash',portfolioType:'0dte',fx:1.4,mode:'stress',roundStep:0,stressPct:40,riskPct:4,perTradeRiskPct:2,equityCad:3000,intradaySessions:[]}],positions:[],adjustments:[],archive:[],customClosed:[]};
 const context={link:{enabled:true,marketOwnerId:marketId,deskOwnerId:deskId,marketAccountKey:'IBKR 0DTE',portfolioId:'cash'},mappingVersion:1,state,revision:5,receipt:null,unresolvedReceipts:0,sourceReceipts:[],importReceipts:[]};
-const calls=[];let recorded=true,foreign=false,existing=null,cloudPending=false;
+const calls=[];let allowRead=true,recorded=true,foreign=false,existing=null,cloudPending=false;
 const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 const fetcher=async(url,opts)=>{
  calls.push({url,opts});
@@ -14,6 +14,8 @@ const fetcher=async(url,opts)=>{
  if(url.startsWith(market+'/rest/v1/trade_lab_events?')&&new URL(url).searchParams.get('select')?.startsWith('source_id:'))return reply(cloudPending&&new URL(url).searchParams.get('kind')==='eq.record'?[{source_id:'record-1',entry:raw}]:[]);
  if(url.startsWith(market+'/rest/v1/trade_lab_events?'))return reply(recorded?[{payload:{id:'record-1',status:'live',calendarDate:day,fields:{instrument:'0DTE',account:'IBKR 0DTE'},riskDeskEntry:foreign?{...raw,recordId:'other'}:raw}}]:[]);
  if(url.endsWith('/risk_bridge_enabled'))return reply(true);
+ if(url.endsWith('/risk_bridge_allow_read_weighted'))return reply(allowRead);
+ if(url.endsWith('/risk_bridge_receipts_context'))return reply({...context,receipts:JSON.parse(opts.body).p_record_ids.map(recordId=>({recordId,receipt:recordId===raw.recordId?existing:null}))});
  if(url.endsWith('/risk_bridge_context')||url.endsWith('/risk_bridge_risk_context'))return reply({...context,receipt:existing});
  if(url.endsWith('/risk_bridge_portfolios'))return reply([{id:'cash',name:'Cash'}]);
  if(url.endsWith('/risk_bridge_commit')){const body=JSON.parse(opts.body);assert.equal(Object.hasOwn(body,'p_state'),false);assert.equal(body.p_market_owner,marketId);assert.equal(body.p_portfolio_id,'cash');existing=body.p_receipt;return reply({status:'committed',receipt:existing});}
@@ -57,3 +59,16 @@ const beforeCompact=calls.length;
 assert.equal((await compact(request({action:'risk',accountKey:raw.accountKey,bridgeProtocol:2}))).status,200);
 assert.ok(calls.slice(beforeCompact).some(x=>x.url.endsWith('/risk_bridge_risk_context')));
 assert.ok(!calls.slice(beforeCompact).some(x=>x.url.endsWith('/risk_bridge_context')));
+
+const hardened=createRiskBridgeHandler({...config,requireEfficientClient:true,compactRiskContext:true,compactReceiptContext:true,readBudget:true},{fetcher,now});
+const batchStart=calls.length;
+const batch=await hardened(request({action:'receipts',accountKey:raw.accountKey,recordIds:[raw.recordId,'missing'],bridgeProtocol:2}));
+assert.equal(batch.status,200);
+const batchData=await batch.json();assert.equal(batchData.receipts.length,2);assert.equal(batchData.receipts[0].receipt.status,'review');assert.equal(batchData.receipts[1].receipt,null);
+assert.equal(calls.slice(batchStart).filter(x=>x.url.endsWith('/risk_bridge_receipts_context')).length,1);
+assert.equal(calls.slice(batchStart).filter(x=>x.url.endsWith('/risk_bridge_context')).length,0);
+assert.equal((await hardened(request({action:'receipts',accountKey:raw.accountKey,recordIds:['duplicate','duplicate'],bridgeProtocol:2}))).status,400);
+allowRead=false;const beforeLimit=calls.length;assert.equal((await hardened(request({action:'risk',accountKey:raw.accountKey,bridgeProtocol:2}))).status,429);
+assert.ok(!calls.slice(beforeLimit).some(x=>x.url.endsWith('/risk_bridge_risk_context')));
+const replay=await hardened(request({action:'submit',accountKey:raw.accountKey,entry:raw,bridgeProtocol:2}));assert.equal(replay.status,200,'read limit must not block authoritative mutation route');
+allowRead=true;
