@@ -37,10 +37,10 @@ test('rate and dividend are no longer user inputs but fixed assumptions are disc
 });
 test('changing contract invalidates old quote; analysis refresh preserves a manually entered premium',()=>{
  assert.match(app,/const changed=\['ticker','expiry','strike','optionType'\]/);
- assert.match(app,/p\.spot='';p\.ivPct='';p\.ivManual=false;p\.bid='';p\.ask='';p\.quoteAt='';/);
+ assert.match(app,/p\.spot='';p\.ivPct='';p\.ivManual=false;p\.ivAt='';p\.bid='';p\.ask='';p\.quoteAt='';/);
  assert.match(app,/if\(changed\)\{\s*cancelDraftQuote\(idea\);/);
  assert.match(app,/if\(!idea\.priceManual\)\{idea\.price='';/,'automatic premium is cleared when the contract changes');
- assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified\}\)/);
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified,asOf:new Date\(\),closed:state\.customClosed\|\|\[\]\}\)/);
  const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
  assert.match(quotePolicy,/if\(!data\|\|data\.symbol!==symbol\)throw Error/,'reject quote for another contract');
  assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);

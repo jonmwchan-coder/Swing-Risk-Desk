@@ -95,3 +95,12 @@ test('range is strike-independent at the same supplied IV, handles DST and avoid
  const extreme=expectedUnderlyingRange({spot:100,ivPct:300,expiry:'2028-03-15',asOf:start});
  assert.ok(extreme);assert.equal(extreme.lower,0);
 });
+
+test('premarket scenario model ignores indicative midpoint and avoids stale spread anchoring',()=>{
+ const asOf=new Date('2026-12-23T14:27:00Z');
+ const c={ticker:'TSLA',expiry:'2026-12-23',strike:385,optionType:'Put'};
+ const result=projectOptionReturns({contract:c,preview:{spot:390,ivPct:60,bid:8,ask:10,quoteAt:'2026-12-23T14:25:00Z',intradayMinutes:[3,15]},qty:1,entryPremium:4,asOf});
+ assert.equal(result.valid,true);assert.equal(result.quoted,false);assert.equal(result.spread,0);
+ assert.equal(result.anchorMid,result.modelNow);assert.match(result.anchorLabel,/premarket theoretical/);
+ assert.ok(result.rows[0].values[0].modelPremium<1);
+});

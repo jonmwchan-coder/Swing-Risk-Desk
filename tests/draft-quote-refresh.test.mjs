@@ -56,3 +56,11 @@ test('failure preserves prior planned premium, target assumptions and last quote
   const absent=applyDraftMarketQuote(automatic,{...quote,ivPct:null},symbol);
   assert.equal(automatic.preview.ivPct,'');assert.equal(automatic.preview.ivManual,false);assert.equal(absent.missingIv,true);assert.equal(automatic.price,'1.50');
  });
+
+test('opening refresh retains prior-session exact-contract IV separately from new quote timestamp',()=>{
+ const d=idea({contractSymbol:symbol});d.preview.ivPct='42';d.preview.quoteAt='2026-11-25T20:59:00Z';
+ const asOf=new Date('2026-11-27T14:25:00Z');
+ const result=applyDraftMarketQuote(d,{...quote,ivPct:90,quoteAt:'2026-11-27T14:24:00Z'},symbol,{asOf});
+ assert.equal(result.missingIv,false);assert.equal(d.preview.ivPct,'42');assert.equal(d.preview.ivAt,'2026-11-25T20:59:00.000Z');
+ assert.equal(d.preview.quoteAt,'2026-11-27T14:24:00Z');
+});

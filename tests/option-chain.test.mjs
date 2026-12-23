@@ -159,7 +159,7 @@ test('UI adds chain access without replacing Analyze, editing journal records or
  assert.ok(app.includes('const changed=Number(idea.strike)!==strike||idea.optionType!==side;'));
  assert.ok(app.includes('Never carry a stale manually entered premium across a strike/side change'));
  // The quote policy is now shared by Analyze, explicit refresh and chain seeding.
- assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified\}\)/);
+ assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified,asOf:new Date\(\),closed:state\.customClosed\|\|\[\]\}\)/);
  assert.match(app,/seedDraftFromChainQuote\(idea,entry\.data,row,side,buildOCCSymbol\(draftContract\(idea\)\)\)/);
  const quotePolicy=readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
  assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);

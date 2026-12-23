@@ -1,6 +1,10 @@
 # Swing Risk Desk — production release history
 
-## v3.70.1 — premarket premium and editor focus (candidate)
+## v3.71.0 — opening premium model (candidate, not deployed)
+
+Standard US equity/ETF options: from 4:00–9:30 ET on a session, Quick Size Check prices at the upcoming 9:30 open using a timestamped premarket underlying and exact-contract IV. The indicative midpoint remains a reference, not the opening estimate. Added relative ±20% IV sensitivity, manual IV override, and explicit missing/stale-input handling. Prior captured regular-session IV may be retained separately from a new indicative quote. Analyze % no longer anchors equity pre-open projections to the indicative midpoint or its stale spread. Dedicated same-day Quick Entry offers an opening estimator and explicit sizing-only transfer. Actual execution requires a manually supplied fill price. No risk ledger, database, broker, portfolio or polling changes.
+
+## v3.70.1 — premarket premium and editor focus (released; opening priority superseded by candidate v3.71.0)
 
 Prefer recent same-contract indicative midpoint over automatic opening estimate; preserve manual scenario pricing and fallback to explicitly labeled model when available. Refresh missing/stale automatic quotes when opening an idea. Keep the focused underlying/premium input connected during asynchronous planner redraws. No ledger, risk or database changes.
 
