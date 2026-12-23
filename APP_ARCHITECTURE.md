@@ -1,5 +1,9 @@
 # Swing Risk Desk — architecture and data-safety map
 
+## v3.70.1 — Quick Size Check quote selection and focus
+
+Automatic exact-contract midpoint takes precedence when the indicative quote is same-day and no older than 15 minutes; otherwise the existing opening model may estimate from the premarket stock price and eligible IV. Manual underlying-driven scenarios still require usable IV. Quote timestamps remain visible. The focused underlying/premium editor defers structural redrawing within the same account/idea/contract; live sizing updates in place and redraw flushes on blur. No polling, schema or ledger changes.
+
 ## v3.70.0 — isolated open exposure diagnostic
 
 The swing dashboard derives per-position P/L from the same in-memory indicative midpoint and fee-inclusive remaining cost basis used in Positions, converts at portfolio FX, and divides gross losing positions by the existing CAD rolling ceiling. Winners appear in the legend but do not offset gross losses; net P/L is displayed separately. Above 100%, segments share a full ring proportionately and numeric percentages retain actual values. Stable ID-derived colors; individual selection is portfolio-local and never changes the sticky aggregate. Missing marks make the aggregate unknown; marks older than 15 minutes or failed refreshes are flagged. The details preference is local UI state. Both dashboard refresh icons reuse the existing bounded, symbol-deduplicated quote queue; no polling, ledger writes or DB dependencies added. Intraday cards and risk rules unchanged.

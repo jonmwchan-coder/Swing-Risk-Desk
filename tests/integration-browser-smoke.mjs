@@ -630,6 +630,32 @@ try{
  await evaluate('document.querySelector("[data-action=view-completed-intraday]").click();true');await budget('105.00');await allowance('52.50');
  await evaluate('document.querySelector("[data-action=today]").click();true');await budget('140.00');
  for(const width of [1280,390]){await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});assert.equal(await evaluate('document.getElementById("intradayCapForm").getBoundingClientRect().width<=document.documentElement.clientWidth'),true);}
+ // Deliberately finish a quote while the user is entering an underlying scenario.
+ await seed('2026-12-14T14:13:00Z',swingFixture);
+ await evaluate(`(()=>{const select=document.getElementById('accountSelect');select.value='swing-test';select.dispatchEvent(new Event('change'));document.querySelector('[data-action=add-plan-idea]').click();const card=document.querySelector('#quickPlanner .is-expanded');
+  for(const [name,value] of [['ticker','TSLA'],['expiry','2026-12-18'],['strike','390']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+  const original=window.fetch.bind(window);window.fetch=(url,...args)=>{
+   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return new Promise(resolve=>{window.qaResolveQuote=iv=>resolve(Response.json({symbol:'TSLA261218C00390000',optionBidUsd:4,optionAskUsd:5.65,spotUsd:390,ivPct:iv,quoteAt:new Date().toISOString()}));});
+   return original(url,...args);
+  };
+  card.querySelector('[data-action=refresh-draft-premium]').click();return true;
+ })()`);
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(null);true');
+ await until('document.querySelector("#quickPlanner .is-expanded [name=price]")?.value==="4.825"');
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const spot=card.querySelector('[name=scenarioSpot]');spot.focus();spot.value='39';spot.dispatchEvent(new Event('input',{bubbles:true}));window.qaSpot=spot;return true})()`);
+  await until('typeof window.qaResolveQuote==="function"');
+  await evaluate('window.qaResolveQuote(45);true');
+  await until('Number(document.querySelector("#quickPlanner .is-expanded [name=price]").value)>0 || !document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
+  assert.equal(await evaluate('window.qaSpot.isConnected&&document.activeElement===window.qaSpot'),true,'quote must not detach focused spot at '+width);
+  await evaluate('window.qaSpot.value="391.25";window.qaSpot.dispatchEvent(new Event("input",{bubbles:true}));true');
+  assert.equal(await evaluate('document.activeElement===window.qaSpot&&Number(document.querySelector("#quickPlanner .is-expanded [name=price]").value)>0'),true);
+  await evaluate('window.qaSpot.blur();true');
+  await until('!window.qaSpot.isConnected');
+  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),"391.25");
+ }
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
 }catch(e){console.error('Browser smoke failed; Chromium output:\n'+(chrome?.logs()??'')+'\nFixture server output:\n'+(server?.logs()??''));throw e;}finally{ws?.close();closeJobs();await stop(chrome);await stop(server);if(profile)await rm(profile,{recursive:true,force:true});}

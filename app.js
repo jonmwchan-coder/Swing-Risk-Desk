@@ -1,5 +1,5 @@
 import {summarizeOpenExposure,exposureGradient} from './lib/open-exposure.mjs';
-import {quickPremiumModel,impliedQuickUnderlying} from './lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium} from './lib/quick-premium.mjs';
 import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
@@ -103,6 +103,7 @@ function schedulePlannerToggleRelease(event){
  if(event.type==='pointercancel')releasePlannerTogglePress();
  else plannerToggleReleaseTimer=setTimeout(releasePlannerTogglePress,400);
 }
+let plannerInputRenderPending=false,plannerInputReleaseTimer=null;
 let analysisValidationIdea=null;
 const tickerInputOrigins=new Map(); // Only reset underlying levels after a ticker/type change is finalized.
 const pendingDraftQuotes=new WeakMap();
@@ -1201,15 +1202,11 @@ function quickUnderlyingValues(idea){
 }
 function updateQuickPremium(idea){
  const values=quickUnderlyingValues(idea);
- const modeled=idea.premiumDriver==='underlying'||(!idea.premiumDriver&&!idea.priceManual&&values.autoModel);
- if(modeled){
-  const price=Number(values.spot)>0?values.model?.price(Number(values.spot)):null;
-  idea.price=price>=0.01?price.toFixed(4):'';
-  idea.modeledPremium=idea.price?(values.model.opening?'Est. at open':'Estimated premium'):'';
- }else if(idea.modeledPremium){
-  idea.price=idea.marketMid||'';
-  delete idea.modeledPremium;
- }
+ const result=resolveQuickPremium(idea,values,freshQuickMidpoint(draftContract(idea),idea));
+ if(!result)return;
+ idea.price=result.price;
+ if(result.label)idea.modeledPremium=result.label;
+ else delete idea.modeledPremium;
 }
 function renderQuickPremiumFields(card,idea){
  const spot=card?.querySelector('[name="scenarioSpot"]');
@@ -1221,7 +1218,10 @@ function renderQuickPremiumFields(card,idea){
  card.querySelector('[data-underlying-source]').textContent=values.source;
  card.querySelector('[data-model-premium]').textContent=(idea.modeledPremium&&idea.preview?.quoteAt
   ?idea.modeledPremium+' · '+fmtDate(torontoToday(new Date(idea.preview.quoteAt)))+' IV':idea.modeledPremium)||
-  (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':'');
+  (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':
+   !idea.priceManual&&Number(idea.marketMid)>0&&idea.price===idea.marketMid&&idea.preview?.quoteAt
+    ?(freshQuickMidpoint(draftContract(idea),idea)?'Indicative mid · ':'Prior indicative mid · ')+
+      new Date(idea.preview.quoteAt).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET':'');
  const summary=card.querySelector('[data-idea-premium]');
  if(summary)summary.innerHTML=Number(idea.price)>0?usdWithCad(Number(idea.price),account().fx):'—';
 }
@@ -1372,6 +1372,15 @@ function bidContractMarkup(idea,editing){
 function renderPlanner(m){
  if(plannerTogglePress&&plannerTogglePress.accountId===m.account.id){plannerRenderPending=true;return;}
  if(plannerTogglePress)releasePlannerTogglePress(false);
+ const focused=document.activeElement,editingCard=focused?.closest?.('.draft-idea');
+ if(activeTab==='dashboard'&&['scenarioSpot','price'].includes(focused?.name)&&editingCard&&
+  editingCard.dataset.accountId===m.account.id&&expandedPlanId===editingCard.dataset.draftId&&
+  plannerIdeas(m.account.id).some(idea=>idea.id===expandedPlanId&&draftContractKey(idea)===editingCard.dataset.contractKey)){
+  plannerInputRenderPending=true;
+  updatePlannerMetrics(m);return;
+ }
+ plannerInputRenderPending=false;
+ clearTimeout(plannerInputReleaseTimer);
  renderPortfolioOptions(m.account.id);
  const ideas=plannerIdeas(m.account.id);
  if($('planSortSelect'))$('planSortSelect').value=planSortMode;
@@ -1405,7 +1414,7 @@ function renderPlanner(m){
   const busy=pendingDraftQuotes.has(idea);
   const quote=busy?'Fetching quote…':idea.quoteStatus==='unavailable'?'Quote unavailable · verify planned premium':idea.quoteStatus==='indicative'?`Indicative mid ${mid}`:idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'Saved indicative quote · refresh':'Quote not loaded';
   const quoteTone=busy?'loading':idea.quoteStatus==='unavailable'?'warning':idea.quoteStatus==='indicative'?'indicative':idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'warning':'empty';
-  return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}" data-manual-premium="${Boolean(idea.priceManual)}">
+  return `<article class="draft-idea ${active?'is-active':''} ${editing?'is-expanded':'is-collapsed'} ${overCap?'is-over-idea-cap':''}" data-draft-id="${esc(idea.id)}" data-account-id="${esc(m.account.id)}" data-contract-key="${esc(draftContractKey(idea))}" data-manual-premium="${Boolean(idea.priceManual)}">
     <div class="draft-head"><button type="button" class="draft-toggle" data-action="toggle-plan-details" data-plan-id="${esc(idea.id)}" aria-expanded="${detailsOpen}" aria-label="${detailsOpen?'Collapse':'Expand'} ${esc(symbol)} ${esc(name)}" title="${detailsOpen?'Collapse idea':'Expand idea'}">${detailsOpen?'−':'+'}</button><div class="draft-identity"><strong class="draft-ticker" data-idea-ticker>${esc(symbol)}</strong><span class="draft-idea-name" data-idea-name>${esc(name)}</span><div class="draft-contract-group">${bidContractMarkup(idea,editing)}</div><span data-listing-badge class="draft-listing-indicator">${listingBadge(idea)}</span></div>
       <div class="draft-actions"><button type="button" class="draft-preview-btn" data-action="analyze-idea" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='analyze'}">${selectedPreviewId===idea.id&&optionPanelMode==='analyze'?'Hide %':'Analyze %'}</button><button type="button" class="draft-chain-btn" data-action="view-option-chain" data-plan-id="${esc(idea.id)}" aria-pressed="${selectedPreviewId===idea.id&&optionPanelMode==='chain'}" title="Compare call and put volume, open interest and indicative quotes for this expiration">${selectedPreviewId===idea.id&&optionPanelMode==='chain'?'Hide chain':'View chain'}</button><button type="button" class="draft-edit-btn" data-action="copy-planner-idea" data-plan-id="${esc(idea.id)}" title="Copy only this idea to another portfolio" ${state.accounts.length<2||isEmptyPlannerPlaceholder(idea)?'disabled':''}>Copy to portfolio…</button><button type="button" class="draft-edit-btn draft-park-btn" data-action="park-plan-idea" data-plan-id="${esc(idea.id)}" title="Save the idea and all its targets for later" ${isEmptyPlannerPlaceholder(idea)?'disabled':''}>Save for later</button><button type="button" class="draft-record" data-action="plan-to-position" data-plan-id="${esc(idea.id)}" ${riskRow?.valid&&riskRow.qty>0&&draftContract(idea)?'':'disabled'}>${riskRow?.existingQty?'Record add':'Record'}</button></div><button type="button" class="draft-remove" data-action="remove-plan-idea" data-plan-id="${esc(idea.id)}" title="Delete idea" aria-label="Delete ${esc(symbol)} ${esc(name)}">×</button></div>
     <div class="draft-compact-line"><span class="draft-mini-field"><strong data-idea-held></strong> Add <strong data-idea-qty>${esc(idea.qty||'—')}</strong></span><span class="draft-mini-field draft-premium-summary">Premium <strong data-idea-premium>${Number(idea.price)>0&&Number.isFinite(Number(idea.price))?usdWithCad(Number(idea.price),m.account.fx):"—"}</strong><small>/share</small> ${draftQuoteButton(idea)}</span><span class="draft-loss-summary"><span class="draft-mini-field" data-idea-loss></span><span class="draft-mini-field" data-idea-stressed-loss></span></span><span class="draft-mini-quote" data-tone="${quoteTone}" data-idea-quote>${busy?'<span class="mini-spin" aria-hidden="true"></span> ':''}${esc(quote)}</span></div>
@@ -1441,6 +1450,14 @@ function updatePlannerMetrics(m){
    if(copyBtn)copyBtn.disabled=state.accounts.length<2||isEmptyPlannerPlaceholder(idea);
    const parkBtn=card?.querySelector('[data-action="park-plan-idea"]');if(parkBtn)parkBtn.disabled=isEmptyPlannerPlaceholder(idea);
    updateDraftQuoteButton(card,idea);
+   const quote=card?.querySelector('[data-idea-quote]');
+   if(quote){
+    const busy=pendingDraftQuotes.has(idea),fresh=freshQuickMidpoint(draftContract(idea),idea);
+    quote.dataset.tone=busy?'loading':fresh?'indicative':idea.quoteStatus?'warning':'empty';
+    quote.textContent=busy?'Fetching quote…':idea.quoteStatus==='unavailable'?'Quote unavailable · verify planned premium':
+     idea.quoteStatus==='indicative'&&Number(idea.marketMid)>0?(fresh?'Indicative mid ':'Prior indicative mid ')+usd(Number(idea.marketMid))+' ('+cad(Number(idea.marketMid)*m.account.fx)+')':
+     idea.quoteStatus==='saved'||idea.quoteStatus==='loading'?'Saved indicative quote · refresh':'Quote not loaded';
+   }
    renderQuickPremiumFields(card,idea);
    renderAnalysisValidation(card,idea,r.existingQty);
    if(lossInput)lossInput.placeholder=r.positionId&&r.plannedLossPct!=null?String(r.plannedLossPct):'Not set';
@@ -3066,7 +3083,11 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
    expandedPlanId=closing?null:id;
    if(selectedPreviewId){selectedPreviewId=null;chainFetchToken++;quoteRefreshMessage='';}
    renderPlanner(analytics());
-   if(expandedPlanId){const idea=plannerIdeas().find(i=>i.id===expandedPlanId);if(idea)queueListedExpirations(idea,true);}
+   if(expandedPlanId){const idea=plannerIdeas().find(i=>i.id===expandedPlanId);if(idea){
+    queueListedExpirations(idea,true);
+    if(canRefreshDraftQuote(idea)&&!idea.priceManual&&idea.premiumDriver!=='price'&&!freshQuickMidpoint(draftContract(idea),idea))
+     void refreshDraftPremium(idea,{verifyContract:false});
+   }}
    [...document.querySelectorAll('.draft-toggle')].find(x=>x.dataset.planId===id)?.focus?.({preventScroll:true});
    break;
   }
@@ -3263,6 +3284,7 @@ $('quickPlanner').addEventListener('input',e=>{
  const changed=['ticker','expiry','strike','optionType'].includes(name)&&before!==draftContractKey(idea);
  if(changed){
   cancelDraftQuote(idea);
+  el.dataset.contractKey=draftContractKey(idea);
   if(idea.activeBid){
    delete idea.activeBid;
    el.querySelector('.draft-contract-group').innerHTML=bidContractMarkup(idea,true);
@@ -3294,6 +3316,11 @@ $('quickPlanner').addEventListener('input',e=>{
 // A listing lookup can finish while a user is still focused inside the
 // fallback calendar. Switch to the verified dropdown on blur, not mid-typing.
 $('quickPlanner').addEventListener('focusout',e=>{
+ if(plannerInputRenderPending&&['scenarioSpot','price'].includes(e.target.name)){
+  clearTimeout(plannerInputReleaseTimer);
+  // Wait for the next native click to complete, rather than detaching its target.
+  plannerInputReleaseTimer=setTimeout(()=>{if(plannerInputRenderPending)renderPlanner(analytics());},400);
+ }
  const field=e.target.closest('[data-expiration-field]');
  if(!field)return;
  const id=field.closest('[data-draft-id]')?.dataset.draftId;

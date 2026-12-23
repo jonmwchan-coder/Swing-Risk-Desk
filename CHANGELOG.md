@@ -1,5 +1,9 @@
 # Swing Risk Desk — production release history
 
+## v3.70.1 — premarket premium and editor focus (candidate)
+
+Prefer recent same-contract indicative midpoint over automatic opening estimate; preserve manual scenario pricing and fallback to explicitly labeled model when available. Refresh missing/stale automatic quotes when opening an idea. Keep the focused underlying/premium input connected during asynchronous planner redraws. No ledger, risk or database changes.
+
 ## v3.70.0 — swing unrealized-loss exposure and dashboard refresh
 
 Added a segmented, filterable gross unrealized-loss inner ring, an all-position compact sticky percentage, a collapsible exposure legend replacing the three swing dashboard cards, net unrealized P/L and manual refresh in the hero/sticky banner. Indicative quote gaps remain unknown and aged quotes are marked; prices do not alter risk reserves or sizing. No schema changes. Release authorized Dec 22; production status tracked in PR and Vercel.
