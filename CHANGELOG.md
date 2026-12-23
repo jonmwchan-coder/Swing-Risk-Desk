@@ -1,5 +1,10 @@
 # Swing Risk Desk — production release history
 
+## Unreleased V3.72 foundation
+
+- Opt-in calibrated IV fallback and bounded same-expiration interpolation, using quote-time underlying anchors. Not a completed V3.72 release; see PENDING_CHANGES.md.
+
+
 ## v3.71.0 — opening premium model (candidate, not deployed)
 
 Standard US equity/ETF options: from 4:00–9:30 ET on a session, Quick Size Check prices at the upcoming 9:30 open using a timestamped premarket underlying and exact-contract IV. The indicative midpoint remains a reference, not the opening estimate. The existing adjacent underlying/premium fields are bidirectional: last edited input controls the model; compact derived-field labels only. IV override, timestamps and relative ±20% sensitivity live in closed-by-default Quote details. Added explicit missing/stale-input handling. Prior captured regular-session IV may be retained separately from a new indicative quote. Analyze % no longer anchors equity pre-open projections to the indicative midpoint or its stale spread. Dedicated same-day Quick Entry shares the same seven-field contract row and bidirectional model; computed premiums update sizing directly. Actual execution requires a manually supplied fill price. No risk ledger, database, broker, portfolio or polling changes.

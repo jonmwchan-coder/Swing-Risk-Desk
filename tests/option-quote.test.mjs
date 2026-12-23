@@ -45,3 +45,15 @@ test('opt-in historical spot anchor uses only completed bars before the option q
  calls=[];a.query.anchor='1';res=response();await handler(a,res);assert.equal(calls.length,3);assert.equal(res.body.anchorSpotUsd,394);assert.equal(res.body.anchorSpotAt,'2026-12-23T20:59:00.000Z');assert.equal(res.body.spotUsd,400);
  }finally{globalThis.fetch=old.fetch;Date.now=old.now;if(old.id===undefined)delete process.env.ALPACA_DATA_KEY_ID;else process.env.ALPACA_DATA_KEY_ID=old.id;if(old.secret===undefined)delete process.env.ALPACA_DATA_SECRET_KEY;else process.env.ALPACA_DATA_SECRET_KEY=old.secret;}
 });
+
+test('advanced calibration derives IV from completed quote-time anchor and retains current spot',async()=>{
+ const old={id:process.env.ALPACA_DATA_KEY_ID,secret:process.env.ALPACA_DATA_SECRET_KEY,fetch:globalThis.fetch,now:Date.now};
+ process.env.ALPACA_DATA_KEY_ID='TEST_ONLY';process.env.ALPACA_DATA_SECRET_KEY='TEST_ONLY';
+ Date.now=()=>Date.parse('2026-12-23T14:25:00Z');let calls=[];
+ globalThis.fetch=async url=>{calls.push(String(url));if(String(url).includes('/options/snapshots?'))return {ok:true,json:async()=>({snapshots:{TSLA261223P00385000:{latestQuote:{bp:4,ap:4.1,t:'2026-12-22T20:59:30Z'}}}})};
+ if(String(url).includes('/bars?'))return {ok:true,json:async()=>({bars:[{t:'2026-12-22T20:58:00Z',c:384}]})};
+ return {ok:true,json:async()=>({trade:{p:390,t:'2026-12-23T14:24:00Z'}})};};
+ try{const a=req('TSLA261223P00385000');a.query.pricing='1';const res=response();await handler(a,res);
+ assert.equal(res.statusCode,200);assert.ok(res.body.ivPct>0);assert.match(res.body.ivSource,/synchronized/);assert.equal(res.body.anchorSpotUsd,384);assert.equal(res.body.spotUsd,390);assert.equal(calls.length,3);assert.equal(res.body.ivAt,'2026-12-22T20:59:30.000Z');
+ }finally{globalThis.fetch=old.fetch;Date.now=old.now;if(old.id===undefined)delete process.env.ALPACA_DATA_KEY_ID;else process.env.ALPACA_DATA_KEY_ID=old.id;if(old.secret===undefined)delete process.env.ALPACA_DATA_SECRET_KEY;else process.env.ALPACA_DATA_SECRET_KEY=old.secret;}
+});

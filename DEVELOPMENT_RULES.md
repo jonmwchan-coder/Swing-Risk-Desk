@@ -1,5 +1,10 @@
 # Swing Risk Desk development rules
 
+## Option pricing safety
+
+Never initiate a competing IBKR brokerage session, upload brokerage credentials, or depend on TWS availability. Never reverse IV with an underlying observation after the option quote, substitute unrelated contract inputs, claim indicative data is executable, or infer live extended-hours coverage from exchange hours. Interpolation must be bracketed and expiry/side specific; label assumptions and keep risk/actual fills authoritative.
+
+
 ## Opening estimate safeguards (v3.71.0 candidate)
 
 For standard equity/ETF contracts before 9:30 ET, never choose a stale/indicative midpoint just because its timestamp is recent. Use an unanchored, time-aware model with fresh premarket underlying and an explicit IV assumption; retain the observed reference separately. Never fabricate IV, price, quote time, or actual fills. Relative IV sensitivity is not a guaranteed range. Keep IV/sensitivity and provenance in collapsed Quote details, not a separate calculator; both pricing fields are directly editable and last edited input drives the other without overwriting it. A modeled premium is a planning input only; require actual fill for execution records. Preserve all manual inputs, quote-source labels, portfolio limits and existing no-polling architecture. Reject unsupported index settlement estimates.

@@ -1,3 +1,4 @@
+import {parsePricingContract,calibrateExact,interpolateCurve,qualityQuote} from '../lib/pricing-calibration.mjs';
 /* Optional read-only Alpaca Basic indicative option snapshot. Env-only keys.
    This endpoint never uses trading APIs or places orders. */
 const allowedOrigin='https://swing-risk-desk-vercel-v11.vercel.app';
@@ -35,17 +36,32 @@ export default async function handler(req,res){
   if(optionResponse.status!=='fulfilled')throw Error('Option quote service timed out');
   const r=optionResponse.value;
   if(!r.ok){if(r.status===401||r.status===403)return res.status(502).json({error:'Alpaca market-data authorization failed. Check free Basic API credentials and entitlements.'});throw Error('Indicative option snapshot unavailable (HTTP '+r.status+').');}
-  const data=await r.json();const snap=data.snapshots?.[symbol];
+  const data=await r.json();const snap=data.snapshots?.[symbol]||(req.query?.pricing==='1'?{}:null);
   if(!snap)return res.status(404).json({error:'No indicative snapshot for that exact contract. Enter today’s spot and IV manually.'});
   const numeric=n=>Number.isFinite(Number(n))&&n!==null&&n!==undefined?Number(n):null;
   const b=numeric(snap.latestQuote?.bp),a=numeric(snap.latestQuote?.ap),iv=numeric(snap.impliedVolatility);
   let spot=null,spotAt=null;
   if(stockResponse.status==='fulfilled' && stockResponse.value.ok){const stock=await stockResponse.value.json();spot=numeric(stock.trade?.p);spotAt=stock.trade?.t||null;}
   const quoteAt=snap.latestQuote?.t||null;
+  const advanced=req.query?.pricing==='1';
+  const contract=advanced?parsePricingContract(symbol):null;
   let anchor=null;
-  if(req.query?.anchor==='1'&&!(iv>0)&&b>0&&a>=b&&Number.isFinite(Date.parse(quoteAt))){
+  if((req.query?.anchor==='1'||advanced&&contract&&qualityQuote(snap))&&!(iv>0)&&b>0&&a>=b&&Number.isFinite(Date.parse(quoteAt))){
     const qt=Date.parse(quoteAt),st=Date.parse(spotAt);
-    if(!(spot>0&&Number.isFinite(st)&&Math.abs(st-qt)<=120000))anchor=await historicalAnchor(stockSymbol,quoteAt,headers);
+    if(!(spot>0&&Number.isFinite(st)&&st<=qt&&qt-st<=120000))anchor=await historicalAnchor(stockSymbol,quoteAt,headers);
+  }
+  let calibrated=null;
+  if(advanced&&contract){
+    const observations=[{price:spot,at:spotAt},{price:anchor?.anchorSpotUsd,at:anchor?.anchorSpotAt}];
+    calibrated=calibrateExact(contract,snap,observations);
+    if(!calibrated){
+      // One bounded chain request, only when exact calibration is unavailable.
+      const params=new URLSearchParams({feed:'indicative',root_symbol:contract.ticker,expiration_date:contract.expiry,type:contract.optionType.toLowerCase(),strike_price_gte:String(contract.strike*.94),strike_price_lte:String(contract.strike*1.06),limit:'100'});
+      try{
+        const chain=await fetch('https://data.alpaca.markets/v1beta1/options/snapshots/'+encodeURIComponent(contract.ticker)+'?'+params,{headers,signal:AbortSignal.timeout(3500)});
+        if(chain.ok){const body=await chain.json();if(!body.next_page_token)calibrated=interpolateCurve(contract,body.snapshots,observations);}
+      }catch{} // No fabricated IV or unbounded retries.
+    }
   }
   return res.status(200).json({
     provider:'Alpaca Basic indicative options / IEX underlying',quoteType:'INDICATIVE_NOT_OPRA',
@@ -53,7 +69,8 @@ export default async function handler(req,res){
     symbol,optionBidUsd:b!==null&&b>=0?b:null,optionAskUsd:a!==null&&a>=0?a:null,
     ivPct:iv!==null&&iv>0?iv*100:null,thetaPerSharePerDay:numeric(snap.greeks?.theta),
     spotUsd:spot!==null&&spot>0?spot:null,quoteAt,underlyingAt:spotAt,requestedAt:new Date().toISOString(),
-    missingIv:iv===null||iv<=0,...(anchor||{})
+    missingIv:iv===null||iv<=0,...(anchor||{}),
+    ...(advanced?{ivPct:calibrated?.ivPct??null,ivAt:calibrated?.ivAt??null,ivSource:calibrated?.ivSource??'Unavailable',confidence:calibrated?.confidence??'unavailable',missingIv:!calibrated,quoteQuality:qualityQuote(snap)?'usable':'rejected',quoteFresh:Boolean(qualityQuote(snap)&&Date.now()-Date.parse(quoteAt)<=15*60000)}:{})
   });
  }catch(err){return res.status(502).json({error:'Free indicative quote unavailable. Enter today’s values manually. ('+String(err.message||'provider error').slice(0,120)+')'});}
 }

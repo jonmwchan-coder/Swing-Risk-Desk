@@ -698,7 +698,7 @@ function renderIntradayPanel(m,actual=m){
   }
   if(driver==='price'&&model&&Number(f.elements.scenarioSpot.value)>0)range=model.range(Number(f.elements.scenarioSpot.value));
   if(model)source='IV '+model.ivPct.toFixed(1)+'%'+(model.manual?' (manual)':model.ivAt?' · quote date '+fmtDate(torontoToday(new Date(model.ivAt))):'')+ (range?' · IV ±20%: '+usd(range.low)+'–'+usd(range.high):'');
-  openingResult.textContent=[source,exact?.mid>0?'Reference mid '+usd(exact.mid):'',exact?.quoteAt?'Quote '+analysisTime(exact.quoteAt):'',trade?'Underlying '+analysisTime(trade.at)+' · '+(trade.feed||''): '',!model?'Model unavailable · refresh or enter IV manually.':'',estimatedPremium?'Enter actual fill premium before recording.':''].filter(Boolean).join(' · ');
+  openingResult.textContent=[source,exact?.ivSource,exact?.mid>0?'Reference mid '+usd(exact.mid):'',exact?.quoteAt?'Quote '+analysisTime(exact.quoteAt):'',trade?'Underlying '+analysisTime(trade.at)+' · '+(trade.feed||''): '',!model?'Model unavailable · refresh or enter IV manually.':'',estimatedPremium?'Enter actual fill premium before recording.':''].filter(Boolean).join(' · ');
  };
  const invalidatePricing=()=>{openingToken++;loading=false;pricing=null;openingRefresh.disabled=!live||upcoming||locked;openingRefresh.textContent='↻ Refresh premium';f.elements.scenarioSpot.value='';spotNote.textContent='';openingResult.textContent='Contract changed · refresh quote.';f.elements.openingIv.value='';if(estimatedPremium){f.elements.price.value='';estimatedPremium=false;}driver=Number(f.elements.price.value)>0?'price':'';premiumNote.textContent='';};
  async function refreshIntradayPricing(){
@@ -706,8 +706,8 @@ function renderIntradayPanel(m,actual=m){
   if(!symbol||!live||upcoming||locked||loading)return;
   const token=++openingToken;loading=true;openingRefresh.disabled=true;
   openingRefresh.textContent='Refreshing…';
-  const get=async path=>{try{const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)});return response.ok?await response.json():null;}catch{return null;}};
-  const [quote,stock]=await Promise.all([get('/api/option-quote?symbol='+encodeURIComponent(symbol)),get('/api/underlying-price?symbol='+encodeURIComponent(c.ticker))]);
+  const get=async path=>{try{const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(22000)});return response.ok?await response.json():null;}catch{return null;}};
+  const [quote,stock]=await Promise.all([get('/api/option-quote?symbol='+encodeURIComponent(symbol)+'&pricing=1'),get('/api/underlying-price?symbol='+encodeURIComponent(c.ticker))]);
   if(!f.isConnected||token!==openingToken||account().id!==a.id||draftContractKey(currentContract())!==draftContractKey(c))return;
   loading=false;openingRefresh.disabled=locked;openingRefresh.textContent='↻ Refresh premium';
   const exact=quote?.symbol===symbol?quote:null,now=new Date();
@@ -715,7 +715,7 @@ function renderIntradayPanel(m,actual=m){
   const old=pricing?.symbol===symbol?pricing:null,bid=Number(exact?.optionBidUsd),ask=Number(exact?.optionAskUsd);
   const oldIvTime=Date.parse(old?.ivAt||old?.quoteAt);
   const prior=old&&Number(old.ivPct)>0&&Number.isFinite(oldIvTime)&&isQuickPremarket(now,state.customClosed||[])&&torontoToday(new Date(oldIvTime))===onOrBeforeSession(dayOffset(today(),-1),state.customClosed||[]);
-  pricing={symbol,trade:trades[0]||old?.trade||null,ivPct:prior?old.ivPct:exact?.ivPct,ivAt:prior?(old.ivAt||old.quoteAt):exact?.quoteAt,quoteAt:exact?.quoteAt,mid:bid>0&&ask>=bid?(bid+ask)/2:null};
+  pricing={symbol,trade:trades[0]||old?.trade||null,ivPct:exact?.ivPct??(prior?old.ivPct:null),ivAt:exact?.ivPct?(exact.ivAt||exact.quoteAt):(prior?(old.ivAt||old.quoteAt):null),ivSource:exact?.ivPct?exact.ivSource:(prior?old.ivSource:null),quoteAt:exact?.quoteAt,mid:exact?.quoteQuality!=='rejected'&&bid>0&&ask>=bid?(bid+ask)/2:null};
   if(driver==='price'&&!Number(f.elements.price.value)||driver==='underlying'&&!Number(f.elements.scenarioSpot.value))driver='';
   if(!driver&&Number(f.elements.price.value)>0&&!estimatedPremium)driver='price';
   reprice();preview();
@@ -2180,7 +2180,7 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
    if(check.status===404||check.status===422)throw Error(check.data.error||'Selected contract is not active in Alpaca.');
    verified=check.ok;
   }
-  const response=await fetch(`/api/option-quote?symbol=${encodeURIComponent(symbol)}`,{cache:'no-store',signal:controller.signal});
+  const response=await fetch(`/api/option-quote?symbol=${encodeURIComponent(symbol)}&pricing=1`,{cache:'no-store',signal:controller.signal});
   const data=await response.json().catch(()=>({}));
   if(!current())return;
   if(!response.ok){
@@ -2678,9 +2678,9 @@ async function refreshPositionAnalysisQuote(){
  const symbol=buildOCCSymbol(draftContract(ctx.x.position));if(!symbol)return;
  session.controller?.abort();const controller=new AbortController(),token=++session.token;
  session.controller=controller;session.busy=true;session.status='Requesting exact contract and underlying…';renderPositionAnalysis();
- const timeout=setTimeout(()=>controller.abort(),15000);
+ const timeout=setTimeout(()=>controller.abort(),22000);
  try{
-  const response=await fetch('/api/option-quote?symbol='+encodeURIComponent(symbol),{cache:'no-store',signal:controller.signal});
+  const response=await fetch('/api/option-quote?symbol='+encodeURIComponent(symbol)+'&pricing=1',{cache:'no-store',signal:controller.signal});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.symbol!==symbol)throw Error(data.error||'Quote unavailable for this contract.');
   if(positionAnalysisSession!==session||session.token!==token||!positionAnalysisContext(session)?.live)return;
@@ -2688,10 +2688,10 @@ async function refreshPositionAnalysisQuote(){
   const positive=x=>x!==null&&x!==undefined&&Number.isFinite(Number(x))&&Number(x)>0;
   v.spot=positive(data.spotUsd)?String(data.spotUsd):'';
   if(!v.ivManual||!(Number(v.ivPct)>0))v.ivPct=positive(data.ivPct)&&Number(data.ivPct)<=1000?String(data.ivPct):'';
-  const bid=Number(data.optionBidUsd),ask=Number(data.optionAskUsd),valid=data.optionBidUsd!=null&&data.optionAskUsd!=null&&Number.isFinite(bid)&&Number.isFinite(ask)&&bid>=0&&ask>0&&ask>=bid;
+  const bid=Number(data.optionBidUsd),ask=Number(data.optionAskUsd),valid=data.quoteQuality!=='rejected'&&data.quoteFresh!==false&&data.optionBidUsd!=null&&data.optionAskUsd!=null&&Number.isFinite(bid)&&Number.isFinite(ask)&&bid>=0&&ask>0&&ask>=bid;
   v.bid=valid?String(bid):'';v.ask=valid?String(ask):'';
   v.quoteAt=typeof data.quoteAt==='string'&&Number.isFinite(Date.parse(data.quoteAt))?data.quoteAt:'';
-  v.quoteSource=data.provider||'Alpaca indicative';session.status=[!v.spot?'Underlying unavailable; enter manually.':'',!v.ivPct?'IV unavailable; enter broker IV.':'',!valid?'No valid option midpoint; theoretical model only.':'Indicative bid/ask loaded.',v.ivManual?'Using saved/manual IV.':''].filter(Boolean).join(' ');
+  v.quoteSource=[data.provider||'Alpaca indicative',data.ivSource].filter(Boolean).join(' · ');session.status=[!v.spot?'Underlying unavailable; enter manually.':'',!v.ivPct?'IV unavailable; enter broker IV.':'',!valid?'No valid option midpoint; theoretical model only.':'Indicative bid/ask loaded.',v.ivManual?'Using saved/manual IV.':''].filter(Boolean).join(' ');
   if(valid){positionQuotes.set(symbol,{refreshedAt:Date.now(),mid:(bid+ask)/2,at:v.quoteAt||null});updatePositionQuoteCells();}
   updatePositionQuoteCells();
  }catch(err){
