@@ -14,7 +14,7 @@ const fetcher=async(url,opts)=>{
  if(url.startsWith(market+'/rest/v1/trade_lab_events?')&&new URL(url).searchParams.get('select')?.startsWith('source_id:'))return reply(cloudPending&&new URL(url).searchParams.get('kind')==='eq.record'?[{source_id:'record-1',entry:raw}]:[]);
  if(url.startsWith(market+'/rest/v1/trade_lab_events?'))return reply(recorded?[{payload:{id:'record-1',status:'live',calendarDate:day,fields:{instrument:'0DTE',account:'IBKR 0DTE'},riskDeskEntry:foreign?{...raw,recordId:'other'}:raw}}]:[]);
  if(url.endsWith('/risk_bridge_enabled'))return reply(true);
- if(url.endsWith('/risk_bridge_context'))return reply({...context,receipt:existing});
+ if(url.endsWith('/risk_bridge_context')||url.endsWith('/risk_bridge_risk_context'))return reply({...context,receipt:existing});
  if(url.endsWith('/risk_bridge_portfolios'))return reply([{id:'cash',name:'Cash'}]);
  if(url.endsWith('/risk_bridge_commit')){const body=JSON.parse(opts.body);assert.equal(Object.hasOwn(body,'p_state'),false);assert.equal(body.p_market_owner,marketId);assert.equal(body.p_portfolio_id,'cash');existing=body.p_receipt;return reply({status:'committed',receipt:existing});}
  return reply({},500);
@@ -44,3 +44,16 @@ assert.equal(calls.filter(x=>x.url.startsWith(market)).every(x=>x.opts.headers.a
 assert.equal(calls.filter(x=>x.url.includes('/rest/v1/rpc/')).every(x=>x.opts.headers.apikey==='desk-service-fixture'),true);
 const disabled=createRiskBridgeHandler({...config,enabled:false},{fetcher,now});assert.equal((await disabled(request({action:'risk',accountKey:raw.accountKey}))).status,503);
 console.log('Authenticated bridge handler tests passed');
+const guarded=createRiskBridgeHandler({...config,requireEfficientClient:true},{fetcher,now});
+const beforeGuard=calls.length;
+assert.equal((await guarded(request({action:'risk',accountKey:raw.accountKey}))).status,426);
+assert.equal((await guarded(request({action:'receipt',accountKey:raw.accountKey,recordId:raw.recordId}))).status,426);
+assert.equal(calls.length,beforeGuard,'obsolete clients must not trigger auth or database requests');
+assert.equal((await guarded(request({action:'risk',accountKey:raw.accountKey,bridgeProtocol:2}))).status,200);
+assert.equal((await guarded(request({action:'portfolios'},deskOrigin))).status,200);
+
+const compact=createRiskBridgeHandler({...config,requireEfficientClient:true,compactRiskContext:true},{fetcher,now});
+const beforeCompact=calls.length;
+assert.equal((await compact(request({action:'risk',accountKey:raw.accountKey,bridgeProtocol:2}))).status,200);
+assert.ok(calls.slice(beforeCompact).some(x=>x.url.endsWith('/risk_bridge_risk_context')));
+assert.ok(!calls.slice(beforeCompact).some(x=>x.url.endsWith('/risk_bridge_context')));

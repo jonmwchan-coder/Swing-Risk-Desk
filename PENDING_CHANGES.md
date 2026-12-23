@@ -1,5 +1,10 @@
 # Pending changes
 
+## v3.71.1 — emergency egress incident (authorized 2026-12-23)
+
+Incident email 17.26 GB / 5.5 GB, restrictions Dec 26. Edge v6 guard and v7 compact projection deployed. Live SQL read measured 316269 → 22645 bytes; identical revision/receipt/unresolved count; service-role-only. Local full suite 433/433 and paired integration passed. Frontend release and fresh log observation pending; local Chromium binary unavailable. Do not revert to unbounded legacy bridge. Billing grace extension or plan upgrade remains separate user decision.
+
+
 ## v3.71.0 — opening premium model (production authorized after release checks)
 
 Production verified v3.70.1, main d07b2f7b512f7a5b0499c86438e3e0c98a4a8d05, Vercel dpl_BavgTonL2yLVUzXzsRMWoMF59oTn READY; rollback baseline. User requested the estimator after TSLA Dec 23 385P pricing discrepancy, and explicitly approved deployment Dec 23 after compact UI changes and regression tests. The actual morning spot/IV/premium sequence is unavailable; synthetic fixture tests the exact option at $390 spot, 60% IV and $4.825 unrelated indicative midpoint. Base $0.7724, stress sensitivity $0.4305–$1.1616. No measured opening-price accuracy claim. Existing data providers and read-only APIs are unchanged; no new credentials or schema migration. Local unit and isolated integration checks required, then GitHub Actions actual Chromium desktop/mobile (local executable missing). Production authorized; exact candidate must pass full regression, linked integration, hosted actual Chromium and production alias verification before release. Historical premarket chart logging, volatility surface calibration, index settlement and verified historical opening data are outside this release.
