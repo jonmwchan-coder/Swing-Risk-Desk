@@ -1,8 +1,12 @@
 # Swing Risk Desk development rules
 
+## Opening estimate safeguards (v3.71.0 candidate)
+
+For standard equity/ETF contracts before 9:30 ET, never choose a stale/indicative midpoint just because its timestamp is recent. Use an unanchored, time-aware model with fresh premarket underlying and an explicit IV assumption; retain the observed reference separately. Never fabricate IV, price, quote time, or actual fills. Relative IV sensitivity is not a guaranteed range. Keep IV/sensitivity and provenance in collapsed Quote details, not a separate calculator; both pricing fields are directly editable and last edited input drives the other without overwriting it. A modeled premium is a planning input only; require actual fill for execution records. Preserve all manual inputs, quote-source labels, portfolio limits and existing no-polling architecture. Reject unsupported index settlement estimates.
+
 ## Premarket pricing and input stability
 
-Do not treat a zero bid, crossed market, missing IV, stale quote or a modeled price as a current executable quote. Prefer a fresh exact-contract indicative midpoint for automatic estimates; preserve manual drivers and original timestamps. Preserve the native focused input through asynchronous quote/sync redraws; never retain a stale editor across account/contract changes. Do not introduce recurring quote or database polling.
+Do not treat a zero bid, crossed market, missing IV, stale quote or a modeled price as a current executable quote. In the regular session prefer a fresh exact-contract indicative midpoint for automatic estimates; preserve manual drivers and original timestamps. Preserve the native focused input through asynchronous quote/sync redraws; never retain a stale editor across account/contract changes. Do not introduce recurring quote or database polling.
 
 ## v3.70.0 — phantom loss exposure
 

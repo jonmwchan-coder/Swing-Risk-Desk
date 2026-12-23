@@ -1,6 +1,10 @@
 # Pending changes
 
-## v3.70.1 — quote and editor focus (awaiting production authorization)
+## v3.71.0 — opening premium model (production authorized after release checks)
+
+Production verified v3.70.1, main d07b2f7b512f7a5b0499c86438e3e0c98a4a8d05, Vercel dpl_BavgTonL2yLVUzXzsRMWoMF59oTn READY; rollback baseline. User requested the estimator after TSLA Dec 23 385P pricing discrepancy, and explicitly approved deployment Dec 23 after compact UI changes and regression tests. The actual morning spot/IV/premium sequence is unavailable; synthetic fixture tests the exact option at $390 spot, 60% IV and $4.825 unrelated indicative midpoint. Base $0.7724, stress sensitivity $0.4305–$1.1616. No measured opening-price accuracy claim. Existing data providers and read-only APIs are unchanged; no new credentials or schema migration. Local unit and isolated integration checks required, then GitHub Actions actual Chromium desktop/mobile (local executable missing). Production authorized; exact candidate must pass full regression, linked integration, hosted actual Chromium and production alias verification before release. Historical premarket chart logging, volatility surface calibration, index settlement and verified historical opening data are outside this release.
+
+## v3.70.1 — quote and editor focus (released)
 
 Base: live v3.70.0, main 2e157e1201b171f8c2851c430c0df25d6ad3a12d, deployment dpl_G1xjXsnJ4e9dianzTQQbRW4x3fzD (rollback). Live read-only sample of TSLA Dec 24 $390C at 9:15 ET returned bid USD 4.00, ask 5.65; $450C had zero bid and no IV. No valid midpoint is fabricated. Production authorization received Dec 23. Candidate requires passing full Node, independent integration and desktop/mobile Chromium checks before merge; initial browser fixture recovery prompt corrected.
 

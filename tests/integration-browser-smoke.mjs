@@ -89,7 +89,7 @@ try{
  const until=async expression=>{const deadline=Date.now()+30000;while(Date.now()<deadline){if(await evaluate(expression))return;await wait(150);}throw Error('DOM readiness check timed out: '+expression+'; viewport: '+JSON.stringify(await evaluate('({width:innerWidth,scrollY,active:[...document.querySelectorAll("#deskNav .active")].map(x=>x.dataset),hero:document.querySelector("#riskHero").getBoundingClientRect().bottom,open:document.querySelector("#openPositionsSectionHead").getBoundingClientRect().top,banner:document.querySelector("#compactRisk").getBoundingClientRect().bottom})')));};
  // Assert the field groups, semantic order and lack of row overflow.
  const contractRow=async(scope,expiry,width)=>{
-  const names=['ticker','optionType',expiry,'strike',...(expiry==='listedExpiry'?['scenarioSpot']:[]),'price','fee'];
+  const names=['ticker','optionType',expiry,'strike','scenarioSpot','price','fee'];
   const result=await evaluate(`(()=>{const scope=document.querySelector(${JSON.stringify(scope)});if(!scope)return {error:'contract scope missing'};const fields=${JSON.stringify(names)}.map(n=>scope.querySelector('[name="'+n+'"]'));if(fields.some(f=>!f))return {error:'contract field missing'};let row=fields[0].parentElement;while(row&&!fields.every(f=>row.contains(f)))row=row.parentElement;if(!row)return {error:'contract row missing'};const groups=fields.map(f=>{while(f.parentElement!==row)f=f.parentElement;return f});return {count:row.children.length,ordered:groups.every((g,i)=>row.children[i]===g),fits:row.scrollWidth<=row.clientWidth+1,visible:fields.every(f=>f.getBoundingClientRect().width>0),desktopAligned:groups.every(g=>Math.abs(g.getBoundingClientRect().top-groups[0].getBoundingClientRect().top)<2)}})()`);
   assert.equal(result.count,names.length,scope+' contract groups at '+width+': '+JSON.stringify(result));
   assert.equal(result.ordered,true,scope+' contract field order at '+width);
@@ -639,6 +639,7 @@ try{
  await evaluate(`(()=>{const select=document.getElementById('accountSelect');select.value='swing-test';select.dispatchEvent(new Event('change'));document.querySelector('[data-action=add-plan-idea]').click();const card=document.querySelector('#quickPlanner .is-expanded');
   for(const [name,value] of [['ticker','TSLA'],['expiry','2026-12-18'],['strike','390']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
   const original=window.fetch.bind(window);window.fetch=(url,...args)=>{
+   if(typeof url==='string'&&url.startsWith('/api/underlying-price?')&&url.includes('TSLA'))return Promise.resolve(Response.json({ticker:'TSLA',price:390,at:new Date().toISOString(),feed:'iex'}));
    if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return new Promise(resolve=>{window.qaResolveQuote=iv=>resolve(Response.json({symbol:'TSLA261218C00390000',optionBidUsd:4,optionAskUsd:5.65,spotUsd:390,ivPct:iv,quoteAt:new Date().toISOString()}));});
    return original(url,...args);
   };
@@ -646,7 +647,18 @@ try{
  })()`);
  await until('typeof window.qaResolveQuote==="function"');
  await evaluate('window.qaResolveQuote(null);true');
- await until('document.querySelector("#quickPlanner .is-expanded [name=price]")?.value==="4.825"');
+ await until('!document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Estimate unavailable/);
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-idea-quote]").textContent'),/reference mid/);
+ await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").click();true');
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(45);true');
+ await until('Number(document.querySelector("#quickPlanner .is-expanded [name=price]").value)>0');
+ assert.notEqual(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/IV ±20%/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded .draft-quote-detail").open'),false);
+ assert.doesNotMatch(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/IV/);
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const spot=card.querySelector('[name=scenarioSpot]');spot.focus();spot.value='39';spot.dispatchEvent(new Event('input',{bubbles:true}));window.qaSpot=spot;return true})()`);
@@ -660,6 +672,33 @@ try{
   await until('!window.qaSpot.isConnected');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),"391.25");
  }
+ // Same model in the 0DTE risk form, with actual fill protection.
+ await seed('2026-12-23T14:27:21Z',{...swingFixture,revision:4000});
+ await evaluate(`(()=>{const f=document.getElementById('intradayEntryForm');
+  const original=window.fetch.bind(window);window.fetch=(url,...args)=>{
+   if(typeof url==='string'&&url.startsWith('/api/underlying-price?')&&url.includes('TSLA'))return Promise.resolve(Response.json({ticker:'TSLA',price:390,at:new Date().toISOString(),feed:'iex'}));
+   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return Promise.resolve(Response.json({symbol:'TSLA261223P00385000',optionBidUsd:4,optionAskUsd:5.65,ivPct:60,quoteAt:new Date().toISOString()}));
+   return original(url,...args);
+  };
+  for(const [name,value] of [['ticker','TSLA'],['optionType','Put'],['strike','385'],['plannedLossPct','20']]){f.elements[name].value=value;f.elements[name].dispatchEvent(new Event('input',{bubbles:true}));}
+  f.querySelector('#intradayOpeningRefresh').click();return true;
+ })()`);
+ await until('document.querySelector("#intradayEntryForm [name=price]").value==="0.7724"');
+ assert.match(await evaluate('document.querySelector("#intradayOpeningResult").textContent'),/IV 60.0%/);
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm .draft-quote-detail").open'),false);
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'0.7724');
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
+ assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await contractRow('#intradayEntryForm','expiry',width);
+  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.scenarioSpot.value="391";f.elements.scenarioSpot.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+  assert.ok(Number(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'))<0.7724);
+  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.price.value="0.7724";f.elements.price.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
+  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").value'),'390.00');
+  assert.match(await evaluate('document.querySelector("[data-intraday-spot-source]").textContent'),/Est. underlying/);
+ }
+
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
 }catch(e){console.error('Browser smoke failed; Chromium output:\n'+(chrome?.logs()??'')+'\nFixture server output:\n'+(server?.logs()??''));throw e;}finally{ws?.close();closeJobs();await stop(chrome);await stop(server);if(profile)await rm(profile,{recursive:true,force:true});}
