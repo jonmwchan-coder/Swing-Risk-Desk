@@ -1,3 +1,7 @@
+## 3.71.2 incident hardening
+
+Active/focused-only routine revision read, owner-scoped browser lease; local writes and manual sync bypass lease. Service-only compact receipt batch (40 IDs), durable per-owner weighted read circuit breaker (20/min, 600/hour, 1800/day). Risk reads cost 1, receipt reads cost 4. Mutations and final risk checks unchanged. Implemented for authorized release; verify production commit, deployment and bounded live logs.
+
 # Pending changes
 
 ## v3.71.1 — emergency egress incident (authorized 2026-12-23)

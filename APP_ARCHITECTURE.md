@@ -1,3 +1,7 @@
+## Cloud egress safeguards (2026-12-23)
+
+Active/focused-only routine revision read, owner-scoped browser lease; local writes and manual sync bypass lease. Service-only compact receipt batch (40 IDs), durable per-owner weighted read circuit breaker (20/min, 600/hour, 1800/day). Risk reads cost 1, receipt reads cost 4. Mutations and final risk checks unchanged. Hidden or idle routine reads stop; fresh device initialization, on-demand reads, actual saves and event-driven updates may still make requests.
+
 # Swing Risk Desk — architecture and data-safety map
 
 ## v3.71.1 — egress containment

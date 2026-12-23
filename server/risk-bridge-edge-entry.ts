@@ -8,5 +8,7 @@ Deno.serve(createRiskBridgeHandler({
  marketPublicKey:'sb_publishable_yAtIkTPfisKRLPx0Tpd6jA_ybsdWUMm',
  requireEfficientClient:true,
  compactRiskContext:true,
+ compactReceiptContext:true,
+ readBudget:true,
  enabled:true // Activation is controlled by private risk_bridge_control, default false.
 }));
