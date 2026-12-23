@@ -1,5 +1,9 @@
 # Pending changes
 
+## v3.70.1 — quote and editor focus (awaiting production authorization)
+
+Base: live v3.70.0, main 2e157e1201b171f8c2851c430c0df25d6ad3a12d, deployment dpl_G1xjXsnJ4e9dianzTQQbRW4x3fzD (rollback). Live read-only sample of TSLA Dec 24 $390C at 9:15 ET returned bid USD 4.00, ask 5.65; $450C had zero bid and no IV. No valid midpoint is fabricated. Production authorization received Dec 23. Candidate requires passing full Node, independent integration and desktop/mobile Chromium checks before merge; initial browser fixture recovery prompt corrected.
+
 ## v3.70.0 — dashboard exposure (approved for production after checks)
 
 Baseline v3.69.1 main a04b5294fa3b57114c64c2ee7977f3d129c795c9, production dpl_8MC4Cs5NLsB8GHPfQcq54fuXXfM7 READY (rollback). Approved Dec 22. Swing dashboard inner loss ring, position filter/legend, collapsed state, compact sticky aggregate and shared refresh icons. No risk, ledger, DB or sync protocol changes. Local 428/428 Node tests passed. Require strict integration and actual Chromium CI before merge; PR and Vercel track release verification.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickPremiumModel,impliedQuickUnderlying} from '../lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium} from '../lib/quick-premium.mjs';
 import {buildOCCSymbol} from '../lib/option-preview.mjs';
 
 const beforeOpen=new Date('2026-12-18T14:27:21Z');
@@ -26,4 +26,22 @@ test('put inversion works in the opposite direction and rejects impossible price
  assert.ok(model.price(100)>model.price(102));
  assert.ok(Math.abs(impliedQuickUnderlying(model,put,model.price(102))-102)<1e-8);
  assert.equal(impliedQuickUnderlying(model,put,110),null);
+});
+
+test('fresh exact-contract premarket midpoint wins even when IV is missing, while scenario edits keep using the model',()=>{
+ const idea={contractSymbol:buildOCCSymbol(contract),quoteStatus:'indicative',marketMid:'4.825',preview:{quoteAt:'2026-12-18T14:13:00Z'}};
+ const now=new Date('2026-12-18T14:15:00Z');
+ assert.equal(freshQuickMidpoint(contract,idea,now),true);
+ assert.equal(freshQuickMidpoint({...contract,strike:106},idea,now),false);
+ assert.equal(freshQuickMidpoint(contract,idea,new Date('2026-12-18T15:00:00Z')),false);
+ assert.equal(freshQuickMidpoint(contract,{...idea,quoteStatus:'unavailable'},now),false);
+ assert.equal(freshQuickMidpoint(contract,{...idea,marketMid:''},now),false);
+ const values={spot:'104',autoModel:true,model:{opening:true,price:()=>3.5}};
+ assert.deepEqual(resolveQuickPremium(idea,values,true),{price:'4.825',label:''});
+ assert.deepEqual(resolveQuickPremium({...idea,premiumDriver:'underlying'},values,true),{price:'3.5000',label:'Est. at open'});
+ assert.equal(resolveQuickPremium({...idea,priceManual:true},values,true),null);
+ assert.deepEqual(resolveQuickPremium(idea,values,false),{price:'3.5000',label:'Est. at open'});
+ assert.equal(resolveQuickPremium(idea,{spot:'104',autoModel:true},false),null);
+ assert.deepEqual(resolveQuickPremium({...idea,modeledPremium:'Est. at open'},{spot:'104',autoModel:true,model:{price:()=>0.001}},false),{price:'4.825',label:''});
+ assert.deepEqual(resolveQuickPremium({...idea,premiumDriver:'underlying'},{spot:'104'},true),{price:'',label:''});
 });

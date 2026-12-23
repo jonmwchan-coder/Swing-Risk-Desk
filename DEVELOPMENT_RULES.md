@@ -1,5 +1,9 @@
 # Swing Risk Desk development rules
 
+## Premarket pricing and input stability
+
+Do not treat a zero bid, crossed market, missing IV, stale quote or a modeled price as a current executable quote. Prefer a fresh exact-contract indicative midpoint for automatic estimates; preserve manual drivers and original timestamps. Preserve the native focused input through asynchronous quote/sync redraws; never retain a stale editor across account/contract changes. Do not introduce recurring quote or database polling.
+
 ## v3.70.0 — phantom loss exposure
 
 Never add indicative unrealized losses to used capacity, alter reserved risk, or allow gains to offset gross loss monitoring. Keep sticky exposure unfiltered, selected-account only, and historical views without live marks. Missing marks must not be reported as zero. Reuse existing quote queue, no extra polling or synced UI preferences.
