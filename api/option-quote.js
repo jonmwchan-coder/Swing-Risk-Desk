@@ -1,6 +1,19 @@
 /* Optional read-only Alpaca Basic indicative option snapshot. Env-only keys.
    This endpoint never uses trading APIs or places orders. */
 const allowedOrigin='https://swing-risk-desk-vercel-v11.vercel.app';
+// Opt-in anchor for Market State's missing-IV fallback. Only completed IEX
+// bars near the exact option quote time are admissible; never use future bars.
+async function historicalAnchor(ticker,quoteAt,headers,now=Date.now()){
+ const t=Date.parse(quoteAt);if(!Number.isFinite(t)||t>now||now-t>6*86400000)return null;
+ const params=new URLSearchParams({timeframe:'1Min',start:new Date(t-180000).toISOString(),end:new Date(t).toISOString(),feed:'iex',limit:'10'});
+ try{
+  const r=await fetch('https://data.alpaca.markets/v2/stocks/'+encodeURIComponent(ticker)+'/bars?'+params,{headers,signal:AbortSignal.timeout(4500)});
+  if(!r.ok)return null;const body=await r.json();
+  const bars=Array.isArray(body.bars)?body.bars:[];
+  const candidates=bars.map(b=>({price:Number(b.c),at:Date.parse(b.t)+60000})).filter(b=>Number.isFinite(b.price)&&b.price>0&&Number.isFinite(b.at)&&b.at<=t&&t-b.at<=120000).sort((a,b)=>b.at-a.at);
+  return candidates.length?{anchorSpotUsd:candidates[0].price,anchorSpotAt:new Date(candidates[0].at).toISOString()}:null;
+ }catch{return null;}
+}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store, max-age=0');
  if(req.method!=='GET')return res.status(405).json({error:'GET only'});
@@ -29,13 +42,18 @@ export default async function handler(req,res){
   let spot=null,spotAt=null;
   if(stockResponse.status==='fulfilled' && stockResponse.value.ok){const stock=await stockResponse.value.json();spot=numeric(stock.trade?.p);spotAt=stock.trade?.t||null;}
   const quoteAt=snap.latestQuote?.t||null;
+  let anchor=null;
+  if(req.query?.anchor==='1'&&!(iv>0)&&b>0&&a>=b&&Number.isFinite(Date.parse(quoteAt))){
+    const qt=Date.parse(quoteAt),st=Date.parse(spotAt);
+    if(!(spot>0&&Number.isFinite(st)&&Math.abs(st-qt)<=120000))anchor=await historicalAnchor(stockSymbol,quoteAt,headers);
+  }
   return res.status(200).json({
     provider:'Alpaca Basic indicative options / IEX underlying',quoteType:'INDICATIVE_NOT_OPRA',
     note:'Indicative option prices are modified and not executable OPRA bid/ask; underlying IEX trade is not consolidated NBBO.',
     symbol,optionBidUsd:b!==null&&b>=0?b:null,optionAskUsd:a!==null&&a>=0?a:null,
     ivPct:iv!==null&&iv>0?iv*100:null,thetaPerSharePerDay:numeric(snap.greeks?.theta),
     spotUsd:spot!==null&&spot>0?spot:null,quoteAt,underlyingAt:spotAt,requestedAt:new Date().toISOString(),
-    missingIv:iv===null||iv<=0
+    missingIv:iv===null||iv<=0,...(anchor||{})
   });
  }catch(err){return res.status(502).json({error:'Free indicative quote unavailable. Enter today’s values manually. ('+String(err.message||'provider error').slice(0,120)+')'});}
 }

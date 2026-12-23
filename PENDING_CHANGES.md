@@ -1,5 +1,9 @@
 # Pending changes
 
+## Pending — Market State read-only historical IV anchor
+
+Branch feature/market-state-historical-iv-anchor, based on V3.71.0 production a0dd35e66501625f1a89141dc195e631e6a51eeb. Optional anchor=1 on existing option-quote API returns completed historical minute close near quote time when provider IV is missing and current stock price is not contemporaneous. Existing callers unaffected. No UI, trades, portfolio, schema, credentials or production changes. Targeted API tests 3/3 passed. Deploy only alongside explicitly approved Market State V31.11.2 release, before Market State client; validate real premarket source availability.
+
 ## v3.71.0 — opening premium model (production authorized after release checks)
 
 Production verified v3.70.1, main d07b2f7b512f7a5b0499c86438e3e0c98a4a8d05, Vercel dpl_BavgTonL2yLVUzXzsRMWoMF59oTn READY; rollback baseline. User requested the estimator after TSLA Dec 23 385P pricing discrepancy, and explicitly approved deployment Dec 23 after compact UI changes and regression tests. The actual morning spot/IV/premium sequence is unavailable; synthetic fixture tests the exact option at $390 spot, 60% IV and $4.825 unrelated indicative midpoint. Base $0.7724, stress sensitivity $0.4305–$1.1616. No measured opening-price accuracy claim. Existing data providers and read-only APIs are unchanged; no new credentials or schema migration. Local unit and isolated integration checks required, then GitHub Actions actual Chromium desktop/mobile (local executable missing). Production authorized; exact candidate must pass full regression, linked integration, hosted actual Chromium and production alias verification before release. Historical premarket chart logging, volatility surface calibration, index settlement and verified historical opening data are outside this release.
