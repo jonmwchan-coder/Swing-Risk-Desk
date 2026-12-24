@@ -96,6 +96,9 @@ try{
   assert.equal(result.fits,true,scope+' contract row overflow at '+width);
   assert.equal(result.visible,true,scope+' visible contract controls at '+width);
   if(width===1280)assert.equal(result.desktopAligned,true,scope+' desktop contract row alignment');
+  const clearControls=await evaluate(`(()=>{const root=document.querySelector(${JSON.stringify(scope)});return ['scenarioSpot','price'].map(name=>{const input=root.querySelector('[name="'+name+'"]'),button=input.nextElementSibling,ir=input.getBoundingClientRect(),br=button?.getBoundingClientRect();return {adjacent:button?.matches('button.price-clear-icon')&&br.left>=ir.right-1&&Math.abs((br.top+br.bottom-ir.top-ir.bottom)/2)<2,eraser:!!button?.querySelector('svg path'),color:getComputedStyle(button).color,compact:br.width<=24&&br.height<=30}})})()`);
+  for(const control of clearControls){assert.equal(control.adjacent,true,scope+' inline clear position');assert.equal(control.eraser,true);assert.equal(control.color,'rgb(154, 192, 200)');assert.equal(control.compact,true);}
+
  };
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
  await until('document.body.innerText.includes("Swing Risk Desk") || document.title.includes("Swing Risk Desk")');

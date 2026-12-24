@@ -1,6 +1,6 @@
 ## Quote clear gesture (v3.73.2)
 
-Keep individual icon controls compact and keyboard accessible. Clearing both in either order must restore the data-first engine, even when first-clear recalculation immediately repopulates the cleared field. Do not turn derived premiums into actual fills, change manual quantity mode, or add recurring quote polling.
+Keep individual muted, borderless eraser controls immediately beside their inputs and keyboard accessible; no red. Refresh remains separate. Clearing both in either order must restore the data-first engine, even when first-clear recalculation immediately repopulates the cleared field. Do not turn derived premiums into actual fills, change manual quantity mode, or add recurring quote polling.
 
 ## 3.73.1 | December 24, 2026 (authorized candidate)
 

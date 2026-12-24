@@ -1,6 +1,6 @@
 ## v3.73.2 — compact quote field clears (candidate)
 
-Two themed × controls in Swing and 0DTE. Single clear solves from the opposite field; consecutive opposite clears restore data-first automatic pricing with an exact-contract refresh. Market or modeled premiums retained as reverse-solve references remain sizing-only. Manual quantity mode and risk controls unchanged.
+Two muted teal-grey eraser controls beside the underlying and premium inputs (no red or heavy border) in Swing and 0DTE. Single clear solves from the opposite field; consecutive opposite clears restore data-first automatic pricing with an exact-contract refresh. Market or modeled premiums retained as reverse-solve references remain sizing-only. Manual quantity mode and risk controls unchanged.
 
 ## 3.73.1 | December 24, 2026 (authorized candidate)
 
