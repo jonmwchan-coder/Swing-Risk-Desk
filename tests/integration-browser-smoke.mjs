@@ -693,6 +693,12 @@ try{
  await until('document.querySelector("#quickPlanner .is-expanded [name=price]").value==="1.1005"');
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/9:30 AM ET.*Low confidence/);
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/Historical bid\/ask IV range/);
+ await evaluate('document.querySelector("#quickPlanner .is-expanded .draft-quote-detail").open=true');
+ const details=await evaluate('document.querySelector("#quickPlanner .is-expanded [data-quote-diagnostics]").textContent');
+ assert.match(details,/Raw bid \/ ask.*\$1\.05 \/ \$1\.51/);
+ assert.match(details,/Regular-session-only midpoint gate|older than 120 s/);
+ assert.match(details,/Displayed premium.*\$1\.1005/);
+
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")'),false);
  await evaluate(`(()=>{const strike=document.querySelector('#quickPlanner .is-expanded [name=strike]');strike.value='115.123';strike.dispatchEvent(new Event('input',{bubbles:true}));strike.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
  await until('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")');

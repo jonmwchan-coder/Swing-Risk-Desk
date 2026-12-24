@@ -1441,3 +1441,10 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .strike-not-listed{opacity:.55!important;color:var(--muted)!important}
 .strike-not-listed-text{color:var(--muted)!important}
 .chain-not-listed{opacity:.45}
+
+/* Compact, selectable diagnostics; existing disclosure stays collapsed by default. */
+.draft-quote-body .quote-diagnostics-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;user-select:text;-webkit-user-select:text}
+.draft-quote-body .quote-diagnostic-row{display:flex;flex-direction:column;min-width:0;gap:2px;padding:3px 0 5px;border-bottom:1px solid #213843}
+.draft-quote-body .quote-diagnostic-row span,.draft-quote-body .quote-diagnostic-row strong{line-height:1.45}
+.draft-quote-body .quote-copy{grid-column:1/-1;justify-self:start;font-size:10px;padding:6px 10px}
+@media(max-width:690px){.draft-quote-body .quote-diagnostics-grid{grid-template-columns:minmax(0,1fr)}}

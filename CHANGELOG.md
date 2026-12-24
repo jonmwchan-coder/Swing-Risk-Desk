@@ -1,3 +1,7 @@
+## 3.73.1 | December 24, 2026 (candidate)
+
+Candidate: existing collapsible quote panel reports exact raw bid/ask and midpoint, spread, quote timestamps, inferred and reported session, freshness decision, underlying observation, calibrated/used IV and valuation instant. Copy-only diagnostic report; existing compact styling.
+
 ## 3.73.0 | December 24, 2026
 
 - Includes the pending 3.72.1 opening-time label for both forward and reverse pricing.

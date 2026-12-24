@@ -1,3 +1,7 @@
+## 3.73.1 | December 24, 2026 (candidate)
+
+Candidate only; user requested expanded quote diagnostics. No production authorization. Local Node 456/456 and linked integration 35/35 passed; local Chromium wrapper lacks its binary, so hosted Chromium remains a required gate. Require later explicit deploy approval.
+
 ## 3.73.0 | December 24, 2026 (authorized)
 
 Production authorized by user after full release gates. Base main 79559b3832f4aaae26de677ef9f4ab2be339e288; includes pending label branch. Scope: bounded IV recovery, call/put surface support, listing distinction, local TWS probe, benchmark fixture. No new subscription, API credential, polling, SQL migration, Helper/Market State changes, or risk formula modification. Require exact-candidate Node/integration/Chromium gates and production alias verification. IBKR account/API entitlement and true opening quote comparison remain field validation (do not claim achieved); no off-platform IBKR data ingestion until entitlements and terms are confirmed. The earlier 3.72.1 pending label is incorporated in this authorized candidate.
