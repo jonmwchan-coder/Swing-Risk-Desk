@@ -659,6 +659,7 @@ try{
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/IV ±20%/);
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded .draft-quote-detail").open'),false);
  assert.doesNotMatch(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/IV/);
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/9:30 AM ET/);
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const spot=card.querySelector('[name=scenarioSpot]');spot.focus();spot.value='39';spot.dispatchEvent(new Event('input',{bubbles:true}));window.qaSpot=spot;return true})()`);
@@ -672,6 +673,31 @@ try{
   await until('!window.qaSpot.isConnected');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),"391.25");
  }
+ // Replay the user's real missing-IV 0DTE quote with mock calibration, then
+ // distinguish an unavailable listing from a listed but rejected quote.
+ await seed('2026-12-24T14:05:52Z',{...swingFixture,revision:3500});
+ await evaluate(`(()=>{const select=document.getElementById('accountSelect');select.value='swing-test';select.dispatchEvent(new Event('change'));document.querySelector('[data-action=add-plan-idea]').click();
+  const card=document.querySelector('#quickPlanner .is-expanded'),original=window.fetch.bind(window);
+  window.fetch=(url,...args)=>{
+   if(typeof url!=='string')return original(url,...args);
+   if(url.startsWith('/api/underlying-price?')&&url.includes('RDDT'))return Promise.resolve(Response.json({ticker:'RDDT',price:116,at:'2026-12-24T13:49:05Z',feed:'delayed_sip'}));
+   if(url.startsWith('/api/option-contract?')&&url.includes('RDDT')){
+    const symbol=new URL(url,location.href).searchParams.get('symbol');
+    return Promise.resolve(symbol==='RDDT261224C00115000'?Response.json({symbol,validated:true}):Response.json({code:'CONTRACT_NOT_FOUND',error:'Not listed'},{status:404}));}
+   if(url.startsWith('/api/option-quote?')&&url.includes('RDDT'))return Promise.resolve(Response.json({symbol:'RDDT261224C00115000',listingStatus:'listed',optionBidUsd:1.05,optionAskUsd:1.51,quoteFresh:false,quoteQuality:'rejected',ivPct:46.0525955,ivLowPct:35.62306596,ivHighPct:56.40613274,ivAt:'2026-12-23T20:59:59.669Z',quoteAt:'2026-12-23T20:59:59.669Z',confidence:'low',spotUsd:115.445,underlyingAt:'2026-12-23T20:59:48.813Z'}));
+   return original(url,...args);
+  };
+  for(const [name,value] of [['ticker','RDDT'],['expiry','2026-12-24'],['strike','115']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+  const spot=card.querySelector('[name=scenarioSpot]');spot.value='116';spot.dispatchEvent(new Event('input',{bubbles:true}));
+  card.querySelector('[data-action=refresh-draft-premium]').click();return true;})()`);
+ await until('document.querySelector("#quickPlanner .is-expanded [name=price]").value==="1.1005"');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/9:30 AM ET.*Low confidence/);
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/Historical bid\/ask IV range/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")'),false);
+ await evaluate(`(()=>{const strike=document.querySelector('#quickPlanner .is-expanded [name=strike]');strike.value='115.123';strike.dispatchEvent(new Event('input',{bubbles:true}));strike.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+ await until('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-action=plan-to-position]").disabled'),true);
  // Same model in the 0DTE risk form, with actual fill protection.
  await seed('2026-12-23T14:27:21Z',{...swingFixture,revision:4000});
  await evaluate(`(()=>{const f=document.getElementById('intradayEntryForm');
@@ -687,6 +713,7 @@ try{
  assert.match(await evaluate('document.querySelector("#intradayOpeningResult").textContent'),/IV 60.0%/);
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm .draft-quote-detail").open'),false);
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'0.7724');
+ assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/9:30 AM ET/);
  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
  assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
  for(const width of [1280,390]){

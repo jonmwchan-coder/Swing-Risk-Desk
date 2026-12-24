@@ -1,3 +1,11 @@
+## 3.73.0 | December 24, 2026 (authorized)
+
+Production authorized by user after full release gates. Base main 79559b3832f4aaae26de677ef9f4ab2be339e288; includes pending label branch. Scope: bounded IV recovery, call/put surface support, listing distinction, local TWS probe, benchmark fixture. No new subscription, API credential, polling, SQL migration, Helper/Market State changes, or risk formula modification. Require exact-candidate Node/integration/Chromium gates and production alias verification. IBKR account/API entitlement and true opening quote comparison remain field validation (do not claim achieved); no off-platform IBKR data ingestion until entitlements and terms are confirmed. The earlier 3.72.1 pending label is incorporated in this authorized candidate.
+
+## 3.72.1 | December 24, 2026 (pending)
+
+Pending v3.72.1 (not authorized for production yet). User requested explicit regular-open valuation time. Quick Size Check and 0DTE show the model time as part of the existing source note; reverse calculations annotate the estimated underlying. Displays later session date when different from today. No pricing math, risk rules, sync, API or database changes. Regression suite and hosted Chromium check required. Separate field note: SMH 2026-12-31 450C at 08:48 ET returned missing IV with prior option quote 16:14:59 ET; confirm late-session contract coverage before changing valuation logic.
+
 ## 3.72.0 | December 24, 2026
 
 Authorized for deployment after regression checks. Rebased on 1d0b84 (3.71.2) retaining sync guards. Rollback dpl_FhdZZ6hjmJnUof9E5SnnBJjYB9LD. No paid feed, permissions, database or Market State changes. Outstanding field validation: actual opening/regular trades and IBKR comparisons need observed paired samples. Local TWS subscriptions and account entitlements unavailable here. No automatic IBKR connection. API consumer integration deferred. 446 local tests and 35 isolated integration tests passed. Check Actions for browser results.

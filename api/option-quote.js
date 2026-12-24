@@ -1,5 +1,5 @@
 import {session} from '../lib/valuation.mjs';
-import {parsePricingContract,calibrateExact,calibrateSet,qualityQuote} from '../lib/pricing-calibration.mjs';
+import {parsePricingContract,calibrateSet,qualityQuote,intervalQuote} from '../lib/pricing-calibration.mjs';
 /* Optional read-only Alpaca Basic indicative option snapshot. Env-only keys.
    This endpoint never uses trading APIs or places orders. */
 const allowedOrigin='https://swing-risk-desk-vercel-v11.vercel.app';
@@ -50,7 +50,7 @@ export default async function handler(req,res){
   const quoteAt=snap.latestQuote?.t||null;
 
   let anchor=null;
-  if(stockSymbol!=='SPXW'&&(req.query?.anchor==='1'||advanced&&contract&&qualityQuote(snap))&&!(iv>0)&&b>0&&a>=b&&Number.isFinite(Date.parse(quoteAt))){
+  if(stockSymbol!=='SPXW'&&(req.query?.anchor==='1'||advanced&&contract&&intervalQuote(snap))&&!(iv>0)&&b>0&&a>=b&&Number.isFinite(Date.parse(quoteAt))){
     const qt=Date.parse(quoteAt),st=Date.parse(spotAt);
     if(!(spot>0&&Number.isFinite(st)&&st<=qt&&qt-st<=120000))anchor=await historicalAnchor(stockSymbol,quoteAt,headers);
   }
@@ -59,14 +59,38 @@ export default async function handler(req,res){
     const observations=[{price:spot,at:spotAt},{price:anchor?.anchorSpotUsd,at:anchor?.anchorSpotAt}];
     const set=data.snapshots||{};
     ({calibrated,proxy}=calibrateSet(contract,set,observations));
-    if(!calibrated||(req.query?.curve==='1'&&!calibrated.curve&&freshCurveNeeded(contract,calibrated))){
-      // One bounded chain request, only when exact calibration is unavailable.
+    if(!calibrated||calibrated.ivLowPct||(req.query?.curve==='1'&&!calibrated.curve&&freshCurveNeeded(contract,calibrated))){
+      // One bounded chain request for missing/marginal calibration or explicitly requested fresh curve.
       const params=new URLSearchParams({feed:'indicative',root_symbol:contract.ticker,expiration_date:contract.expiry,strike_price_gte:String(contract.strike*.94),strike_price_lte:String(contract.strike*1.06),limit:'100'});
       try{
         const chain=await fetch('https://data.alpaca.markets/v1beta1/options/snapshots/'+encodeURIComponent(contract.ticker)+'?'+params,{headers,signal:AbortSignal.timeout(3500)});
-        if(chain.ok){const body=await chain.json();if(!body.next_page_token){const result=calibrateSet(contract,{...body.snapshots,...set},observations);calibrated=result.calibrated||calibrated;proxy=result.proxy||proxy;}}
+        if(chain.ok){const body=await chain.json();if(!body.next_page_token&&body.snapshots&&typeof body.snapshots==='object'){
+          const combined={...body.snapshots,...set};
+          // A chain may expose usable neighboring quotes when the target
+          // snapshot is missing IV. One extra prior-time spot, at most.
+          if(!anchor&&!calibrated&&stockSymbol!=='SPXW'){
+            const timestamps=Object.values(combined).map(s=>intervalQuote(s)).filter(Boolean).map(q=>q.at).sort((a,b)=>b-a);
+            const time=timestamps[0];
+            if(Number.isFinite(time)&&!(spot>0&&Date.parse(spotAt)<=time&&time-Date.parse(spotAt)<=120000)){
+              const sample=await historicalAnchor(stockSymbol,new Date(time).toISOString(),headers);
+              if(sample)observations.push({price:sample.anchorSpotUsd,at:sample.anchorSpotAt});
+            }
+          }
+          const result=calibrateSet(contract,combined,observations);calibrated=result.calibrated||calibrated;proxy=result.proxy||proxy;
+        }}
       }catch{} // No fabricated IV or unbounded retries.
     }
+  }
+  // Interpolation alone cannot establish that a contract exists.
+  // Exact provider snapshot or active standard metadata must establish identity.
+  let listingStatus=snap.latestQuote||snap.latestTrade||iv>0?'listed':'unverified';
+  if(advanced&&contract&&listingStatus!=='listed'&&(stockSymbol!=='SPXW'||calibrated)){
+    try{
+      const check=await fetch('https://paper-api.alpaca.markets/v2/options/contracts/'+encodeURIComponent(symbol),{headers,signal:AbortSignal.timeout(2500)});
+      if(check.ok){const row=await check.json();if(row.symbol===symbol&&row.status==='active'&&Number(row.size??100)===100)listingStatus='listed';}
+      else if(check.status===404&&contract.ticker!=='SPXW')listingStatus='not-found';
+    }catch{}
+    if(listingStatus!=='listed')calibrated=null;
   }
   const qt=Date.parse(quoteAt),now=Date.now();
   const fresh=Boolean(contract&&qualityQuote(snap,now)&&now-qt<=120000&&session(contract,qt)==='regular'&&session(contract,now)==='regular');
@@ -79,7 +103,7 @@ export default async function handler(req,res){
     ivPct:iv!==null&&iv>0?iv*100:null,thetaPerSharePerDay:numeric(snap.greeks?.theta),
     spotUsd:spot!==null&&spot>0?spot:null,quoteAt,underlyingAt:spotAt,requestedAt:new Date().toISOString(),
     missingIv:iv===null||iv<=0,...(anchor||{}),
-    ...(advanced?{ivPct:calibrated?.ivPct??null,ivAt:calibrated?.ivAt??null,ivSource:calibrated?.ivSource??'Unavailable',confidence:calibrated?.confidence??'unavailable',missingIv:!calibrated,quoteQuality:qualityQuote(snap)?'usable':'rejected',quoteFresh:fresh,curve:calibrated?.curve,spotFeed:useProxy?proxy.feed:'iex',session:contract?session(contract,now):'unsupported'}:{})
+    ...(advanced?{ivPct:calibrated?.ivPct??null,ivAt:calibrated?.ivAt??null,ivSource:calibrated?.ivSource??'Unavailable',confidence:calibrated?.confidence??'unavailable',ivLowPct:calibrated?.ivLowPct??null,ivHighPct:calibrated?.ivHighPct??null,listingStatus,missingIv:!calibrated,quoteQuality:qualityQuote(snap)?'usable':'rejected',quoteFresh:fresh,curve:calibrated?.curve,spotFeed:useProxy?proxy.feed:'iex',session:contract?session(contract,now):'unsupported'}:{})
   });
  }catch(err){return res.status(502).json({error:'Free indicative quote unavailable. Enter today’s values manually. ('+String(err.message||'provider error').slice(0,120)+')'});}
 }

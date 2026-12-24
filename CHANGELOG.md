@@ -1,3 +1,15 @@
+## 3.73.0 | December 24, 2026
+
+- Includes the pending 3.72.1 opening-time label for both forward and reverse pricing.
+- Strict live midpoint threshold unchanged. Secondary exact historical bid/ask IV inversion requires two identifiable roots, genuine quote-time underlying, at most 50% relative spread and at most 60% relative IV-band width. Clearly low-confidence and theoretical only; no executable quote claim.
+- Same-expiry call/put bracketing, synchronized neighbor anchors, bounded interval persistence and explicit quote-derived premium range. No extrapolation. Confirmed unavailable strike/side greyed; provider outage remains unverified. Manual actual-fill paths unchanged.
+- Replayed RDDT Dec 24 $115C at $116 planned spot: IV 46.05%, 9:30 ET model $1.1005, quote-derived range $1.0462–$1.1669. User's IBKR model IV 49.46% yields $1.1212 in our model, not an IBKR-reported premium.
+- Optional local read-only TWS entitlement probe; no Helper, Market State, DB, billing or broker permissions changed. Real IBKR API access and observed opening quote comparison still require user-side samples.
+
+## 3.72.1 | December 24, 2026 (pending)
+
+Unreleased v3.72.1: compact opening valuation time on swing and intraday calculator estimates.
+
 ## 3.72.0 | December 24, 2026
 
 Free pricing upgrade. Compact Quick and intraday scenarios, recovery for missing IV, paired quote and curve fallback, bounded local history, early-close and SPXW scenarios, read-only owner API. Indicative estimates only. No changes to execution, sync, risk accounting or limits.

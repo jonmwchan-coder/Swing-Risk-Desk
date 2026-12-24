@@ -19,6 +19,6 @@ export default async function pricing(req,res){
   const m=quickPremiumModel(c,{contractSymbol:symbol,preview:body});
   const underlying=spot?Number(spot):impliedQuickUnderlying(m,c,premium);
   const price=m&&underlying>0?m.price(underlying):null;
-  return res.status(price>=.01?200:422).json({version:1,symbol,underlying,premium:price,valuationAt:m?.at,ivPct:body.ivPct,ivAt:body.ivAt,source:body.ivSource,confidence:body.confidence,session:body.session,theoretical:true});
+  return res.status(price>=.01?200:422).json({version:1,symbol,underlying,premium:price,valuationAt:m?.at,ivPct:body.ivPct,ivAt:body.ivAt,source:body.ivSource,confidence:body.confidence,session:body.session,ivLowPct:body.ivLowPct,ivHighPct:body.ivHighPct,quoteDerivedRange:m?.quoteRange&&underlying>0?m.quoteRange(underlying):null,theoretical:true});
  }catch{return res.status(503).json({error:'Pricing unavailable'});}
 }

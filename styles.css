@@ -1435,3 +1435,9 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 }
 .quick-iv-field{display:flex;flex-direction:column;gap:4px;max-width:112px}
 .quick-iv-field input{width:100%;min-width:0;min-height:32px;font-size:13px;padding:5px 7px}
+
+/* Listing availability is independent of quote availability. The typed
+   strike stays editable so a user can correct it; absent chain sides cannot be picked. */
+.strike-not-listed{opacity:.55!important;color:var(--muted)!important}
+.strike-not-listed-text{color:var(--muted)!important}
+.chain-not-listed{opacity:.45}
