@@ -1448,3 +1448,16 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .draft-quote-body .quote-diagnostic-row span,.draft-quote-body .quote-diagnostic-row strong{line-height:1.45}
 .draft-quote-body .quote-copy{grid-column:1/-1;justify-self:start;font-size:10px;padding:6px 10px}
 @media(max-width:690px){.draft-quote-body .quote-diagnostics-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact clear controls share the existing muted teal input theme. */
+.price-input-with-clear{display:flex;align-items:center;gap:3px;min-width:0}
+.price-input-with-clear input{flex:1 1 0;min-width:0}
+.price-clear-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;height:24px;border:1px solid #41616e;border-radius:5px;background:transparent;color:#9ac0c8;font:inherit;font-size:15px;line-height:1;padding:0;cursor:pointer}
+.price-clear-icon:hover,.price-clear-icon:focus-visible{color:#e3f2f0;border-color:#9ac0c8;background:#132e39}
+.price-clear-icon:disabled{opacity:.45;cursor:default}
+.quick-contract-row .draft-premium-field-actions{gap:3px;align-items:center;flex-wrap:nowrap}
+.quick-contract-row .draft-premium-field-actions .fee-reset-mini{min-width:0;white-space:normal}
+.quick-contract-row .draft-premium-field-actions small{display:none}
+.quick-contract-row .draft-premium-field-actions small:not([hidden]){display:block;flex-basis:100%}
+.quick-contract-row .draft-premium-field-actions:has(small:not([hidden])){flex-wrap:wrap}
+@media(max-width:850px){.price-clear-icon{height:30px;flex-basis:24px;width:24px}}

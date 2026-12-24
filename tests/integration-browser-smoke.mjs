@@ -679,6 +679,19 @@ try{
   await until('!window.qaSpot.isConnected');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),"391.25");
  }
+ // Clearing either side is a scenario, not a fill; consecutive opposite
+ // clears restore data-first pricing even though both fields were populated.
+ await evaluate(`(()=>{const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-clear-field=premium]').click();return true})()`);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),'391.25');
+ assert.ok(Number(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'))>0);
+ await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-clear-field=underlying]").click();true');
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(45);true');
+ await until('document.querySelector("#quickPlanner .is-expanded [name=price]").value==="4.825"');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Indicative mid/);
+ await evaluate('document.querySelector("#quickPlanner .is-expanded [data-clear-field=underlying]").click();true');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Reference premium.*sizing only/);
  // Replay the user's real missing-IV 0DTE quote with mock calibration, then
  // distinguish an unavailable listing from a listed but rejected quote.
  await seed('2026-12-24T14:05:52Z',{...swingFixture,revision:3500});
@@ -743,6 +756,17 @@ try{
   assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").value'),'390.00');
   assert.match(await evaluate('document.querySelector("[data-intraday-spot-source]").textContent'),/Est. underlying/);
  }
+
+ // A manually typed premium stays the anchor until the opposite clear.
+ await evaluate('document.querySelector("[data-clear-intraday-price=underlying]").click();true');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").value'),'390.00');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'0.7724');
+ await evaluate('window.qa0dteFallback=false;document.querySelector("[data-clear-intraday-price=premium]").click();true');
+ await until('document.querySelector("#intradayEntryForm [name=price]").value==="4.825"');
+ await evaluate('document.querySelector("[data-clear-intraday-price=underlying]").click();true');
+ assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/Reference premium.*sizing only/);
+ await evaluate('(()=>{const f=document.querySelector("#intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
+ assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
 
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
