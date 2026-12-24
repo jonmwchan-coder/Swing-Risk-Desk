@@ -4,7 +4,7 @@ import {chainSpotLocation,renderChainPanel} from '../lib/chain-view.mjs';
 import {seedDraftFromChainQuote,applyDraftMarketQuote,markDraftQuoteFailed} from '../lib/planner-workflows.mjs';
 const idea=()=>({id:'r',ticker:'RIOT',expiry:'2026-11-27',optionType:'Call',strike:'18',price:'',priceManual:false,preview:{targets:[{id:'tp1',name:'TP1',price:'19'}],dates:['2026-11-25']}});
 const symbol='RIOT261127C00018000',at='2026-11-25T18:00:00Z';
-const rows=[16,17,18].map(strike=>({strike,call:{symbol:strike===18?symbol:'other',bid:.4,ask:.6,ivPct:60,quoteAt:at},put:{bid:.5,ask:.7}}));
+const rows=[16,17,18].map(strike=>({strike,call:{symbol:strike===18?symbol:'other',bid:.42,ask:.58,ivPct:60,quoteAt:at},put:{bid:.5,ask:.7}}));
 const data={ticker:'RIOT',expiry:'2026-11-27',underlyingSpotUsd:16.87,underlyingAt:at,underlyingSource:'IEX last trade',rows,quoteStatus:'indicative'};
 test('price marker is inserted at actual spot, including exact match and outside range',()=>{
  assert.deepEqual(chainSpotLocation(rows,16.87),{index:1,relation:'between'});
@@ -43,7 +43,7 @@ test('recent exact-contract chain midpoint seeds blank price without changing ta
 test('seed rejects wrong contracts, stale/undated/missing quotes and manual premium',()=>{
  const now='2026-11-25T18:16:00Z';
  assert.equal(seedDraftFromChainQuote(idea(),data,rows[2],'Call',symbol,now),false);
- for(const rec of [{symbol:'OTHER'},{quoteAt:null},{bid:null},{bid:0},{ask:.1}]){
+ for(const rec of [{symbol:'OTHER'},{quoteAt:null},{bid:null},{bid:0},{ask:.1},{bid:.4,ask:.6},{quoteAt:'2026-11-25T17:57:59Z'}]){
   const d=idea(),row={...rows[2],call:{...rows[2].call,...rec}};
   assert.equal(seedDraftFromChainQuote(d,data,row,'Call',symbol,at),false);assert.equal(d.price,'');
  }

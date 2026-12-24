@@ -162,7 +162,7 @@ test('UI adds chain access without replacing Analyze, editing journal records or
  assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified,asOf:new Date\(\),closed:state\.customClosed\|\|\[\]\}\)/);
  assert.match(app,/seedDraftFromChainQuote\(idea,entry\.data,row,side,buildOCCSymbol\(draftContract\(idea\)\)\)/);
  const quotePolicy=readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
- assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
+ assert.match(quotePolicy,/if\(valid&&!idea\.premiumDriver&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
  assert.ok(css.includes('.chain-mobile'));
  assert.ok(css.includes('.chain-desktop'));
  assert.ok(sw.includes('/lib/chain-view.mjs'));

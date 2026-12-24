@@ -1,6 +1,6 @@
-## 3.73.1 | December 24, 2026 (candidate)
+## 3.73.1 | December 24, 2026 (authorized candidate)
 
-Candidate only; user requested expanded quote diagnostics. No production authorization. Local Node 456/456 and linked integration 35/35 passed; local Chromium wrapper lacks its binary, so hosted Chromium remains a required gate. Require later explicit deploy approval.
+User authorized data-first + expanded diagnostics deployment after full regression gates. Base live 28dbd981; isolated diagnostics branch extended. Local Node/linked integration and exact candidate hosted Chromium required; no production promotion before all gates. No subscription, DB, risk-limit, execution, Market State, or IBKR Helper changes. Verify production alias and read-only exact-contract smoke after merge. Field validation still needed against subscribed IBKR OPRA during an eligible morning session.
 
 ## 3.73.0 | December 24, 2026 (authorized)
 

@@ -1,6 +1,6 @@
-## 3.73.1 | December 24, 2026 (candidate)
+## 3.73.1 | December 24, 2026 (authorized candidate)
 
-Quote diagnostics use exact response identity, transient WeakMap per Swing draft and existing in-memory intraday form. The copied report contains only pricing inputs and decisions, not account or position information; no new requests, persistence, sync or risk calculations. Display raw rejected quote separately from accepted price. Existing regular-only strict midpoint gate unchanged.
+lib/midpoint-eligibility.mjs is the shared exact-quote gate across advanced option API, Swing draft refresh, chain seed, intraday selection, and diagnostics. Scope: initial verified Cboe C1 2026-10-19 equity/ETF extension list; SPXW overnight session; regular/cash expiry cutoff unchanged. Server quoteFresh must pass plus client rechecks exact symbol, bid/ask, timestamp age <=120s and same active session on use, with custom closure guard. No guarantee of execution; quoteType INDICATIVE_NOT_OPRA preserved. resolveQuickPremium is midpoint-first for automatic pricing, IV fallback when no qualified quote; manual underlying/premium remain scenario drivers and pre-open theoretical valuation remains next regular open. Quotes/diagnostics are in-memory/local only; no additional API polling. Planner intent ignores recovered IV bands/confidence. Actual fill entry required for auto midpoint/model. Existing sizing, daily and rolling ledgers unchanged.
 
 ## 3.73.0 | December 24, 2026
 

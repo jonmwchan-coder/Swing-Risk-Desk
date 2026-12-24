@@ -88,6 +88,14 @@ test('a single name change emits only that field and ignores auto quote/sizing c
  assert.equal(plannerChanges(base,board([{...idea,priceManual:false,autoQty:true,qty:'2',price:'9',marketMid:'9',fee:'2'}])).length,0);
 });
 
+test('automatic recovered IV ranges and confidence never create planner writes',()=>{
+ const base=board([{...idea,priceManual:false,preview:{ivPct:'45',ivLowPct:'35',ivHighPct:'55',ivConfidence:'low'}}]);
+ const next=board([{...idea,priceManual:false,preview:{ivPct:'42',ivLowPct:'32',ivHighPct:'52',ivConfidence:'low'}}]);
+ assert.equal(plannerChanges(base,next).length,0);
+ const manual=board([{...idea,priceManual:false,preview:{ivManual:true,ivPct:'50'}}]);
+ assert.ok(plannerChanges(base,manual).length>0);
+});
+
 test('idle and quote-only changes generate zero reads and writes; local edits patch without a full snapshot',async()=>{
  const server=cloud(),desk=device(server,board([flagged]));
  await desk.check();

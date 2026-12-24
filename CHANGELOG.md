@@ -1,6 +1,6 @@
-## 3.73.1 | December 24, 2026 (candidate)
+## 3.73.1 | December 24, 2026 (authorized candidate)
 
-Candidate: existing collapsible quote panel reports exact raw bid/ask and midpoint, spread, quote timestamps, inferred and reported session, freshness decision, underlying observation, calibrated/used IV and valuation instant. Copy-only diagnostic report; existing compact styling.
+Shared data-first quote gate and selector for Swing and 0DTE: exact contract, positive uncrossed pair, strict spread, <=120s, same confirmed active option session (including approved premarket/curb), no stale cross-session carry. Quote first even when IV missing; bounded theoretical fallback otherwise, preserve manual forward/reverse scenario and sizing-only protections. Compact copyable diagnostic panel includes raw bid/ask/mid/spread, gate at response/use, source and fallback reason, timestamps, IV confidence and valuation time. IV bands are device-derived, not cloud writes. Cboe launch eligibility from notice C2026101506; Alpaca indicative feed remains modified, not executable OPRA.
 
 ## 3.73.0 | December 24, 2026
 

@@ -31,7 +31,7 @@ test('analysis quote refresh starts on Analyze or Refresh and preserves manual e
  assert.match(app,/return refreshDraftPremium\(idea,\{verifyContract:false\}\)/);
  const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
  assert.match(quotePolicy,/const unchanged=String\(idea\.price\?\?''\)===String\(initialPrice\?\?''\)&&Boolean\(idea\.priceManual\)===Boolean\(initialManual\)/);
- assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
+ assert.match(quotePolicy,/if\(valid&&!idea\.premiumDriver&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
  assertCurrentRelease();
  assert.match(sw,/\/lib\/option-preview\.mjs/);
 });

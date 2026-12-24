@@ -43,5 +43,5 @@ test('changing contract invalidates old quote; analysis refresh preserves a manu
  assert.match(app,/applyDraftMarketQuote\(idea,data,symbol,\{useMidpoint:useMidpoint&&!idea\.premiumDriver,initialPrice,initialManual,verified,asOf:new Date\(\),closed:state\.customClosed\|\|\[\]\}\)/);
  const quotePolicy=fs.readFileSync(new URL('../lib/planner-workflows.mjs',import.meta.url),'utf8');
  assert.match(quotePolicy,/if\(!data\|\|data\.symbol!==symbol\)throw Error/,'reject quote for another contract');
- assert.match(quotePolicy,/if\(valid&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
+ assert.match(quotePolicy,/if\(valid&&!idea\.premiumDriver&&\(!idea\.priceManual\|\|useMidpoint&&unchanged\)\)\{idea\.price=idea\.marketMid;idea\.priceManual=false;\}/);
 });

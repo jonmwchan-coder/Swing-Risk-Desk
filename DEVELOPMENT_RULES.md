@@ -1,6 +1,6 @@
-## 3.73.1 | December 24, 2026 (candidate)
+## 3.73.1 | December 24, 2026 (authorized candidate)
 
-Do not promote extended-session indicative snapshots to a fresh executable quote solely based on timestamps. Diagnostic rows may display rejected raw quotes but must never feed sizing or recorded fills. No new polling or cloud writes.
+Accept qualifying exact-contract indicative quote first, even outside RTH only for documented eligible option sessions. Check exchange calendar/expiry, same session, <=120s, positive uncrossed bid/ask, strict max($0.05,35% of mid), exact identity and provider flags on receipt and use; never misrepresent indicative as OPRA or actual fill. Do not promote stale references/cached IV to a quote. Manual scenarios remain deliberate. Initial Cboe eligibility class list is dated; verify future changes before expanding; do not add provider requests/polling, subscriptions or risk loopholes. Quote diagnostics are read-only; transient pricing inputs cannot generate plan intent writes. Preserve independent actual fill confirmation.
 
 ## 3.73.0 pricing rules
 
