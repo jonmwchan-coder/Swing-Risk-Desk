@@ -28,16 +28,20 @@ test('put inversion works in the opposite direction and rejects impossible price
  assert.equal(impliedQuickUnderlying(model,put,110),null);
 });
 
-test('fresh exact-contract premarket midpoint is reference only; unavailable opening estimate does not size from it',()=>{
- const idea={contractSymbol:buildOCCSymbol(contract),quoteStatus:'indicative',marketMid:'4.825',preview:{quoteAt:'2026-12-18T14:13:00Z'}};
+test('eligible exact-contract premarket midpoint wins before model; scenario and invalid quote still model',()=>{
+ const c={...contract,ticker:'TSLA'};
+ const idea={contractSymbol:buildOCCSymbol(c),quoteStatus:'indicative',marketMid:'4.825',preview:{bid:'4.5',ask:'5.15',quoteAt:'2026-12-18T14:14:00Z'}};
  const now=new Date('2026-12-18T14:15:00Z');
- assert.equal(freshQuickMidpoint(contract,idea,now),true);
- assert.equal(freshQuickMidpoint({...contract,strike:106},idea,now),false);
- assert.equal(freshQuickMidpoint(contract,idea,new Date('2026-12-18T15:00:00Z')),false);
- assert.equal(freshQuickMidpoint(contract,{...idea,quoteStatus:'unavailable'},now),false);
- assert.equal(freshQuickMidpoint(contract,{...idea,marketMid:''},now),false);
+ assert.equal(freshQuickMidpoint(c,idea,now),true);
+ assert.equal(freshQuickMidpoint(contract,idea,now),false);
+ assert.equal(freshQuickMidpoint({...c,strike:106},idea,now),false);
+ assert.equal(freshQuickMidpoint(c,idea,new Date('2026-12-18T15:00:00Z')),false);
+ assert.equal(freshQuickMidpoint(c,{...idea,quoteStatus:'unavailable'},now),false);
+ assert.equal(freshQuickMidpoint(c,{...idea,marketMid:''},now),false);
+ assert.equal(freshQuickMidpoint(c,{...idea,preview:{quoteAt:idea.preview.quoteAt}},now),false);
  const values={spot:'104',autoModel:true,model:{opening:true,price:()=>3.5}};
- assert.deepEqual(resolveQuickPremium(idea,values,true),{price:'3.5000',label:'Est. at open'});
+ assert.deepEqual(resolveQuickPremium(idea,values,true),{price:'4.825',label:''});
+ assert.deepEqual(resolveQuickPremium(idea,{opening:true},true),{price:'4.825',label:''});
  assert.deepEqual(resolveQuickPremium({...idea,premiumDriver:'underlying'},values,true),{price:'3.5000',label:'Est. at open'});
  assert.equal(resolveQuickPremium({...idea,priceManual:true},values,true),null);
  assert.deepEqual(resolveQuickPremium(idea,values,false),{price:'3.5000',label:'Est. at open'});
@@ -59,8 +63,8 @@ test('TSLA Dec 23 385P opening model uses same-day hours, not prior indicative p
  assert.ok(model.price(380)>=5);
  assert.ok(model.price(395)<base);
  assert.equal(model.price(390),quickPremiumModel(contract,idea,new Date('2026-12-23T14:30:00Z')).price(390));
- assert.deepEqual(resolveQuickPremium(idea,{opening:true,autoModel:true,spot:390,model},true),{price:base.toFixed(4),label:'Est. at open'});
- assert.deepEqual(resolveQuickPremium(idea,{opening:true,spot:390,model},true),{price:'',label:'Opening estimate unavailable'});
+ assert.deepEqual(resolveQuickPremium(idea,{opening:true,autoModel:true,spot:390,model},false),{price:base.toFixed(4),label:'Est. at open'});
+ assert.deepEqual(resolveQuickPremium(idea,{opening:true,spot:390,model},false),{price:'',label:'Opening estimate unavailable'});
  assert.equal(quickPremiumModel(contract,idea,new Date('2026-12-23T21:00:00Z')),null);
  assert.equal(quickPremiumModel({...contract,ticker:'SPX'},idea,now),null);
  assert.ok(quickPremiumModel(contract,{preview:{ivManual:true,ivPct:'50'}},now));

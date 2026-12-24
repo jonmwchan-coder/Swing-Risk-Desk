@@ -1,3 +1,4 @@
+import {assessMidpoint} from '../lib/midpoint-eligibility.mjs';
 import {session} from '../lib/valuation.mjs';
 import {parsePricingContract,calibrateSet,qualityQuote,intervalQuote} from '../lib/pricing-calibration.mjs';
 /* Optional read-only Alpaca Basic indicative option snapshot. Env-only keys.
@@ -92,8 +93,8 @@ export default async function handler(req,res){
     }catch{}
     if(listingStatus!=='listed')calibrated=null;
   }
-  const qt=Date.parse(quoteAt),now=Date.now();
-  const fresh=Boolean(contract&&qualityQuote(snap,now)&&now-qt<=120000&&session(contract,qt)==='regular'&&session(contract,now)==='regular');
+  const now=Date.now(),quoteQuality=qualityQuote(snap,now)?'usable':'rejected';
+  const assessment=assessMidpoint(contract,{symbol,optionBidUsd:b,optionAskUsd:a,quoteAt,listingStatus,quoteQuality},new Date(now));
   const useProxy=proxy&&(!spot||!Number.isFinite(Date.parse(spotAt))||Date.parse(proxy.at)>Date.parse(spotAt)+30000);
   if(useProxy){spot=proxy.price;spotAt=proxy.at;}
   return res.status(200).json({
@@ -103,7 +104,7 @@ export default async function handler(req,res){
     ivPct:iv!==null&&iv>0?iv*100:null,thetaPerSharePerDay:numeric(snap.greeks?.theta),
     spotUsd:spot!==null&&spot>0?spot:null,quoteAt,underlyingAt:spotAt,requestedAt:new Date().toISOString(),
     missingIv:iv===null||iv<=0,...(anchor||{}),
-    ...(advanced?{ivPct:calibrated?.ivPct??null,ivAt:calibrated?.ivAt??null,ivSource:calibrated?.ivSource??'Unavailable',confidence:calibrated?.confidence??'unavailable',ivLowPct:calibrated?.ivLowPct??null,ivHighPct:calibrated?.ivHighPct??null,listingStatus,missingIv:!calibrated,quoteQuality:qualityQuote(snap)?'usable':'rejected',quoteFresh:fresh,curve:calibrated?.curve,spotFeed:useProxy?proxy.feed:'iex',session:contract?session(contract,now):'unsupported'}:{})
+    ...(advanced?{ivPct:calibrated?.ivPct??null,ivAt:calibrated?.ivAt??null,ivSource:calibrated?.ivSource??'Unavailable',confidence:calibrated?.confidence??'unavailable',ivLowPct:calibrated?.ivLowPct??null,ivHighPct:calibrated?.ivHighPct??null,listingStatus,missingIv:!calibrated,quoteQuality,quoteFresh:assessment.eligible,midpointReason:assessment.reason,quoteSession:assessment.quoteSession,curve:calibrated?.curve,spotFeed:useProxy?proxy.feed:'iex',session:contract?assessment.session:'unsupported'}:{})
   });
  }catch(err){return res.status(502).json({error:'Free indicative quote unavailable. Enter today’s values manually. ('+String(err.message||'provider error').slice(0,120)+')'});}
 }

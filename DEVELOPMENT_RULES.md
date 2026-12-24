@@ -1,3 +1,7 @@
+## 3.73.1 | December 24, 2026 (authorized candidate)
+
+Accept qualifying exact-contract indicative quote first, even outside RTH only for documented eligible option sessions. Check exchange calendar/expiry, same session, <=120s, positive uncrossed bid/ask, strict max($0.05,35% of mid), exact identity and provider flags on receipt and use; never misrepresent indicative as OPRA or actual fill. Do not promote stale references/cached IV to a quote. Manual scenarios remain deliberate. Initial Cboe eligibility class list is dated; verify future changes before expanding; do not add provider requests/polling, subscriptions or risk loopholes. Quote diagnostics are read-only; transient pricing inputs cannot generate plan intent writes. Preserve independent actual fill confirmation.
+
 ## 3.73.0 pricing rules
 
 Never confuse listing absence with unavailable pricing. Confirmed absent provider listing greyed, strike remains editable, eligible actual fills remain importable. An outage cannot prove nonexistence. Never make quoteFresh true because an interval-derived forecast exists. Keep synchronization, IV-bound and actual-fill protections. Refuse zero/crossed/extremely wide/ill-conditioned quote inversion. Do not use current overnight spot to calibrate stale premiums. Do not use IV ranges as statistical confidence intervals or opening price guarantees. Keep model/quote timestamp, sources, and expiry calendar visible. No additional broker subscription without approval; optional entitlement diagnostic is local only.

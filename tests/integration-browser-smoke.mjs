@@ -274,7 +274,7 @@ try{
    const planned=card.querySelector('[data-idea-loss]').getBoundingClientRect();
    const stressed=card.querySelector('[data-idea-stressed-loss]').getBoundingClientRect();
    return {hint:hint.textContent,inline:extra.left>=qty.right&&extra.top<qty.bottom&&extra.right<=card.getBoundingClientRect().right,
-    lossesInline:planned.top===stressed.top,manualVisible:card.textContent.includes('Manual premium'),
+    lossesInline:planned.top===stressed.top,manualVisible:card.innerText.includes('Manual premium'),
     duplicate:card.querySelector('[data-sizing]').textContent.includes('more risk room')};
   })()`);
   assert.match(compact.hint,/^\+\$[\d,.]+ for \+1 con$/);
@@ -640,7 +640,7 @@ try{
   for(const [name,value] of [['ticker','TSLA'],['expiry','2026-12-18'],['strike','390']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
   const original=window.fetch.bind(window);window.fetch=(url,...args)=>{
    if(typeof url==='string'&&url.startsWith('/api/underlying-price?')&&url.includes('TSLA'))return Promise.resolve(Response.json({ticker:'TSLA',price:390,at:new Date().toISOString(),feed:'iex'}));
-   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return new Promise(resolve=>{window.qaResolveQuote=iv=>resolve(Response.json({symbol:'TSLA261218C00390000',optionBidUsd:4,optionAskUsd:5.65,spotUsd:390,ivPct:iv,quoteAt:new Date().toISOString()}));});
+   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return new Promise(resolve=>{window.qaResolveQuote=(iv,stale=false)=>resolve(Response.json({symbol:'TSLA261218C00390000',optionBidUsd:4,optionAskUsd:5.65,spotUsd:390,ivPct:iv,ivAt:stale?'2026-12-11T20:59:00Z':new Date().toISOString(),quoteAt:stale?'2026-12-11T20:59:00Z':new Date().toISOString(),quoteFresh:!stale,quoteQuality:'usable',session:'GTH'}));});
    return original(url,...args);
   };
   card.querySelector('[data-action=refresh-draft-premium]').click();return true;
@@ -648,12 +648,18 @@ try{
  await until('typeof window.qaResolveQuote==="function"');
  await evaluate('window.qaResolveQuote(null);true');
  await until('!document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
- assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'');
- assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Estimate unavailable/);
- assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-idea-quote]").textContent'),/reference mid/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Indicative mid/);
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-quote-diagnostics]").textContent'),/Qualified exact-contract quote/);
  await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").click();true');
  await until('typeof window.qaResolveQuote==="function"');
- await evaluate('window.qaResolveQuote(45);true');
+ await evaluate('window.qaResolveQuote(null,true);true');
+ await until('!document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Estimate unavailable/);
+ await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").click();true');
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(45,true);true');
  await until('Number(document.querySelector("#quickPlanner .is-expanded [name=price]").value)>0');
  assert.notEqual(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/IV ±20%/);
@@ -664,7 +670,7 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const spot=card.querySelector('[name=scenarioSpot]');spot.focus();spot.value='39';spot.dispatchEvent(new Event('input',{bubbles:true}));window.qaSpot=spot;return true})()`);
   await until('typeof window.qaResolveQuote==="function"');
-  await evaluate('window.qaResolveQuote(45);true');
+  await evaluate('window.qaResolveQuote(45,true);true');
   await until('Number(document.querySelector("#quickPlanner .is-expanded [name=price]").value)>0 || !document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
   assert.equal(await evaluate('window.qaSpot.isConnected&&document.activeElement===window.qaSpot'),true,'quote must not detach focused spot at '+width);
   await evaluate('window.qaSpot.value="391.25";window.qaSpot.dispatchEvent(new Event("input",{bubbles:true}));true');
@@ -688,27 +694,39 @@ try{
    return original(url,...args);
   };
   for(const [name,value] of [['ticker','RDDT'],['expiry','2026-12-24'],['strike','115']]){const input=card.querySelector('input[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
-  const spot=card.querySelector('[name=scenarioSpot]');spot.value='116';spot.dispatchEvent(new Event('input',{bubbles:true}));
   card.querySelector('[data-action=refresh-draft-premium]').click();return true;})()`);
  await until('document.querySelector("#quickPlanner .is-expanded [name=price]").value==="1.1005"');
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/9:30 AM ET.*Low confidence/);
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/Historical bid\/ask IV range/);
+ await evaluate('document.querySelector("#quickPlanner .is-expanded .draft-quote-detail").open=true');
+ const details=await evaluate('document.querySelector("#quickPlanner .is-expanded [data-quote-diagnostics]").textContent');
+ assert.match(details,/Raw bid \/ ask.*\$1\.05 \/ \$1\.51/);
+ assert.match(details,/older than 120 s|Spread exceeds/);
+ assert.match(details,/Displayed premium.*\$1\.1005/);
+ assert.match(details,/Midpoint unavailable; IV-based model used/);
+
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")'),false);
  await evaluate(`(()=>{const strike=document.querySelector('#quickPlanner .is-expanded [name=strike]');strike.value='115.123';strike.dispatchEvent(new Event('input',{bubbles:true}));strike.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
  await until('document.querySelector("#quickPlanner .is-expanded [name=strike]").classList.contains("strike-not-listed")');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-action=plan-to-position]").disabled'),true);
  // Same model in the 0DTE risk form, with actual fill protection.
- await seed('2026-12-23T14:27:21Z',{...swingFixture,revision:4000});
+ await seed('2026-12-23T14:15:21Z',{...swingFixture,revision:4000});
  await evaluate(`(()=>{const f=document.getElementById('intradayEntryForm');
   const original=window.fetch.bind(window);window.fetch=(url,...args)=>{
    if(typeof url==='string'&&url.startsWith('/api/underlying-price?')&&url.includes('TSLA'))return Promise.resolve(Response.json({ticker:'TSLA',price:390,at:new Date().toISOString(),feed:'iex'}));
-   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return Promise.resolve(Response.json({symbol:'TSLA261223P00385000',optionBidUsd:4,optionAskUsd:5.65,ivPct:60,quoteAt:new Date().toISOString()}));
+   if(typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA'))return Promise.resolve(Response.json({symbol:'TSLA261223P00385000',optionBidUsd:4,optionAskUsd:5.65,ivPct:window.qa0dteFallback?60:null,ivAt:window.qa0dteFallback?'2026-12-22T20:59:00Z':new Date().toISOString(),quoteAt:window.qa0dteFallback?'2026-12-22T20:59:00Z':new Date().toISOString(),quoteFresh:!window.qa0dteFallback,quoteQuality:'usable',session:'GTH'}));
    return original(url,...args);
   };
   for(const [name,value] of [['ticker','TSLA'],['optionType','Put'],['strike','385'],['plannedLossPct','20']]){f.elements[name].value=value;f.elements[name].dispatchEvent(new Event('input',{bubbles:true}));}
   f.querySelector('#intradayOpeningRefresh').click();return true;
  })()`);
+ await until('document.querySelector("#intradayEntryForm [name=price]").value==="4.825"');
+ assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/Indicative mid.*GTH.*sizing only/);
+ assert.match(await evaluate('document.querySelector("#intradayEntryForm [data-quote-diagnostics]").textContent'),/Qualified exact-contract quote/);
+ await evaluate('(()=>{const f=document.querySelector("#intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
+ assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
+ await evaluate('window.qa0dteFallback=true;document.querySelector("#intradayOpeningRefresh").click();true');
  await until('document.querySelector("#intradayEntryForm [name=price]").value==="0.7724"');
  assert.match(await evaluate('document.querySelector("#intradayOpeningResult").textContent'),/IV 60.0%/);
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm .draft-quote-detail").open'),false);

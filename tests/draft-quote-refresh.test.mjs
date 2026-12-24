@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyDraftMarketQuote,markDraftQuoteFailed} from '../lib/planner-workflows.mjs';
+import {applyDraftMarketQuote as apply,markDraftQuoteFailed} from '../lib/planner-workflows.mjs';
 import {calculatePlanBasket,defaultPlanIdea} from '../lib/planner.mjs';
 import {emptyPreview} from '../lib/option-preview.mjs';
 
@@ -8,6 +8,7 @@ const day='2026-11-25',symbol='SMH261218C00350000';
 const idea=(extra={})=>({...defaultPlanIdea('d'),ticker:'SMH',expiry:'2026-12-18',strike:'350',qty:'2',price:'1.50',priceManual:true,fee:'2',plannedLossPct:'35',preview:{...emptyPreview(day),targets:[{id:'stop',name:'Stop',price:'340'},{id:'tp1',name:'TP1',price:'365'},{id:'tp2',name:'TP2',price:'380'}],dates:['2026-11-27','2026-12-01'],intradayMinutes:[3,15]},...extra});
 const quote={symbol,spotUsd:352,ivPct:42,optionBidUsd:1.8,optionAskUsd:2,quoteAt:'2026-11-25T17:00:00Z',provider:'Alpaca indicative'};
 const account={id:'a',fx:1.4,stressPct:70,mode:'stress',roundStep:25};
+const applyDraftMarketQuote=(idea,data,symbol,opts={})=>apply(idea,data,symbol,{asOf:new Date(quote.quoteAt),...opts});
 
 test('explicit premium refresh replaces a manual price, recalculates sizing, and preserves all plan fields',()=>{
  const d=idea(),before=calculatePlanBasket([d],account,1000),saved=JSON.stringify({targets:d.preview.targets,dates:d.preview.dates,minutes:d.preview.intradayMinutes,qty:d.qty,loss:d.plannedLossPct,expiry:d.expiry,strike:d.strike});

@@ -1,3 +1,7 @@
+## 3.73.1 | December 24, 2026 (authorized candidate)
+
+User authorized data-first + expanded diagnostics deployment after full regression gates. Base live 28dbd981; isolated diagnostics branch extended. Local Node/linked integration and exact candidate hosted Chromium required; no production promotion before all gates. No subscription, DB, risk-limit, execution, Market State, or IBKR Helper changes. Verify production alias and read-only exact-contract smoke after merge. Field validation still needed against subscribed IBKR OPRA during an eligible morning session.
+
 ## 3.73.0 | December 24, 2026 (authorized)
 
 Production authorized by user after full release gates. Base main 79559b3832f4aaae26de677ef9f4ab2be339e288; includes pending label branch. Scope: bounded IV recovery, call/put surface support, listing distinction, local TWS probe, benchmark fixture. No new subscription, API credential, polling, SQL migration, Helper/Market State changes, or risk formula modification. Require exact-candidate Node/integration/Chromium gates and production alias verification. IBKR account/API entitlement and true opening quote comparison remain field validation (do not claim achieved); no off-platform IBKR data ingestion until entitlements and terms are confirmed. The earlier 3.72.1 pending label is incorporated in this authorized candidate.
