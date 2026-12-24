@@ -1,3 +1,7 @@
+## 3.72.0 | December 24, 2026
+
+Authorized for deployment after regression checks. Rebased on 1d0b84 (3.71.2) retaining sync guards. Rollback dpl_FhdZZ6hjmJnUof9E5SnnBJjYB9LD. No paid feed, permissions, database or Market State changes. Outstanding field validation: actual opening/regular trades and IBKR comparisons need observed paired samples. Local TWS subscriptions and account entitlements unavailable here. No automatic IBKR connection. API consumer integration deferred. 446 local tests and 35 isolated integration tests passed. Check Actions for browser results.
+
 ## 3.71.2 incident hardening
 
 Active/focused-only routine revision read, owner-scoped browser lease; local writes and manual sync bypass lease. Service-only compact receipt batch (40 IDs), durable per-owner weighted read circuit breaker (20/min, 600/hour, 1800/day). Risk reads cost 1, receipt reads cost 4. Mutations and final risk checks unchanged. Implemented for authorized release; verify production commit, deployment and bounded live logs.
