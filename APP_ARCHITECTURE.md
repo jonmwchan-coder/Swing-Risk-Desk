@@ -1,3 +1,7 @@
+## 3.72.1 | December 24, 2026 (pending)
+
+Pending v3.72.1: quickOpeningValuationLabel reads model.at and model.opening in ET. It annotates existing successful opening estimates only, including reverse scenarios. No persistence, network, quote timestamp or model-input changes.
+
 ## 3.72.0 | December 24, 2026
 
 Pricing=1 on the existing free Alpaca Basic endpoint requests a paired snapshot. Use qualified provider IV, synchronized midpoint inversion, low-confidence discounted call-put parity or bounded same-expiry variance interpolation. curve=1 enables one bounded chain read for fresh regular-session calibration. Historical minute closes only before quote. 80 device-local entries, previous session limit, no Supabase snapshot writes. Recenter saved skew only inside observed support. American CRR 96/97 averaged for longer puts or continuous dividend models, analytic short maturity floor approximation, European SPXW PM with discounted-forward proxy. Defaults 4%/0%, no dividend calendar. SPXW cannot infer current cash from stale pairs. Normal equity holiday calendar, approximate extended sessions outside verified trading days. One active window open transition, no quote polling. GET /api/pricing-v1?symbol=...&spot=... or premium=..., server relay requires Desk owner Supabase Bearer JWT, fails closed, no orders or writes. Caller requests scenario pricing without local cache.

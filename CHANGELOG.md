@@ -1,3 +1,7 @@
+## 3.72.1 | December 24, 2026 (pending)
+
+Unreleased v3.72.1: compact opening valuation time on swing and intraday calculator estimates.
+
 ## 3.72.0 | December 24, 2026
 
 Free pricing upgrade. Compact Quick and intraday scenarios, recovery for missing IV, paired quote and curve fallback, bounded local history, early-close and SPXW scenarios, read-only owner API. Indicative estimates only. No changes to execution, sync, risk accounting or limits.

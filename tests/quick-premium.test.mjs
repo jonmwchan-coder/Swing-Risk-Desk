@@ -78,3 +78,13 @@ test('early close and DST are respected; stale IV is rejected, manual IV is acce
  assert.equal(m.at,Date.parse('2026-12-24T14:30:00Z'));
  assert.equal(quickPremiumModel(c,p,new Date('2026-12-24T18:00:00Z')),null);
 });
+
+test('opening valuation label uses Eastern time and distinguishes later sessions',async()=>{
+ const {quickOpeningValuationLabel}=await import('../lib/quick-premium.mjs');
+ assert.equal(quickOpeningValuationLabel({opening:true,at:Date.parse('2026-12-24T14:30Z')},new Date('2026-12-24T13:38Z')),'9:30 AM ET');
+ assert.equal(quickOpeningValuationLabel({opening:true,at:Date.parse('2026-12-28T14:30Z')},new Date('2026-12-24T18:10Z')),'Dec 28 · 9:30 AM ET');
+ assert.equal(quickOpeningValuationLabel({opening:true,at:Date.parse('2027-01-04T14:30Z')},new Date('2026-12-31T22:00Z')),'Jan 4, 2027 · 9:30 AM ET');
+ assert.equal(quickOpeningValuationLabel({opening:true,at:Date.parse('2027-05-03T13:30Z')},new Date('2027-05-03T12:00Z')),'9:30 AM ET');
+ assert.equal(quickOpeningValuationLabel({opening:false,at:Date.parse('2026-12-24T15:00Z')}),'');
+ assert.equal(quickOpeningValuationLabel(null),'');
+});

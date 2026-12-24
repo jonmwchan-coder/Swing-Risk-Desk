@@ -1,6 +1,6 @@
 import {recover} from './lib/iv-history.mjs';
 import {summarizeOpenExposure,exposureGradient} from './lib/open-exposure.mjs';
-import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,isQuickPremarket,validOpeningSpot} from './lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,isQuickPremarket,validOpeningSpot,quickOpeningValuationLabel} from './lib/quick-premium.mjs';
 import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
@@ -672,10 +672,11 @@ function renderIntradayPanel(m,actual=m){
   const c=currentContract(),now=new Date(),closed=state.customClosed||[],pre=isQuickPremarket(now,closed),model=currentModel(),v=values();
   const exact=pricing?.symbol===buildOCCSymbol(c)?pricing:null,trade=exact?.trade;
   let range=null,source='';
+  const openingTime=quickOpeningValuationLabel(model,now);
   if(driver==='price'){
    const implied=impliedQuickUnderlying(model,c,v.price);
    f.elements.scenarioSpot.value=implied==null?'':implied.toFixed(2);
-   spotNote.textContent=implied==null?(Number(v.price)>0?'Estimate unavailable':''):'Est. underlying';
+   spotNote.textContent=implied==null?(Number(v.price)>0?'Estimate unavailable':''):'Est. underlying'+(openingTime?' · at open '+openingTime:'');
    premiumNote.textContent='';
   }else{
    if(driver!=='underlying')f.elements.scenarioSpot.value=trade?String(trade.price):'';
@@ -687,7 +688,7 @@ function renderIntradayPanel(m,actual=m){
     const price=usable&&spot>0?model?.price(spot):null;
     f.elements.price.value=price>=.01?price.toFixed(4):'';
     estimatedPremium=price>=.01;
-    premiumNote.textContent=estimatedPremium?(model.opening?'Est. at open · sizing only':'Est. premium · sizing only'):(Number(v.scenarioSpot)>0||exact?'Estimate unavailable':'');
+    premiumNote.textContent=estimatedPremium?(model.opening?'Est. at open'+(openingTime?' · '+openingTime:'')+' · sizing only':'Est. premium · sizing only'):(Number(v.scenarioSpot)>0||exact?'Estimate unavailable':'');
    }else if(exact){
     const fresh=freshQuickMidpoint(c,{contractSymbol:exact.symbol,quoteStatus:exact.mid>0?'indicative':'unavailable',marketMid:exact.mid,preview:{quoteAt:exact.quoteAt}},now);
     f.elements.price.value=fresh?String(exact.mid):'';
@@ -1271,8 +1272,8 @@ function quickUnderlyingValues(idea){
  const now=new Date(),closed=state.customClosed||[],model=quickPremiumModel(contract,idea,now,closed);
  const opening=isQuickPremarket(now,closed)||!!model?.opening;
  if(idea.premiumDriver==='price'){
-  const implied=impliedQuickUnderlying(model,contract,idea.price);
-  return {spot:implied===null?'':implied.toFixed(2),source:implied===null?'Estimate unavailable':'Est. underlying',model};
+  const implied=impliedQuickUnderlying(model,contract,idea.price),openingTime=quickOpeningValuationLabel(model,now);
+  return {spot:implied===null?'':implied.toFixed(2),source:implied===null?'Estimate unavailable':'Est. underlying'+(openingTime?' · at open '+openingTime:''),model};
  }
  if(idea.premiumDriver==='underlying')return {spot:idea.scenarioSpot,source:'Manual',model};
  if(!trade)return {spot:'',source:'',model,opening};
@@ -1306,6 +1307,8 @@ function renderQuickPremiumFields(card,idea){
   (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':idea.priceManual?'':
    Number(idea.marketMid)>0&&idea.price===idea.marketMid?(freshQuickMidpoint(draftContract(idea),idea)?'Indicative mid':'Prior indicative mid'):'');
  if(idea.modeledPremium==='Opening estimate unavailable')modelNote.textContent='Estimate unavailable';
+ const openingTime=quickOpeningValuationLabel(values.model);
+ if(idea.modeledPremium==='Est. at open'&&openingTime&&Number(idea.price)>0)modelNote.textContent+=' · '+openingTime;
  const pricingDetail=card.querySelector('[data-pricing-model-detail]');
  if(pricingDetail)pricingDetail.textContent=values.model?'IV '+values.model.ivPct.toFixed(1)+'%'+(values.model.manual?' (manual)':values.model.ivAt?' · '+fmtDate(torontoToday(new Date(values.model.ivAt)))+' quote date':'')+(range?' · IV ±20%: '+usd(range.low)+'–'+usd(range.high):''):'Model unavailable · refresh or enter IV manually.';
  const summary=card.querySelector('[data-idea-premium]');

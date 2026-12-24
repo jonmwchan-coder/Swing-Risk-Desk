@@ -659,6 +659,7 @@ try{
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-pricing-model-detail]").textContent'),/IV ±20%/);
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded .draft-quote-detail").open'),false);
  assert.doesNotMatch(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/IV/);
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/9:30 AM ET/);
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
   await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const spot=card.querySelector('[name=scenarioSpot]');spot.focus();spot.value='39';spot.dispatchEvent(new Event('input',{bubbles:true}));window.qaSpot=spot;return true})()`);
@@ -687,6 +688,7 @@ try{
  assert.match(await evaluate('document.querySelector("#intradayOpeningResult").textContent'),/IV 60.0%/);
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm .draft-quote-detail").open'),false);
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'0.7724');
+ assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/9:30 AM ET/);
  await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
  assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
  for(const width of [1280,390]){
