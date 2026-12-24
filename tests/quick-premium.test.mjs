@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,quickPriceClear,validOpeningSpot,isQuickPremarket} from '../lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,quickPriceClear,marketRefreshAnchor,pricingDirection,validOpeningSpot,isQuickPremarket} from '../lib/quick-premium.mjs';
 import {buildOCCSymbol} from '../lib/option-preview.mjs';
 
 const beforeOpen=new Date('2026-12-18T14:27:21Z');
@@ -106,4 +106,16 @@ test('opposite consecutive clears or an empty anchor restore automatic exact quo
  }
  assert.equal(quickPriceClear('premium',{underlying:395.5,premium:1.69,lastClear:'premium'}).driver,'underlying');
  assert.deepEqual(resolveQuickPremium({premiumDriver:'',marketMid:'1.69'},{spot:395.5,model:{price:()=>1.5848}},true),{price:'1.69',label:''});
+});
+
+test('explicit field refresh accepts only the requested qualified market anchor, otherwise automatic fallback',()=>{
+ assert.deepEqual(marketRefreshAnchor('price',{midpoint:1.69,spot:395.68,spotUsable:true}),{driver:'price',value:'1.69'});
+ assert.deepEqual(marketRefreshAnchor('underlying',{midpoint:1.69,spot:395.68,spotUsable:true}),{driver:'underlying',value:'395.68'});
+ assert.deepEqual(marketRefreshAnchor('price',{midpoint:null,spot:395.68,spotUsable:true}),{driver:'',value:''});
+ assert.deepEqual(marketRefreshAnchor('underlying',{midpoint:1.69,spot:395.68,spotUsable:false}),{driver:'',value:''});
+ assert.equal(pricingDirection('price',{premium:1.69}),'price');
+ assert.equal(pricingDirection('underlying',{premium:1.69}),'underlying');
+ assert.equal(pricingDirection('',{premium:1.69}),'auto');
+ assert.equal(pricingDirection('',{premium:1.69,modeled:true}),'underlying');
+ assert.equal(pricingDirection('',{premium:''}),'');
 });

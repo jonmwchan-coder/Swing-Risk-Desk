@@ -1,3 +1,7 @@
+## Directional price refresh (v3.73.3)
+
+The requested refresh uses the existing exact contract and underlying endpoints, qualifies the requested source, then chooses the price or underlying driver. If unavailable, reset to automatic midpoint-first fallback rather than inventing a market observation. Pending user refresh intent is ephemeral and invalidated by edits to price or contract. New quotes remain planning-only; no actual fill prepopulated from reverse projection. Direction cue follows the current driver and does not affect pricing or risk.
+
 ## Quote field clearing (v3.73.2)
 
 Both quick calculators use quickPriceClear to select the remaining field as a scenario anchor. Opposite consecutive clear actions reset the driver, clear manual premium state, and refresh through the existing exact-contract data-first engine. A price retained from an indicative quote/model remains non-manual and cannot prefill a recorded broker fill. Gesture state is per draft; contract edits and direct pricing edits reset it.

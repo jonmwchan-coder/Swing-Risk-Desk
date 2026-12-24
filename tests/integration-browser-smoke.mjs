@@ -90,14 +90,14 @@ try{
  // Assert the field groups, semantic order and lack of row overflow.
  const contractRow=async(scope,expiry,width)=>{
   const names=['ticker','optionType',expiry,'strike','scenarioSpot','price','fee'];
-  const result=await evaluate(`(()=>{const scope=document.querySelector(${JSON.stringify(scope)});if(!scope)return {error:'contract scope missing'};const fields=${JSON.stringify(names)}.map(n=>scope.querySelector('[name="'+n+'"]'));if(fields.some(f=>!f))return {error:'contract field missing'};let row=fields[0].parentElement;while(row&&!fields.every(f=>row.contains(f)))row=row.parentElement;if(!row)return {error:'contract row missing'};const groups=fields.map(f=>{while(f.parentElement!==row)f=f.parentElement;return f});return {count:row.children.length,ordered:groups.every((g,i)=>row.children[i]===g),fits:row.scrollWidth<=row.clientWidth+1,visible:fields.every(f=>f.getBoundingClientRect().width>0),desktopAligned:groups.every(g=>Math.abs(g.getBoundingClientRect().top-groups[0].getBoundingClientRect().top)<2)}})()`);
-  assert.equal(result.count,names.length,scope+' contract groups at '+width+': '+JSON.stringify(result));
-  assert.equal(result.ordered,true,scope+' contract field order at '+width);
+  const result=await evaluate(`(()=>{const scope=document.querySelector(${JSON.stringify(scope)});if(!scope)return {error:'contract scope missing'};const fields=${JSON.stringify(names)}.map(n=>scope.querySelector('[name="'+n+'"]'));if(fields.some(f=>!f))return {error:'contract field missing'};let row=fields[0].parentElement;while(row&&!fields.every(f=>row.contains(f)))row=row.parentElement;if(!row)return {error:'contract row missing'};const groups=fields.map(f=>{while(f.parentElement!==row)f=f.parentElement;return f});return {count:row.children.length,ordered:[...new Set(groups)].every((g,i)=>row.children[i]===g),pair:groups[4]===groups[5]&&Math.abs(fields[4].getBoundingClientRect().top-fields[5].getBoundingClientRect().top)<2,fits:row.scrollWidth<=row.clientWidth+1,visible:fields.every(f=>f.getBoundingClientRect().width>0),desktopAligned:groups.every(g=>Math.abs(g.getBoundingClientRect().top-groups[0].getBoundingClientRect().top)<2)}})()`);
+  assert.equal(result.count,names.length-1,scope+' contract groups at '+width+': '+JSON.stringify(result));
+  assert.equal(result.ordered,true,scope+' contract field order at '+width);assert.equal(result.pair,true,scope+' same-row price pair at '+width);
   assert.equal(result.fits,true,scope+' contract row overflow at '+width);
   assert.equal(result.visible,true,scope+' visible contract controls at '+width);
   if(width===1280)assert.equal(result.desktopAligned,true,scope+' desktop contract row alignment');
-  const clearControls=await evaluate(`(()=>{const root=document.querySelector(${JSON.stringify(scope)});return ['scenarioSpot','price'].map(name=>{const input=root.querySelector('[name="'+name+'"]'),button=input.nextElementSibling,ir=input.getBoundingClientRect(),br=button?.getBoundingClientRect();return {adjacent:button?.matches('button.price-clear-icon')&&br.left>=ir.right-1&&Math.abs((br.top+br.bottom-ir.top-ir.bottom)/2)<2,eraser:!!button?.querySelector('svg path'),color:getComputedStyle(button).color,compact:br.width<=24&&br.height<=30}})})()`);
-  for(const control of clearControls){assert.equal(control.adjacent,true,scope+' inline clear position');assert.equal(control.eraser,true);assert.equal(control.color,'rgb(154, 192, 200)');assert.equal(control.compact,true);}
+  const clearControls=await evaluate(`(()=>{const root=document.querySelector(${JSON.stringify(scope)});return ['scenarioSpot','price'].map(name=>{const input=root.querySelector('[name="'+name+'"]'),button=input.nextElementSibling,ir=input.getBoundingClientRect(),br=button?.getBoundingClientRect();return {adjacent:button?.matches('button.price-clear-icon')&&br.left>=ir.right-1&&Math.abs((br.top+br.bottom-ir.top-ir.bottom)/2)<2,eraser:!!button?.querySelector('svg path'),color:getComputedStyle(button).color,compact:br.width<=24&&br.height<=30,refresh:button.nextElementSibling?.matches(".price-refresh-icon")&&button.nextElementSibling.getBoundingClientRect().left>=br.right-1}})})()`);
+  for(const control of clearControls){assert.equal(control.adjacent,true,scope+' inline clear position');assert.equal(control.eraser,true);assert.equal(control.color,'rgb(154, 192, 200)');assert.equal(control.compact,true);assert.equal(control.refresh,true);}
 
  };
  await until('!!document.getElementById("riskBridgeIssue") && document.readyState === "complete"');
@@ -695,6 +695,22 @@ try{
  await evaluate('document.querySelector("#quickPlanner .is-expanded [data-clear-field=underlying]").click();true');
  assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
  assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Reference premium.*sizing only/);
+ // Independent fresh-market refresh controls and one-shot directional cue.
+ await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-refresh-field=underlying]").click();true');
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(45);true');
+ await until('document.querySelector("#quickPlanner .is-expanded [data-price-direction]").dataset.priceDirection==="underlying"');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),'390');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-underlying-source]").textContent'),/Market underlying/);
+ assert.notEqual(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
+ await evaluate('window.qaResolveQuote=null;document.querySelector("#quickPlanner .is-expanded [data-refresh-field=price]").click();true');
+ await until('typeof window.qaResolveQuote==="function"');
+ await evaluate('window.qaResolveQuote(45);true');
+ await until('document.querySelector("#quickPlanner .is-expanded [data-price-direction]").dataset.priceDirection==="price"');
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").value'),'4.825');
+ assert.match(await evaluate('document.querySelector("#quickPlanner .is-expanded [data-model-premium]").textContent'),/Indicative mid.*sizing only/);
+ assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=price]").classList.contains("price-source-once")'),true);
+ assert.equal(await evaluate('getComputedStyle(document.querySelector("#quickPlanner .is-expanded [name=price]")).animationIterationCount'),'1');
  // Replay the user's real missing-IV 0DTE quote with mock calibration, then
  // distinguish an unavailable listing from a listed but rejected quote.
  await seed('2026-12-24T14:05:52Z',{...swingFixture,revision:3500});
@@ -738,8 +754,9 @@ try{
   f.querySelector('#intradayOpeningRefresh').click();return true;
  })()`);
  await until('document.querySelector("#intradayEntryForm [name=price]").value==="4.825"');
- assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/Indicative mid.*GTH.*sizing only/);
+ assert.match(await evaluate('document.querySelector("[data-intraday-premium-source]").textContent'),/Indicative mid.*sizing only/);
  assert.match(await evaluate('document.querySelector("#intradayEntryForm [data-quote-diagnostics]").textContent'),/Qualified exact-contract quote/);
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [data-price-direction]").dataset.priceDirection'),"price");
  await evaluate('(()=>{const f=document.querySelector("#intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
  assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
  await evaluate('window.qa0dteFallback=true;document.querySelector("#intradayOpeningRefresh").click();true');
@@ -760,6 +777,13 @@ try{
   assert.match(await evaluate('document.querySelector("[data-intraday-spot-source]").textContent'),/Est. underlying/);
  }
 
+ // Underlying refresh gets current stock and models even if midpoint exists.
+ await evaluate('window.qa0dteFallback=true;document.querySelector("[data-refresh-intraday-price=underlying]").click();true');
+ await until('document.querySelector("#intradayEntryForm [data-price-direction]").dataset.priceDirection==="underlying"&&!document.querySelector("#intradayOpeningRefresh").disabled');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").value'),'390');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'0.7724');
+ assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").classList.contains("price-source-once")'),true);
+ await evaluate('(()=>{const f=document.getElementById("intradayEntryForm");f.elements.price.value="0.7724";f.elements.price.dispatchEvent(new Event("input",{bubbles:true}));return true})()');
  // A manually typed premium stays the anchor until the opposite clear.
  await evaluate('document.querySelector("[data-clear-intraday-price=underlying]").click();true');
  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=scenarioSpot]").value'),'390.00');

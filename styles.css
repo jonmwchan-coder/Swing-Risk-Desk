@@ -1458,3 +1458,26 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 .price-clear-icon svg{pointer-events:none;flex:none}
 .price-clear-icon:disabled{opacity:.45;cursor:default}
 @media(max-width:850px){.price-clear-icon{height:30px;flex-basis:24px;width:24px}}
+
+/* The price pair is one grid group on every breakpoint. The direction glyph
+   overlays the heading gap; neither animation changes the layout. */
+.quote-price-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative;min-width:0}
+.quote-price-pair .draft-premium-field{gap:0}
+.quote-price-pair .price-input-with-clear{gap:2px}
+.quote-price-pair .price-clear-icon{width:16px;flex-basis:16px;height:28px}
+.quote-price-pair .price-clear-icon svg{width:13px;height:13px}
+.price-refresh-icon[aria-busy="true"]{opacity:.55;cursor:wait}
+.price-direction{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:18px;height:18px;display:flex;align-items:center;justify-content:center;background:#102e38;color:#6dc8ad;pointer-events:none}
+.price-direction svg{width:17px;height:17px}
+.price-direction[data-price-direction=""]{visibility:hidden}
+.price-direction.price-flow-once[data-price-direction="underlying"] svg{animation:price-flow-forward .85s ease-out 1}
+.price-direction.price-flow-once[data-price-direction="price"] svg{animation:price-flow-reverse .85s ease-out 1}
+.quick-contract-row input.price-source-once{animation:price-source-flash 1.3s ease-out 1}
+@keyframes price-flow-forward{0%{opacity:.2;transform:translateX(-4px)}45%{opacity:1;transform:translateX(2px)}100%{opacity:1;transform:translateX(0)}}
+@keyframes price-flow-reverse{0%{opacity:.2;transform:translateX(4px)}45%{opacity:1;transform:translateX(-2px)}100%{opacity:1;transform:translateX(0)}}
+@keyframes price-source-flash{0%,100%{border-color:#41616e;box-shadow:none}24%{border-color:#6dd5b5;box-shadow:0 0 7px #6dd5b54a}}
+@media(min-width:851px){.draft-editor .quick-contract-row,.intraday-entry-form .quick-contract-row{grid-template-columns:minmax(0,.85fr) minmax(0,.7fr) minmax(0,1.55fr) minmax(0,.8fr) minmax(0,2.4fr) 76px}}
+@media(max-width:850px){.quote-price-pair{grid-column:span 2}.quote-price-pair .price-clear-icon{width:20px;flex-basis:20px;height:30px}}
+@media(prefers-reduced-motion:reduce){.price-direction.price-flow-once svg,.quick-contract-row input.price-source-once{animation:none!important}}
+.quote-price-pair .quick-spot-field{display:flex;flex-direction:column;gap:0}
+.quote-price-pair label{display:block}
