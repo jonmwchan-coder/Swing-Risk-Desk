@@ -1,3 +1,7 @@
+## 3.73.2 | December 24, 2026 (authorized for deployment)
+
+Compact individual clear controls for Swing and 0DTE; consecutive opposite clears or no remaining positive input reset to automatic pricing and request a current exact-contract quote. User authorized production deployment after icon refinement; full Node/linked/hosted Chromium checks required before merge. Baseline main 8b4cd2d1; rollback dpl_EP9pH2PEN1kdP1Y8ace2XqkxG5e3. Both muted erasers are inline to the right of their respective inputs; refresh remains separate. No DB changes.
+
 ## 3.73.1 | December 24, 2026 (authorized candidate)
 
 User authorized data-first + expanded diagnostics deployment after full regression gates. Base live 28dbd981; isolated diagnostics branch extended. Local Node/linked integration and exact candidate hosted Chromium required; no production promotion before all gates. No subscription, DB, risk-limit, execution, Market State, or IBKR Helper changes. Verify production alias and read-only exact-contract smoke after merge. Field validation still needed against subscribed IBKR OPRA during an eligible morning session.

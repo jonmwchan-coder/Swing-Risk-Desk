@@ -1,3 +1,7 @@
+## Quote field clearing (v3.73.2)
+
+Both quick calculators use quickPriceClear to select the remaining field as a scenario anchor. Opposite consecutive clear actions reset the driver, clear manual premium state, and refresh through the existing exact-contract data-first engine. A price retained from an indicative quote/model remains non-manual and cannot prefill a recorded broker fill. Gesture state is per draft; contract edits and direct pricing edits reset it.
+
 ## 3.73.1 | December 24, 2026 (authorized candidate)
 
 lib/midpoint-eligibility.mjs is the shared exact-quote gate across advanced option API, Swing draft refresh, chain seed, intraday selection, and diagnostics. Scope: initial verified Cboe C1 2026-10-19 equity/ETF extension list; SPXW overnight session; regular/cash expiry cutoff unchanged. Server quoteFresh must pass plus client rechecks exact symbol, bid/ask, timestamp age <=120s and same active session on use, with custom closure guard. No guarantee of execution; quoteType INDICATIVE_NOT_OPRA preserved. resolveQuickPremium is midpoint-first for automatic pricing, IV fallback when no qualified quote; manual underlying/premium remain scenario drivers and pre-open theoretical valuation remains next regular open. Quotes/diagnostics are in-memory/local only; no additional API polling. Planner intent ignores recovered IV bands/confidence. Actual fill entry required for auto midpoint/model. Existing sizing, daily and rolling ledgers unchanged.

@@ -1,3 +1,7 @@
+## Quote clear gesture (v3.73.2)
+
+Keep individual muted, borderless eraser controls immediately beside their inputs and keyboard accessible; no red. Refresh remains separate. Clearing both in either order must restore the data-first engine, even when first-clear recalculation immediately repopulates the cleared field. Do not turn derived premiums into actual fills, change manual quantity mode, or add recurring quote polling.
+
 ## 3.73.1 | December 24, 2026 (authorized candidate)
 
 Accept qualifying exact-contract indicative quote first, even outside RTH only for documented eligible option sessions. Check exchange calendar/expiry, same session, <=120s, positive uncrossed bid/ask, strict max($0.05,35% of mid), exact identity and provider flags on receipt and use; never misrepresent indicative as OPRA or actual fill. Do not promote stale references/cached IV to a quote. Manual scenarios remain deliberate. Initial Cboe eligibility class list is dated; verify future changes before expanding; do not add provider requests/polling, subscriptions or risk loopholes. Quote diagnostics are read-only; transient pricing inputs cannot generate plan intent writes. Preserve independent actual fill confirmation.

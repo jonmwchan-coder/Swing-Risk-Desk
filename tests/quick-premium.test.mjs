@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,validOpeningSpot,isQuickPremarket} from '../lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,quickPriceClear,validOpeningSpot,isQuickPremarket} from '../lib/quick-premium.mjs';
 import {buildOCCSymbol} from '../lib/option-preview.mjs';
 
 const beforeOpen=new Date('2026-12-18T14:27:21Z');
@@ -91,4 +91,19 @@ test('opening valuation label uses Eastern time and distinguishes later sessions
  assert.equal(quickOpeningValuationLabel({opening:true,at:Date.parse('2027-05-03T13:30Z')},new Date('2027-05-03T12:00Z')),'9:30 AM ET');
  assert.equal(quickOpeningValuationLabel({opening:false,at:Date.parse('2026-12-24T15:00Z')}),'');
  assert.equal(quickOpeningValuationLabel(null),'');
+});
+
+test('clearing premium preserves spot; clearing underlying preserves premium',()=>{
+ assert.deepEqual(quickPriceClear('premium',{underlying:'395.50',premium:'1.69'}),{driver:'underlying',lastClear:'premium',retained:'395.50',refresh:false});
+ assert.deepEqual(quickPriceClear('underlying',{underlying:'395.50',premium:'1.69'}),{driver:'price',lastClear:'underlying',retained:'1.69',refresh:false});
+});
+test('opposite consecutive clears or an empty anchor restore automatic exact quote selection',()=>{
+ for(const [field,lastClear] of [['premium','underlying'],['underlying','premium']]){
+  assert.deepEqual(quickPriceClear(field,{underlying:395.5,premium:1.69,lastClear}),{driver:'',lastClear:'',refresh:true});
+ }
+ for(const field of ['premium','underlying'])for(const value of ['',0,-1,Infinity,'NaN']){
+  assert.equal(quickPriceClear(field,{underlying:value,premium:value}).refresh,true);
+ }
+ assert.equal(quickPriceClear('premium',{underlying:395.5,premium:1.69,lastClear:'premium'}).driver,'underlying');
+ assert.deepEqual(resolveQuickPremium({premiumDriver:'',marketMid:'1.69'},{spot:395.5,model:{price:()=>1.5848}},true),{price:'1.69',label:''});
 });
