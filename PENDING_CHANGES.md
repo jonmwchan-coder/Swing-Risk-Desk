@@ -1,3 +1,7 @@
+## 3.73.3 | December 24, 2026 (authorized)
+
+Owner authorized release of inline independent market refresh and animated direction cue. Base main 0199ace02077f3bb025be67fe545f135fd917a56; rollback dpl_7yqU3656PEADgycdQSqkhrhbtWqb. No database migration, risk calculus or polling changes. Require exact-candidate full Node, independent linked integration and actual Chromium desktop/mobile.
+
 ## 3.73.2 | December 24, 2026 (authorized for deployment)
 
 Compact individual clear controls for Swing and 0DTE; consecutive opposite clears or no remaining positive input reset to automatic pricing and request a current exact-contract quote. User authorized production deployment after icon refinement; full Node/linked/hosted Chromium checks required before merge. Baseline main 8b4cd2d1; rollback dpl_EP9pH2PEN1kdP1Y8ace2XqkxG5e3. Both muted erasers are inline to the right of their respective inputs; refresh remains separate. No DB changes.

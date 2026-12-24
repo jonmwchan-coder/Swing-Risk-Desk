@@ -1,3 +1,7 @@
+## Directional pricing (v3.73.3)
+
+Both pricing fields stay on the same row in a responsive group. Refresh icons sit to the right of erasers; no extra text refresh beneath premium. Only a qualified current market anchor can be used for a market refresh. Never override an intervening user edit. One-shot flash on the source, direction arrow moves once then remains static; honor reduced motion.
+
 ## Quote clear gesture (v3.73.2)
 
 Keep individual muted, borderless eraser controls immediately beside their inputs and keyboard accessible; no red. Refresh remains separate. Clearing both in either order must restore the data-first engine, even when first-clear recalculation immediately repopulates the cleared field. Do not turn derived premiums into actual fills, change manual quantity mode, or add recurring quote polling.

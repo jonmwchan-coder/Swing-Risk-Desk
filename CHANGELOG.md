@@ -1,3 +1,7 @@
+## v3.73.3 — directional pricing controls
+
+Both quick calculators keep underlying and premium side by side with muted inline eraser and refresh icons. Market refresh anchors a qualified current spot or exact option midpoint and solves the opposite field. One-time source border fade and directional arrow motion, then static cue; reduced motion respected. Unavailable requested anchor falls back to data-first pricing.
+
 ## v3.73.2 — compact quote field clears (candidate)
 
 Two muted teal-grey eraser controls beside the underlying and premium inputs (no red or heavy border) in Swing and 0DTE. Single clear solves from the opposite field; consecutive opposite clears restore data-first automatic pricing with an exact-contract refresh. Market or modeled premiums retained as reverse-solve references remain sizing-only. Manual quantity mode and risk controls unchanged.

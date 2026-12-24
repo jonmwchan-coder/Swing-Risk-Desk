@@ -2,7 +2,7 @@ import {assessMidpoint} from './lib/midpoint-eligibility.mjs';
 import {quoteDiagnosticRows} from './lib/quote-diagnostics.mjs';
 import {recover} from './lib/iv-history.mjs';
 import {summarizeOpenExposure,exposureGradient} from './lib/open-exposure.mjs';
-import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,isQuickPremarket,validOpeningSpot,usableQuickSpot,quickOpeningValuationLabel,quickPriceClear} from './lib/quick-premium.mjs';
+import {quickPremiumModel,impliedQuickUnderlying,freshQuickMidpoint,resolveQuickPremium,isQuickPremarket,validOpeningSpot,usableQuickSpot,quickOpeningValuationLabel,quickPriceClear,marketRefreshAnchor,pricingDirection} from './lib/quick-premium.mjs';
 import {sizeDrafts,sizeIntradayDraft} from './lib/quick-size.mjs';
 import {calculateAccount,calculatePosition,simulateExit,budgetRunway,lossReleases,round2,roundUp,sortPositions,POSITION_SORT_MODES} from './lib/risk.mjs';
 import {isSession,torontoToday,onOrBeforeSession,parseDay,dayOffset} from './lib/calendar.mjs';
@@ -573,6 +573,23 @@ function intradayPolicyStatus(m){
  return effective+(m.session?' · Limits frozen for this date.':' · Uses saved portfolio rules.')+(p.pending?' Saved for future sessions: '+p.savedDailyPct+'% daily · '+saved+'. Existing losses, reserves and lockouts stay intact.':'');
 }
 function priceClearGlyph(){return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m7 20-4-4a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-7 7H7Z"/><path d="m9 8 8 8M14 20h8"/></svg>';}
+function priceRefreshGlyph(){return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M19.2 12A7.5 7.5 0 1 0 17 18"/></svg>';}
+function priceDirectionMarkup(){return '<span class="price-direction" data-price-direction="" role="img" aria-label="No pricing direction selected"></span>';}
+function renderPriceDirection(root,direction,animate=false){
+ const arrow=root?.querySelector('[data-price-direction]');if(!arrow)return;
+ if(arrow.dataset.priceDirection!==direction){
+  arrow.classList.remove('price-flow-once');for(const input of root.querySelectorAll('.price-source-once'))input.classList.remove('price-source-once');
+  arrow.dataset.priceDirection=direction;
+  arrow.setAttribute('aria-label',direction==='price'?'Premium projects underlying':direction==='underlying'?'Underlying projects premium':direction==='auto'?'Automatic market pricing':'No pricing direction selected');
+  const path=direction==='price'?'M19 12H5m0 0 5-5M5 12l5 5':direction==='underlying'?'M5 12h14m0 0-5-5m5 5-5 5':direction==='auto'?'M4 9h16m0 0-3-3m3 3-3 3M20 15H4m0 0 3-3m-3 3 3 3':'';
+  arrow.innerHTML=path?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':'';
+ }
+ if(animate&&['price','underlying'].includes(direction)){
+  const field=root.querySelector('[name="'+(direction==='price'?'price':'scenarioSpot')+'"]');
+  arrow.classList.remove('price-flow-once');for(const input of root.querySelectorAll('.price-source-once'))input.classList.remove('price-source-once');void arrow.offsetWidth;
+  arrow.classList.add('price-flow-once');field?.classList.add('price-source-once');
+ }
+}
 function renderIntradayPanel(m,actual=m){
  const a=m.account,root=$('intradayPanel'),key=a.id+'|'+m.asOf;
  const live=m.asOf===today()&&isSession(today(),state.customClosed);
@@ -600,8 +617,8 @@ function renderIntradayPanel(m,actual=m){
  ${selectField('TYPE','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
  ${field('EXPIRATION','expiry','date',m.asOf,{readonly:'readonly',title:'Same-day expiration for this entry'})}
  ${field('STRIKE','strike','number',draft.strike,{min:.01,step:.01,required:'required'})}
- <div class="quick-spot-field"><label for="intradayScenarioSpot"><span>UNDERLYING (USD)</span></label><div class="price-input-with-clear"><input id="intradayScenarioSpot" type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any" value="${esc(draft.scenarioSpot||'')}"><button type="button" class="price-clear-icon" data-clear-intraday-price="underlying" aria-label="Clear underlying" title="Clear underlying; clear both to restore market pricing">${priceClearGlyph()}</button></div><small class="quick-price-note" data-intraday-spot-source></small></div>
- <div class="draft-premium-field"><label for="intradayPremium"><span>PREMIUM (USD)</span></label><div class="price-input-with-clear"><input id="intradayPremium" type="number" inputmode="decimal" name="price" min="0.0001" step="0.0001" required value="${esc(draft.price)}"><button type="button" class="price-clear-icon" data-clear-intraday-price="premium" aria-label="Clear premium" title="Clear premium; clear both to restore market pricing">${priceClearGlyph()}</button></div><div class="draft-premium-field-actions"><button type="button" class="fee-reset-mini" id="intradayOpeningRefresh" ${!live||upcoming||locked?'disabled':''}>↻ Refresh premium</button></div><small class="quick-price-note" data-intraday-premium-source></small></div>
+ <div class="quote-price-pair"><div class="quick-spot-field"><label for="intradayScenarioSpot"><span>UNDERLYING (USD)</span></label><div class="price-input-with-clear"><input id="intradayScenarioSpot" type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any" value="${esc(draft.scenarioSpot||'')}"><button type="button" class="price-clear-icon" data-clear-intraday-price="underlying" aria-label="Clear underlying" title="Clear underlying; clear both to restore market pricing">${priceClearGlyph()}</button><button type="button" class="price-clear-icon price-refresh-icon" data-refresh-intraday-price="underlying" aria-label="Refresh underlying market price" title="Fetch current underlying and project premium" ${!live||upcoming||locked?'disabled':''}>${priceRefreshGlyph()}</button></div><small class="quick-price-note" data-intraday-spot-source></small></div>
+ <div class="draft-premium-field"><label for="intradayPremium"><span>PREMIUM (USD)</span></label><div class="price-input-with-clear"><input id="intradayPremium" type="number" inputmode="decimal" name="price" min="0.0001" step="0.0001" required value="${esc(draft.price)}"><button type="button" class="price-clear-icon" data-clear-intraday-price="premium" aria-label="Clear premium" title="Clear premium; clear both to restore market pricing">${priceClearGlyph()}</button><button type="button" class="price-clear-icon price-refresh-icon" id="intradayOpeningRefresh" data-refresh-intraday-price="price" aria-label="Refresh premium market price" title="Fetch qualified option midpoint and project underlying" ${!live||upcoming||locked?'disabled':''}>${priceRefreshGlyph()}</button></div><small class="quick-price-note" data-intraday-premium-source></small></div>${priceDirectionMarkup()}</div>
  <label class="draft-fee-field"><span>FEES (USD)</span><input name="fee" type="number" readonly value="${esc(estimateOrderFee(a,'BUY',Number(draft.qty)).toFixed(2))}"></label>
  </div><details class="draft-quote-detail"><summary>Quote details</summary><div class="draft-quote-body"><label class="quick-iv-field"><span>IV override (%)</span><input name="openingIv" type="number" min="0.01" max="1000" step="any" value="${esc(draft.openingIv||'')}" placeholder="Auto"></label><div><span>Pricing assumptions</span><strong>Calendar time · 4% rate · 0% dividend</strong></div><div class="quote-diagnostics-grid" data-quote-diagnostics></div><p id="intradayOpeningResult" role="status">Refresh for market inputs or enter IV manually.</p><small>Raw indicative quotes may be stale or rejected. Not executable OPRA quotes. Use both eraser icons consecutively to restore automatic market pricing.</small><button type="button" class="btn btn-outline quote-copy" data-copy-quote-diagnostics>Copy quote diagnostics</button></div></details><div class="form-grid quick-risk-row">
  ${field('EST. LOSS %','plannedLossPct','number',draft.plannedLossPct,{min:0,max:100,step:.1,placeholder:'e.g. 25'})}
@@ -632,7 +649,7 @@ function renderIntradayPanel(m,actual=m){
  }catch(err){showToast(err.message);}});
  const f=root.querySelector('#intradayEntryForm'),box=root.querySelector('#intradayEstimate');
  const values=()=>Object.fromEntries(new FormData(f));
- let autoQty=draft.autoQty!==false,estimatedPremium=Boolean(draft.estimatedPremium),driver=draft.pricingDriver||'',pricing=draft.pricing||null,lastClear=draft.pricingLastClear||'';
+ let autoQty=draft.autoQty!==false,estimatedPremium=Boolean(draft.estimatedPremium),driver=draft.pricingDriver||'',pricing=draft.pricing||null,lastClear=draft.pricingLastClear||'',marketAnchor=draft.marketAnchor||'',refreshIntent=null;
  const preview=()=>{const d=values(),sizing=sizeIntradayDraft(a,m,{...d,autoQty},locked);
  const inputs=f.elements;
  inputs.stressPct.value=String(sizing.stress);
@@ -640,7 +657,7 @@ function renderIntradayPanel(m,actual=m){
  inputs.fee.value=estimateOrderFee(a,'BUY',Number(inputs.qty.value)).toFixed(2);
  f.querySelector('[data-risk-room]').value=cad(sizing.room);
  f.querySelector('[data-sizing]').textContent=locked?'Risk locked':!sizing.valid?'Enter premium and loss to size':(autoQty?'Auto':'Recommended')+' · '+sizing.recommended+(sizing.recommended===0?' · No contract fits':'')+(sizing.extra==null?'':' · +'+cad(sizing.extra)+' for 1 more contract');
- Object.assign(d,values(),{autoQty,estimatedPremium,pricingDriver:driver,pricing,pricingLastClear:lastClear});intradayDrafts.set(key,d);
+ Object.assign(d,values(),{autoQty,estimatedPremium,pricingDriver:driver,pricing,pricingLastClear:lastClear,marketAnchor});intradayDrafts.set(key,d);
  const e=entryEstimate(a,m,{qty:d.qty,price:d.price,plannedLossPct:d.plannedLossPct,stressPct:d.stressPct});
  const pctLabel=v=>v===null||v===undefined?'—':v.toFixed(2)+'% of equity';
  const metric=(label,value,sub,style='')=>'<div class="intraday-estimate-metric '+style+'"><div class="intraday-estimate-label">'+label+'</div><strong>'+value+'</strong><div class="intraday-estimate-sub">'+sub+'</div></div>';
@@ -664,7 +681,7 @@ function renderIntradayPanel(m,actual=m){
  }else notes.push('Enter quantity and premium to calculate position size and estimated loss.');
  box.innerHTML='<div class="intraday-estimate-grid">'+size+plan+stress+'</div><p class="intraday-estimate-footnote'+(e?.over?' estimate-caution':'')+'">'+esc(notes.join(' '))+'</p>';
  };
- const openingRefresh=f.querySelector('#intradayOpeningRefresh'),openingResult=f.querySelector('#intradayOpeningResult');
+ const refreshButtons=[...f.querySelectorAll('[data-refresh-intraday-price]')],openingResult=f.querySelector('#intradayOpeningResult');
  const spotNote=f.querySelector('[data-intraday-spot-source]'),premiumNote=f.querySelector('[data-intraday-premium-source]');
  let openingToken=0,loading=false;
  const currentContract=()=>{const c=draftContract(values());return c?.ticker==='SPX'?{...c,ticker:'SPXW'}:c;};
@@ -682,10 +699,10 @@ function renderIntradayPanel(m,actual=m){
    const implied=impliedQuickUnderlying(model,c,v.price);
    f.elements.scenarioSpot.value=implied==null?'':implied.toFixed(2);
    spotNote.textContent=implied==null?(Number(v.price)>0?'Estimate unavailable':''):'Est. underlying'+(openingTime?' · at open '+openingTime:'');
-   premiumNote.textContent=estimatedPremium?'Reference premium · sizing only':'';
+   premiumNote.textContent=estimatedPremium?(marketAnchor==='price'?'Indicative mid · sizing only':'Reference premium · sizing only'):'';
   }else{
    if(driver!=='underlying')f.elements.scenarioSpot.value=trade?String(trade.price):'';
-   spotNote.textContent=driver==='underlying'?'Manual underlying':trade?(!usableQuickSpot(trade,now,closed)?'Stale underlying':'Market underlying'):'';
+   spotNote.textContent=driver==='underlying'?(marketAnchor==='underlying'?'Market underlying · source':'Manual underlying'):trade?(!usableQuickSpot(trade,now,closed)?'Stale underlying':'Market underlying'):'';
    const spot=Number(f.elements.scenarioSpot.value);
    const q=assessMidpoint(c,exact?.diagnostic?.raw,now,closed);
    const mid=q.eligible?String(Math.round(q.mid*10000)/10000):'';
@@ -702,21 +719,23 @@ function renderIntradayPanel(m,actual=m){
   if(driver==='price'&&model&&Number(f.elements.scenarioSpot.value)>0)range=model.range(Number(f.elements.scenarioSpot.value));
   const bounded=model?.quoteRange&&Number(f.elements.scenarioSpot.value)>0&&(driver||range)?model.quoteRange(Number(f.elements.scenarioSpot.value)):null;
   if(model)source='IV '+model.ivPct.toFixed(1)+'%'+(model.manual?' (manual)':model.ivAt?' · quote date '+fmtDate(torontoToday(new Date(model.ivAt))):'')+ (range?' · IV ±20%: '+usd(range.low)+'–'+usd(range.high):'');
-  const method=driver==='price'?(estimatedPremium?'Reference premium → estimated underlying':'Manual premium → estimated underlying'):driver==='underlying'?'Manual underlying → theoretical premium':premiumNote.textContent||'No price selected';
-  renderQuoteDiagnostics(f.querySelector('[data-quote-diagnostics]'),{...(exact?.diagnostic||{}),contract:c,symbol:buildOCCSymbol(c),trade,model,spot:f.elements.scenarioSpot.value,premium:f.elements.price.value,method,ivSource:exact?.ivSource,ivAt:exact?.ivAt,confidence:exact?.confidence,manualDriver:driver,usableSpot:usableQuickSpot(trade,now,closed),closed});
+  const method=driver==='price'?(marketAnchor==='price'?'Market midpoint → estimated underlying':estimatedPremium?'Reference premium → estimated underlying':'Manual premium → estimated underlying'):driver==='underlying'?(marketAnchor==='underlying'?'Market underlying → theoretical premium':'Manual underlying → theoretical premium'):premiumNote.textContent||'No price selected';
+  renderQuoteDiagnostics(f.querySelector('[data-quote-diagnostics]'),{...(exact?.diagnostic||{}),contract:c,symbol:buildOCCSymbol(c),trade,model,spot:f.elements.scenarioSpot.value,premium:f.elements.price.value,method,ivSource:exact?.ivSource,ivAt:exact?.ivAt,confidence:exact?.confidence,manualDriver:driver,marketAnchor,usableSpot:usableQuickSpot(trade,now,closed),closed});
   openingResult.textContent=[exact?.listingStatus==='not-found'?'Strike not found in listing; verify with broker':'',source,bounded?'Historical bid/ask IV range: '+usd(bounded.low)+'–'+usd(bounded.high)+' · low confidence':'',model?.manual?'':exact?.ivSource,exact?.confidence&&'Confidence '+exact.confidence,exact?.mid>0?'Reference mid '+usd(exact.mid):'',exact?.quoteAt?'Quote '+analysisTime(exact.quoteAt):'',trade?'Underlying '+analysisTime(trade.at)+' · '+(trade.feed||''): '',!model?(estimatedPremium&&!driver&&exact?.mid>0?'Midpoint available; IV needed only for scenario calculations.':'Model unavailable · refresh or enter IV manually.') :'',estimatedPremium?'Enter actual fill premium before recording.':''].filter(Boolean).join(' · ');
  };
- const invalidatePricing=()=>{lastClear='';openingToken++;loading=false;pricing=null;openingRefresh.disabled=!live||upcoming||locked;openingRefresh.textContent='↻ Refresh premium';f.elements.scenarioSpot.value='';spotNote.textContent='';openingResult.textContent='Contract changed · refresh quote.';renderQuoteDiagnostics(f.querySelector('[data-quote-diagnostics]'),{contract:currentContract(),symbol:buildOCCSymbol(currentContract())});f.elements.openingIv.value='';f.elements.strike.classList.remove('strike-not-listed');f.elements.strike.title='';if(estimatedPremium){f.elements.price.value='';estimatedPremium=false;}driver=Number(f.elements.price.value)>0?'price':'';premiumNote.textContent='';};
- async function refreshIntradayPricing(){
+ const setRefreshing=busy=>{for(const b of refreshButtons){b.disabled=busy||!live||upcoming||locked;b.setAttribute('aria-busy',String(busy));}};
+ const directionNow=(animate=false)=>renderPriceDirection(f,pricingDirection(driver,{premium:f.elements.price.value,modeled:/^Est\./.test(premiumNote.textContent)||driver==='underlying'}),animate);
+ const invalidatePricing=()=>{lastClear='';marketAnchor='';refreshIntent=null;openingToken++;loading=false;pricing=null;setRefreshing(false);f.elements.scenarioSpot.value='';spotNote.textContent='';openingResult.textContent='Contract changed · refresh quote.';renderQuoteDiagnostics(f.querySelector('[data-quote-diagnostics]'),{contract:currentContract(),symbol:buildOCCSymbol(currentContract())});f.elements.openingIv.value='';f.elements.strike.classList.remove('strike-not-listed');f.elements.strike.title='';if(estimatedPremium){f.elements.price.value='';estimatedPremium=false;}driver=Number(f.elements.price.value)>0?'price':'';premiumNote.textContent='';directionNow();};
+ async function refreshIntradayPricing(anchor=''){
   const c=currentContract(),symbol=buildOCCSymbol(c);
   if(!symbol||!live||upcoming||locked||loading)return;
-  const token=++openingToken;loading=true;openingRefresh.disabled=true;
-  openingRefresh.textContent='Refreshing…';
+  const intent=anchor?{anchor}:null;if(intent)refreshIntent=intent;
+  const token=++openingToken;loading=true;setRefreshing(true);
   const get=async path=>{try{const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(22000)});return response.ok?await response.json():null;}catch{return null;}};
   const requestedAt=new Date().toISOString();
   const [quote,stock]=await Promise.all([get('/api/option-quote?symbol='+encodeURIComponent(symbol)+'&pricing=1&curve=1'),get('/api/underlying-price?symbol='+encodeURIComponent(c.ticker))]);
   if(!f.isConnected||token!==openingToken||account().id!==a.id||draftContractKey(currentContract())!==draftContractKey(c))return;
-  loading=false;openingRefresh.disabled=locked;openingRefresh.textContent='↻ Refresh premium';
+  loading=false;setRefreshing(false);
   const exact=recover(symbol,quote),now=new Date();
   const notListed=exact?.listingStatus==='not-found';
   f.elements.strike.classList.toggle('strike-not-listed',notListed);
@@ -727,38 +746,47 @@ function renderIntradayPanel(m,actual=m){
   const oldIvTime=Date.parse(old?.ivAt||old?.quoteAt);
   const prior=!notListed&&old&&Number(old.ivPct)>0&&Number.isFinite(oldIvTime)&&isQuickPremarket(now,state.customClosed||[])&&torontoToday(new Date(oldIvTime))===onOrBeforeSession(dayOffset(today(),-1),state.customClosed||[]);
   pricing={symbol,diagnostic:{raw:quote,recovered:exact,requestedAt,receivedAt:new Date().toISOString()},listingStatus:exact?.listingStatus,trade:trades[0]||old?.trade||null,ivPct:exact?.ivPct??(prior?old.ivPct:null),ivAt:exact?.ivPct?(exact.ivAt||exact.quoteAt):(prior?(old.ivAt||old.quoteAt):null),ivLowPct:exact?.ivPct?exact.ivLowPct:prior?old.ivLowPct:null,ivHighPct:exact?.ivPct?exact.ivHighPct:prior?old.ivHighPct:null,confidence:exact?.confidence,ivSource:exact?.ivPct?exact.ivSource:(prior?old.ivSource:null),quoteAt:exact?.quoteAt,mid:assessed.eligible?assessed.mid:null};
+  const applyAnchor=intent&&refreshIntent===intent;
+  if(applyAnchor){
+   refreshIntent=null;
+   const selected=marketRefreshAnchor(anchor,{midpoint:assessed.eligible?assessed.mid:null,spot:pricing.trade?.price,spotUsable:usableQuickSpot(pricing.trade,now,state.customClosed||[])});
+   driver=selected.driver;marketAnchor=driver;estimatedPremium=false;f.elements.price.value='';f.elements.scenarioSpot.value='';
+   if(driver==='price'){f.elements.price.value=String(Math.round(Number(selected.value)*10000)/10000);estimatedPremium=true;}
+   if(driver==='underlying')f.elements.scenarioSpot.value=selected.value;
+  }
   if(driver==='price'&&!Number(f.elements.price.value)||driver==='underlying'&&!Number(f.elements.scenarioSpot.value))driver='';
   if(!driver&&Number(f.elements.price.value)>0&&!estimatedPremium)driver='price';
-  reprice();preview();
+  reprice();preview();directionNow(Boolean(applyAnchor));
  }
- openingRefresh.addEventListener('click',()=>{lastClear='';preview();void refreshIntradayPricing();});
+ for(const button of refreshButtons)button.addEventListener('click',()=>{lastClear='';void refreshIntradayPricing(button.dataset.refreshIntradayPrice);});
  f.addEventListener('click',event=>{
   const button=event.target.closest('[data-clear-intraday-price]');
   if(!button||locked)return;
   const next=quickPriceClear(button.dataset.clearIntradayPrice,{underlying:f.elements.scenarioSpot.value,premium:f.elements.price.value,lastClear});
-  lastClear=next.lastClear;driver=next.driver;
+  refreshIntent=null;marketAnchor='';lastClear=next.lastClear;driver=next.driver;
   if(driver==='price'){f.elements.scenarioSpot.value='';f.elements.price.value=next.retained;}
   else if(driver==='underlying'){f.elements.scenarioSpot.value=next.retained;f.elements.price.value='';estimatedPremium=false;}
   else {f.elements.scenarioSpot.value='';f.elements.price.value='';estimatedPremium=false;}
-  reprice();preview();
+  reprice();preview();directionNow(true);
   if(next.refresh||!currentModel())void refreshIntradayPricing();
  });
  f.addEventListener('desk-open',()=>{if(pricing&&f.isConnected)void refreshIntradayPricing();});
  f.addEventListener('input',event=>{
   const name=event.target.name;
-  if(['price','scenarioSpot','openingIv','ticker','strike','optionType'].includes(name))lastClear='';
+  if(['price','scenarioSpot','openingIv','ticker','strike','optionType'].includes(name)){lastClear='';refreshIntent=null;if(name!=='openingIv')marketAnchor='';}
   if(name==='qty')autoQty=false;
   else if(['price','scenarioSpot','openingIv','plannedLossPct','stressMultiple'].includes(name))autoQty=true;
   if(['ticker','strike','optionType'].includes(name))invalidatePricing();
   if(name==='price'){driver='price';estimatedPremium=false;reprice();}
   if(name==='scenarioSpot'){driver='underlying';estimatedPremium=false;reprice();}
   if(name==='openingIv'||(!driver&&pricing&&!['ticker','strike','optionType','price','scenarioSpot'].includes(name)))reprice();
-  preview();
+  preview();directionNow();
  });
  f.addEventListener('change',event=>{
   if(['ticker','strike','optionType','price','scenarioSpot','openingIv'].includes(event.target.name)&&!currentModel())void refreshIntradayPricing();
  });
  if(driver||pricing||estimatedPremium)reprice();else renderQuoteDiagnostics(f.querySelector('[data-quote-diagnostics]'),{contract:currentContract(),symbol:buildOCCSymbol(currentContract())});
+ directionNow();
  f.querySelector('#intradayAutoQty').addEventListener('click',()=>{autoQty=true;preview();});preview();
  if(locked)f.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=true;});
  root.querySelector('#intradayClear').addEventListener('click',()=>{intradayDrafts.delete(key);render();});
@@ -1310,7 +1338,7 @@ function draftQuoteUnavailableReason(idea){
 function canRefreshDraftQuote(idea){return !draftQuoteUnavailableReason(idea);}
 // Exact-contract diagnostics are in-memory only; not synced, saved or priced.
 const draftQuoteDiagnostics=new WeakMap();
-const draftPriceClears=new WeakMap();
+const draftPriceClears=new WeakMap(),draftMarketIntent=new WeakMap(),draftMarketAnchor=new WeakMap();
 function renderQuoteDiagnostics(host,options){
  if(!host)return;
  const rows=quoteDiagnosticRows(options);
@@ -1319,8 +1347,9 @@ function renderQuoteDiagnostics(host,options){
 function draftDiagnosticOptions(idea,values){
  const c=draftContract(idea),symbol=buildOCCSymbol(c),p=idea.preview||{},capture=draftQuoteDiagnostics.get(idea);
  const model=values.model;
- const method=idea.premiumDriver==='price'?(idea.priceManual?'Manual premium → estimated underlying':'Reference premium → estimated underlying'):idea.premiumDriver==='underlying'?'Manual underlying → theoretical premium':idea.priceManual?'Manual premium':idea.modeledPremium|| (freshQuickMidpoint(c,idea,new Date(),state.customClosed||[])&&String(idea.price)===String(idea.marketMid)?'Indicative midpoint':Number(idea.price)>0?'Prior/planned premium (not verified)':'No usable premium');
- return {...(capture?.symbol===symbol?capture:{}),contract:c,symbol,trade:underlyingTrade(idea),model,spot:values.spot,premium:idea.price,method,ivSource:p.quoteSource,ivAt:p.ivAt,confidence:p.ivConfidence,manualDriver:idea.premiumDriver|| (idea.priceManual?'price':''),usableSpot:usableQuickSpot(underlyingTrade(idea),new Date(),state.customClosed||[]),closed:state.customClosed||[]};
+ const anchor=draftMarketAnchor.get(idea);
+ const method=idea.premiumDriver==='price'?(anchor==='price'?'Market midpoint → estimated underlying':idea.priceManual?'Manual premium → estimated underlying':'Reference premium → estimated underlying'):idea.premiumDriver==='underlying'?(anchor==='underlying'?'Market underlying → theoretical premium':'Manual underlying → theoretical premium'):idea.priceManual?'Manual premium':idea.modeledPremium|| (freshQuickMidpoint(c,idea,new Date(),state.customClosed||[])&&String(idea.price)===String(idea.marketMid)?'Indicative midpoint':Number(idea.price)>0?'Prior/planned premium (not verified)':'No usable premium');
+ return {...(capture?.symbol===symbol?capture:{}),contract:c,symbol,trade:underlyingTrade(idea),model,spot:values.spot,premium:idea.price,method,ivSource:p.quoteSource,ivAt:p.ivAt,confidence:p.ivConfidence,manualDriver:idea.premiumDriver|| (idea.priceManual?'price':''),marketAnchor:anchor,usableSpot:usableQuickSpot(underlyingTrade(idea),new Date(),state.customClosed||[]),closed:state.customClosed||[]};
 }
 const underlyingTrades=new Map();
 function underlyingTrade(idea){
@@ -1334,7 +1363,7 @@ function quickUnderlyingValues(idea){
   const implied=impliedQuickUnderlying(model,contract,idea.price),openingTime=quickOpeningValuationLabel(model,now);
   return {spot:implied===null?'':implied.toFixed(2),source:implied===null?'Estimate unavailable':'Est. underlying'+(openingTime?' · at open '+openingTime:''),model};
  }
- if(idea.premiumDriver==='underlying')return {spot:idea.scenarioSpot,source:'Manual',model};
+ if(idea.premiumDriver==='underlying')return {spot:idea.scenarioSpot,source:draftMarketAnchor.get(idea)==='underlying'?'Market underlying · source':'Manual',model};
  if(!trade)return {spot:'',source:'',model,opening};
  const time=new Date(trade.at),day=torontoToday(time),current=day===today();
  const session=!current?'Prior trade':+time<easternClockMs(day,9,30)?'Premarket':+time>=easternCloseMs(day)?'After hours':'Regular session';
@@ -1366,7 +1395,7 @@ function renderQuickPremiumFields(card,idea){
  const spotDetail=card.querySelector('[data-pricing-spot-detail]');if(spotDetail)spotDetail.textContent=values.source;
  const range=values.model&&Number(values.spot)>0&&(values.autoModel||idea.premiumDriver)?values.model.range(Number(values.spot)):null;
  const modelNote=card.querySelector('[data-model-premium]');
- modelNote.textContent=idea.premiumDriver==='price'&&!idea.priceManual?'Reference premium · sizing only':idea.modeledPremium||
+ modelNote.textContent=idea.premiumDriver==='price'&&!idea.priceManual?(draftMarketAnchor.get(idea)==='price'?'Indicative mid · sizing only':'Reference premium · sizing only'):idea.modeledPremium||
   (idea.premiumDriver==='underlying'&&Number(values.spot)>0?'Estimate unavailable':idea.priceManual?'':
    Number(idea.marketMid)>0&&idea.price===idea.marketMid?(freshQuickMidpoint(draftContract(idea),idea,new Date(),state.customClosed||[])?'Indicative mid':'Prior indicative mid'):'');
  if(idea.modeledPremium==='Opening estimate unavailable')modelNote.textContent='Estimate unavailable';
@@ -1376,6 +1405,7 @@ function renderQuickPremiumFields(card,idea){
  if(bounded&&Number(idea.price)>0&&idea.modeledPremium)modelNote.textContent+=' · Low confidence';
  const pricingDetail=card.querySelector('[data-pricing-model-detail]');
  if(pricingDetail)pricingDetail.textContent=values.model?'IV '+values.model.ivPct.toFixed(1)+'%'+(values.model.manual?' (manual)':values.model.ivAt?' · '+fmtDate(torontoToday(new Date(values.model.ivAt)))+' quote date':'')+(range?' · IV ±20%: '+usd(range.low)+'–'+usd(range.high):'')+(bounded?' · Historical bid/ask IV range: '+usd(bounded.low)+'–'+usd(bounded.high)+' · low confidence':''):(freshQuickMidpoint(draftContract(idea),idea,new Date(),state.customClosed||[])?'Midpoint available; IV needed only for scenario calculations.':'Model unavailable · refresh or enter IV manually.');
+ renderPriceDirection(card,pricingDirection(idea.premiumDriver|| (idea.priceManual?'price':''),{premium:idea.price,modeled:idea.modeledPremium}));
  const summary=card.querySelector('[data-idea-premium]');
  if(summary)summary.innerHTML=Number(idea.price)>0?usdWithCad(Number(idea.price),account().fx):'—';
 }
@@ -1409,6 +1439,10 @@ function cancelDraftQuote(idea){
 }
 function draftQuoteButton(idea,placement='compact'){
  const busy=pendingDraftQuotes.has(idea),reason=draftQuoteUnavailableReason(idea);
+ if(placement==='editor'||placement==='underlying'){
+  const anchor=placement==='editor'?'price':'underlying',label=anchor==='price'?'Refresh premium market price':'Refresh underlying market price';
+  return `<button type="button" class="price-clear-icon price-refresh-icon" data-action="refresh-draft-price-field" data-plan-id="${esc(idea.id)}" data-refresh-field="${anchor}" aria-label="${label}" title="${esc(reason||(anchor==='price'?'Fetch qualified option midpoint and project underlying':'Fetch current underlying and project premium'))}" aria-busy="${busy}" ${reason||busy?'disabled':''}>${priceRefreshGlyph()}</button>`;
+ }
  return `<button type="button" class="fee-reset-mini draft-premium-refresh draft-premium-refresh-${placement}" data-action="refresh-draft-premium" data-plan-id="${esc(idea.id)}" title="${esc(reason||'Refresh exact option and underlying data. Use a qualified midpoint first, then an IV-based estimate.')}" aria-label="Refresh buy premium" ${reason||busy?'disabled':''}>${busy?'Refreshing…':'↻ Refresh premium'}</button>`;
 }
 function updateDraftQuoteButton(card,idea){
@@ -1417,6 +1451,7 @@ function updateDraftQuoteButton(card,idea){
   button.disabled=busy||Boolean(reason);button.textContent=busy?'Refreshing…':'↻ Refresh premium';
   button.title=reason||'Refresh exact option and underlying data. Use a qualified midpoint first, then an IV-based estimate.';
  }
+ for(const button of card?.querySelectorAll('[data-action="refresh-draft-price-field"]')||[]){button.disabled=busy||Boolean(reason);button.setAttribute('aria-busy',String(busy));button.title=reason||(button.dataset.refreshField==='price'?'Fetch qualified option midpoint and project underlying':'Fetch current underlying and project premium');}
  const hint=card?.querySelector('[data-premium-refresh-hint]');
  if(hint){hint.textContent=reason||(!Number(idea.price)?'No premium yet. Refresh or enter your IBKR premium.':'');hint.hidden=!hint.textContent;}
 }
@@ -1578,7 +1613,7 @@ function renderPlanner(m){
     <div class="draft-cap-alert" data-cap-warning="${esc(idea.id)}" role="status" ${overCap?'':'hidden'}>${overCap?`<strong>ABOVE FIXED IDEA CAP · +${cad(capOverCad)}</strong><span>Combined position uses ${cad(riskRow.totalReserveCad)} vs your ${cad(fixedIdeaCap)} guide. Rolling pool is separate.</span><button type="button" data-action="focus-cap-policy" title="Review your fixed versus flexible risk allocation">Review policy</button>`:''}</div>
     ${editing?`<div class="draft-editor"><div class="draft-editor-heading"><strong>Contract setup</strong><span>Independent contract and assumptions per idea</span></div><p class="draft-analysis-error" id="analysisInputError" data-analysis-error role="alert" hidden></p>
       <label class="draft-name-field"><span>IDEA NAME</span><input type="text" name="name" maxlength="80" value="${esc(idea.name||'')}" placeholder="Breakout continuation"></label>
-      <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"><small class="quick-price-note" data-exact-strike-status></small></label><div class="quick-spot-field"><label for="quick-spot-${esc(idea.id)}"><span>UNDERLYING (USD)</span></label><div class="price-input-with-clear"><input id="quick-spot-${esc(idea.id)}" type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><button type="button" class="price-clear-icon" data-action="clear-draft-price-field" data-plan-id="${esc(idea.id)}" data-clear-field="underlying" aria-label="Clear underlying" title="Clear underlying; clear both to restore market pricing">${priceClearGlyph()}</button></div><small class="quick-price-note" data-underlying-source></small></div><div class="draft-premium-field"><label for="quick-premium-${esc(idea.id)}"><span>PREMIUM (USD)</span></label><div class="price-input-with-clear"><input id="quick-premium-${esc(idea.id)}" type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"><button type="button" class="price-clear-icon" data-action="clear-draft-price-field" data-plan-id="${esc(idea.id)}" data-clear-field="premium" aria-label="Clear premium" title="Clear premium; clear both to restore market pricing">${priceClearGlyph()}</button></div><div class="draft-premium-field-actions">${draftQuoteButton(idea,'editor')}<small data-premium-refresh-hint hidden></small></div><small class="quick-price-note" data-model-premium></small></div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
+      <div class="draft-contract-fields quick-contract-row"><label><span>TICKER</span><input type="text" name="ticker" maxlength="12" value="${esc(idea.ticker||'')}" placeholder="IREN" autocomplete="off" spellcheck="false"></label><label><span>TYPE</span><select name="optionType"><option value="Call" ${idea.optionType!=='Put'?'selected':''}>Call</option><option value="Put" ${idea.optionType==='Put'?'selected':''}>Put</option></select></label>${expirationField(idea)}<label><span>STRIKE (USD)</span><input type="number" name="strike" min="0.001" step="0.001" value="${esc(idea.strike||'')}" placeholder="Choose in chain"><small class="quick-price-note" data-exact-strike-status></small></label><div class="quote-price-pair"><div class="quick-spot-field"><label for="quick-spot-${esc(idea.id)}"><span>UNDERLYING (USD)</span></label><div class="price-input-with-clear"><input id="quick-spot-${esc(idea.id)}" type="number" inputmode="decimal" name="scenarioSpot" min="0.01" step="any"><button type="button" class="price-clear-icon" data-action="clear-draft-price-field" data-plan-id="${esc(idea.id)}" data-clear-field="underlying" aria-label="Clear underlying" title="Clear underlying; clear both to restore market pricing">${priceClearGlyph()}</button>${draftQuoteButton(idea,'underlying')}</div><small class="quick-price-note" data-underlying-source></small></div><div class="draft-premium-field"><label for="quick-premium-${esc(idea.id)}"><span>PREMIUM (USD)</span></label><div class="price-input-with-clear"><input id="quick-premium-${esc(idea.id)}" type="number" inputmode="decimal" name="price" min="0.01" step="0.0001" value="${esc(idea.price)}" aria-label="Idea ${index+1} price per share in USD"><button type="button" class="price-clear-icon" data-action="clear-draft-price-field" data-plan-id="${esc(idea.id)}" data-clear-field="premium" aria-label="Clear premium" title="Clear premium; clear both to restore market pricing">${priceClearGlyph()}</button>${draftQuoteButton(idea,'editor')}</div><small data-premium-refresh-hint class="quick-price-note" hidden></small><small class="quick-price-note" data-model-premium></small></div>${priceDirectionMarkup()}</div><label class="draft-fee-field"><span>FEES (USD) <button class="fee-reset-mini" type="button" data-action="reset-draft-fee" data-plan-id="${esc(idea.id)}">Auto</button></span><input type="number" inputmode="decimal" name="fee" min="0" step="0.01" value="${esc(idea.fee)}" aria-label="Idea ${index+1} total entry commissions in USD"></label></div>
       <div class="draft-fields quick-risk-row"><label><span>EST. LOSS %</span><input type="number" inputmode="decimal" name="plannedLossPct" min="0" max="100" step=".1" value="${esc(idea.plannedLossPct??'')}" placeholder="${riskRow?.positionId&&riskRow.plannedLossPct!=null?esc(riskRow.plannedLossPct):'Not set'}" aria-label="Idea ${index+1} estimated loss at invalidation percent"></label><label><span>STRESS ×</span><input type="number" inputmode="decimal" min="1" step="0.1" name="stressMultiple" value="${esc(idea.stressMultiple??'2')}"></label><label><span>STRESS RISK %</span><input name="stress" type="number" readonly></label>
       <label class="draft-qty-field"><span>ADDITIONAL QTY <button class="fee-reset-mini" type="button" data-action="auto-size" data-plan-id="${esc(idea.id)}">Auto</button></span><span class="draft-qty-row"><input type="number" inputmode="numeric" name="qty" min="0" step="1" value="${esc(idea.qty)}" aria-label="Idea ${index+1} contract quantity"><small class="draft-qty-extra" id="draftQuantityHint" data-qty-extra aria-live="polite" hidden></small></span></label>
       <div class="quick-available"><label><span>CAD AVAILABLE</span><input readonly data-risk-room aria-label="CAD available"></label><small data-sizing aria-live="polite"></small></div></div></div>`:''}
@@ -1849,7 +1884,7 @@ function pickChainContract(el){
  idea.strike=String(strike);idea.optionType=side;
  const p=ensurePreview(idea);
  p.spot='';p.ivPct='';p.ivManual=false;p.ivAt='';p.ivLowPct='';p.ivHighPct='';p.ivConfidence='';p.bid='';p.ask='';
- p.quoteAt='';p.quoteSource='New contract requires new quote';draftQuoteDiagnostics.delete(idea);draftPriceClears.delete(idea);
+ p.quoteAt='';p.quoteSource='New contract requires new quote';draftQuoteDiagnostics.delete(idea);draftPriceClears.delete(idea);draftMarketIntent.delete(idea);draftMarketAnchor.delete(idea);
  idea.contractSymbol='';idea.marketMid='';idea.quoteStatus='';
  idea.quoteMessage='Contract changed. Old premium cleared; refreshing the new exact contract.';
  // Never carry a stale manually entered premium across a strike/side change.
@@ -2226,7 +2261,15 @@ function updateOptionPreviewResults(){
 // One-time quote on contract selection for any draft, without opening the analysis panel.
 // Both quote buttons use one per-idea request. Direct refresh never calls the
 // expiration or contract-listing endpoint; initial selection may verify the contract.
-async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}={}){
+function applyMarketDraftAnchor(idea,anchor,midpoint){
+ const trade=underlyingTrade(idea),selected=marketRefreshAnchor(anchor,{midpoint,spot:trade?.price,spotUsable:usableQuickSpot(trade,new Date(),state.customClosed||[])});
+ idea.priceManual=false;idea.price='';delete idea.modeledPremium;delete idea.scenarioSpot;
+ if(selected.driver){idea.premiumDriver=selected.driver;draftMarketAnchor.set(idea,selected.driver);}
+ else{delete idea.premiumDriver;draftMarketAnchor.delete(idea);}
+ if(selected.driver==='price')idea.price=String(Math.round(Number(selected.value)*10000)/10000);
+ if(selected.driver==='underlying')idea.scenarioSpot=selected.value;
+}
+async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true,anchor=''}={}){
  if(!canRefreshDraftQuote(idea))return;
  const underlyingRequest=fetchUnderlying(idea,{force:useMidpoint});
  const accountId=account().id,key=draftContractKey(idea),symbol=buildOCCSymbol(draftContract(idea));
@@ -2240,6 +2283,7 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
  cancelDraftQuote(idea);
  const controller=new AbortController(),request={controller,key};
  pendingDraftQuotes.set(idea,request);
+ const intent=anchor?{anchor}:null;if(intent)draftMarketIntent.set(idea,intent);let animateAnchor=false;
  const initialPrice=idea.price,initialManual=idea.priceManual;
  const current=()=>pendingDraftQuotes.get(idea)===request&&(plannerDrafts[accountId]||[]).includes(idea)&&draftContractKey(idea)===key;
  let verified=false;
@@ -2291,6 +2335,7 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
   }
   const spot=underlyingTrade(idea);
   if(isQuickPremarket(new Date(),state.customClosed||[]))idea.preview.spot=validOpeningSpot(spot,new Date(),state.customClosed||[])?String(spot.price):'';
+  if(intent&&draftMarketIntent.get(idea)===intent){draftMarketIntent.delete(idea);applyMarketDraftAnchor(idea,anchor,freshQuickMidpoint(draftContract(idea),idea,new Date(),state.customClosed||[])?idea.marketMid:null);animateAnchor=true;}
   updateQuickPremium(idea);
   if(isSelected()){
    quoteConnectionState='connected';
@@ -2305,6 +2350,7 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
   markDraftQuoteFailed(idea,controller.signal.aborted?'Request timed out':err);
   await underlyingRequest;
   if(!current())return;
+  if(intent&&draftMarketIntent.get(idea)===intent){draftMarketIntent.delete(idea);applyMarketDraftAnchor(idea,anchor,null);animateAnchor=true;}
   updateQuickPremium(idea);
   if(isSelected()){if(quoteConnectionState!=='not-configured')quoteConnectionState='failed';quoteRefreshMessage=idea.quoteMessage;}
   persistPlannerDrafts();
@@ -2313,7 +2359,7 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true}=
   clearTimeout(timeout);
   if(pendingDraftQuotes.get(idea)===request){
    pendingDraftQuotes.delete(idea);
-   if((plannerDrafts[accountId]||[]).includes(idea)&&account().id===accountId)renderPlanner(analytics());
+   if((plannerDrafts[accountId]||[]).includes(idea)&&account().id===accountId){renderPlanner(analytics());if(animateAnchor){const card=[...document.querySelectorAll('[data-draft-id]')].find(c=>c.dataset.draftId===idea.id);renderPriceDirection(card,pricingDirection(idea.premiumDriver,{premium:idea.price,modeled:idea.modeledPremium}),true);}}
   }
  }
 }
@@ -3355,7 +3401,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   const idea=plannerIdeas().find(x=>x.id===el.dataset.planId),card=el.closest('[data-draft-id]');
   if(!idea||!card)break;
   const next=quickPriceClear(el.dataset.clearField,{underlying:card.querySelector('[name="scenarioSpot"]').value,premium:card.querySelector('[name="price"]').value,lastClear:draftPriceClears.get(idea)});
-  draftPriceClears.set(idea,next.lastClear);
+  draftMarketIntent.delete(idea);draftMarketAnchor.delete(idea);draftPriceClears.set(idea,next.lastClear);
   idea.modifiedAt=new Date().toISOString();
   if(card.contains(document.activeElement)&&['scenarioSpot','price'].includes(document.activeElement?.name))document.activeElement.blur();
   delete idea.scenarioSpot;
@@ -3366,10 +3412,11 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
    else delete idea.premiumDriver;
   }
   card.dataset.manualPremium=String(Boolean(idea.priceManual));
-  updateQuickPremium(idea);persistPlannerDrafts();updatePlannerMetrics(analytics());
+  updateQuickPremium(idea);persistPlannerDrafts();updatePlannerMetrics(analytics());renderPriceDirection(card,pricingDirection(idea.premiumDriver,{premium:idea.price,modeled:idea.modeledPremium}),true);
   if((next.refresh||!quickUnderlyingValues(idea).model)&&canRefreshDraftQuote(idea))void refreshDraftPremium(idea,{useMidpoint:true,verifyContract:false});
   break;
  }
+ case 'refresh-draft-price-field':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea&&canRefreshDraftQuote(idea)){draftPriceClears.delete(idea);void refreshDraftPremium(idea,{useMidpoint:true,verifyContract:false,anchor:el.dataset.refreshField});}break;}
  case 'refresh-draft-premium':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea)draftPriceClears.delete(idea);if(idea&&(idea.premiumDriver==='price'&&!Number(idea.price)||idea.premiumDriver==='underlying'&&!Number(idea.scenarioSpot))){delete idea.premiumDriver;idea.priceManual=false;}if(idea&&canRefreshDraftQuote(idea))void refreshDraftPremium(idea,{useMidpoint:true,verifyContract:false});break;}
  case 'enter-manual-iv':{const panel=$('optionPreview');const details=panel?.querySelector('.preview-manual');if(details)details.open=true;panel?.querySelector('input[name="ivPct"]')?.focus();break;}
  case 'auto-size':{const idea=plannerIdeas().find(x=>x.id===el.dataset.planId);if(idea){if(idea.autoQty!==true)idea.modifiedAt=new Date().toISOString();idea.autoQty=true;persistPlannerDrafts();renderPlanner(analytics());}break;}
@@ -3477,7 +3524,7 @@ $('quickPlanner').addEventListener('input',e=>{
  const el=e.target.closest('[data-draft-id]');if(!el)return;
  const idea=plannerIdeas().find(x=>x.id===el.dataset.draftId),name=e.target.name;
  if(!idea||!['name','ticker','expiry','strike','optionType','qty','price','scenarioSpot','quickIv','fee','stressMultiple','plannedLossPct'].includes(name))return;
- if(['price','scenarioSpot','quickIv','ticker','expiry','strike','optionType'].includes(name))draftPriceClears.delete(idea);
+ if(['price','scenarioSpot','quickIv','ticker','expiry','strike','optionType'].includes(name)){draftPriceClears.delete(idea);draftMarketIntent.delete(idea);if(name!=='quickIv')draftMarketAnchor.delete(idea);}
  const before=draftContractKey(idea);
  if(['ticker','optionType'].includes(name)&&!tickerInputOrigins.has(idea.id))tickerInputOrigins.set(idea.id,tickerScenarioKey(idea));
  if(name==='quickIv'){
