@@ -1,3 +1,7 @@
+## 3.73.0 pricing rules
+
+Never confuse listing absence with unavailable pricing. Confirmed absent provider listing greyed, strike remains editable, eligible actual fills remain importable. An outage cannot prove nonexistence. Never make quoteFresh true because an interval-derived forecast exists. Keep synchronization, IV-bound and actual-fill protections. Refuse zero/crossed/extremely wide/ill-conditioned quote inversion. Do not use current overnight spot to calibrate stale premiums. Do not use IV ranges as statistical confidence intervals or opening price guarantees. Keep model/quote timestamp, sources, and expiry calendar visible. No additional broker subscription without approval; optional entitlement diagnostic is local only.
+
 ## 3.72.0 | December 24, 2026
 
 Preserve free-only pricing. No competing brokerage sessions. Do not carry prior quotes as live or equate parity with traded spot. Keep synchronized anchors, exact contracts, manual fills, owner authentication, late-response guards and local-only history. Never use SPX AM settlement for SPXW.
