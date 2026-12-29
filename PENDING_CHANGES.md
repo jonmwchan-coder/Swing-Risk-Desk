@@ -1,6 +1,6 @@
-## Premarket IV consistency | unreleased
+## v3.73.4 | Premarket IV consistency | December 29, 2026
 
-Isolated candidate in api/option-quote.js and tests/option-quote.test.mjs. 29 targeted Node tests passed across option quotes, midpoint eligibility, pricing calibration, quick premium and diagnostics. Full regression, browser and paired opening observations pending. No production authorization. Also covers historical IV consistency and a display-only stale spot scenario in lib/quote-diagnostics.mjs and tests/quote-diagnostics.test.mjs.
+Isolated candidate in api/option-quote.js and tests/option-quote.test.mjs. 29 targeted Node tests passed across option quotes, midpoint eligibility, pricing calibration, quick premium and diagnostics. Full regression, browser and paired opening observations pending. Production authorized after full release checks. See release PR for results and deployment status. Also covers historical IV consistency and a display-only stale spot scenario in lib/quote-diagnostics.mjs and tests/quote-diagnostics.test.mjs.
 
 ## 3.73.3 | December 24, 2026 (authorized)
 

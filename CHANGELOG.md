@@ -1,4 +1,4 @@
-## Premarket IV consistency | unreleased
+## v3.73.4 | Premarket IV consistency | December 29, 2026
 
 Correct inconsistent provider IV in eligible premarket scenarios. Preserve in-spread IV, manual overrides, and existing fallbacks. Show a diagnostic opening scenario for stale premarket spot. No new requests or database changes.
 

@@ -1,4 +1,4 @@
-## Premarket IV consistency | unreleased
+## v3.73.4 | Premarket IV consistency | December 29, 2026
 
 Advanced option quotes compare provider IV repricing at the quote timestamp with the eligible premarket spread. For non-index GTH, use the selected IEX or parity spot from the same session at or up to 30 seconds before the quote. Outside the spread by more than half a cent, substitute stable midpoint-implied IV. Parity remains low confidence. During a closed option session, prior regular quotes require a prior paired observation for the same check. A 20–30 minute old premarket spot may support a diagnostic only, never automatic sizing. Opening and reverse scenarios use the same resulting IV.
 

@@ -1,4 +1,4 @@
-## Premarket IV consistency | unreleased
+## v3.73.4 | Premarket IV consistency | December 29, 2026
 
 Test quote consistency at quote time using a synchronized market observation. Never calibrate from the requested trigger, a later spot, or a stale quote. Keep live indicative midpoint, projected opening value and executable ask distinct.
 
