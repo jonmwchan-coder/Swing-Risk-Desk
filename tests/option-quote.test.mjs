@@ -57,3 +57,63 @@ test('advanced calibration derives IV from completed quote-time anchor and retai
  assert.equal(res.statusCode,200);assert.ok(res.body.ivPct>0);assert.match(res.body.ivSource,/synchronized/);assert.equal(res.body.anchorSpotUsd,384);assert.equal(res.body.spotUsd,390);assert.equal(calls.length,3);assert.equal(res.body.ivAt,'2026-12-22T20:59:30.000Z');
  }finally{globalThis.fetch=old.fetch;Date.now=old.now;if(old.id===undefined)delete process.env.ALPACA_DATA_KEY_ID;else process.env.ALPACA_DATA_KEY_ID=old.id;if(old.secret===undefined)delete process.env.ALPACA_DATA_SECRET_KEY;else process.env.ALPACA_DATA_SECRET_KEY=old.secret;}
 });
+
+test('premarket IV check uses synchronized exact quotes only and preserves the opening clock',async t=>{
+ const {parsePricingContract,priceAtIV}=await import('../lib/pricing-calibration.mjs');
+ const {quickPremiumModel,impliedQuickUnderlying}=await import('../lib/quick-premium.mjs');
+ const symbol='QQQ261230C00500000',contract=parsePricingContract(symbol);
+ const qt=Date.parse('2026-12-29T13:15:00Z'),stamp=ms=>new Date(ms).toISOString();
+ const old={...process.env};
+ t.after(()=>{for(const k of ['ALPACA_DATA_KEY_ID','ALPACA_DATA_SECRET_KEY']){
+   if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];
+ }});
+ process.env.ALPACA_DATA_KEY_ID=process.env.ALPACA_DATA_SECRET_KEY='test';
+ let now=qt+4000,spotTime=qt-10000,iv=.65,parity=false;
+ t.mock.method(Date,'now',()=>now);
+ const mid=priceAtIV(contract,500,.40,qt);
+ const snapshots={[symbol]:{latestQuote:{bp:mid-.12,ap:mid+.12,t:stamp(qt)}}};
+ t.mock.method(globalThis,'fetch',async url=>({ok:true,json:async()=>url.includes('/stocks/')?
+   (parity?{}:{trade:{p:500,t:stamp(spotTime)}}):{snapshots}}));
+ async function read(){
+   snapshots[symbol].impliedVolatility=iv;
+   const r=response(),request=req(symbol);request.query.pricing='1';
+   await handler(request,r);assert.equal(r.statusCode,200);return r.body;
+ }
+ const q=await read();
+ assert.ok(Math.abs(q.ivPct-40)<.0001);assert.match(q.ivSource,/outside spread/);
+ const model=quickPremiumModel(contract,{contractSymbol:symbol,preview:q},new Date(now));
+ assert.equal(model.at,Date.parse('2026-12-29T14:30Z'));
+ assert.ok(model.price(500)<mid);
+ assert.ok(Math.abs(impliedQuickUnderlying(model,contract,model.price(504))-504)<1e-5);
+ iv=.401;assert.equal((await read()).ivPct,iv*100);
+ iv=.65;
+ for(const offset of [1,-31000]){spotTime=qt+offset;assert.equal((await read()).ivPct,65);}
+ spotTime=qt;now=qt+121000;assert.equal((await read()).ivPct,65);
+ now=qt+4000;parity=true;assert.equal((await read()).ivPct,65);
+ snapshots.QQQ261230P00500000={latestQuote:{bp:mid-.18,ap:mid+.02,t:stamp(qt-10000)}};
+ const p=await read();assert.match(p.ivSource,/parity spot/);assert.equal(p.confidence,'low');
+ assert.ok(Math.abs(priceAtIV(contract,p.spotUsd,p.ivPct/100,qt)-mid)<.0001);
+});
+
+test('closed option session checks historical IV only against prior synchronized spot',async t=>{
+ const symbol='RDDT261231C00110000',at='2026-12-28T20:59:58Z';
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-29T13:29Z'));
+ const old={...process.env};
+ t.after(()=>{for(const k of ['ALPACA_DATA_KEY_ID','ALPACA_DATA_SECRET_KEY']){
+   if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];
+ }});
+ process.env.ALPACA_DATA_KEY_ID=process.env.ALPACA_DATA_SECRET_KEY='test';
+ const snapshots={[symbol]:{impliedVolatility:.80,latestQuote:{bp:2,ap:2.2,t:at}}};
+ t.mock.method(globalThis,'fetch',async url=>({ok:true,json:async()=>url.includes('/stocks/')?
+   {trade:{p:115,t:'2026-12-29T13:28Z'}}:{snapshots}}));
+ async function read(){
+   const r=response(),request=req(symbol);request.query.pricing='1';
+   await handler(request,r);assert.equal(r.statusCode,200);return r.body;
+ }
+ assert.equal((await read()).ivPct,80);
+ snapshots.RDDT261231P00110000={latestQuote:{bp:1.97,ap:2.17,t:at}};
+ const p=await read();
+ assert.match(p.ivSource,/parity spot.*historical/);assert.equal(p.confidence,'low');
+ assert.equal(p.quoteFresh,false);assert.equal(p.spotUsd,115);
+ assert.ok(p.ivPct>50&&p.ivPct<55);
+});

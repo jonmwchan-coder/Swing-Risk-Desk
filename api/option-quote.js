@@ -1,6 +1,6 @@
 import {assessMidpoint} from '../lib/midpoint-eligibility.mjs';
 import {session} from '../lib/valuation.mjs';
-import {parsePricingContract,calibrateSet,qualityQuote,intervalQuote} from '../lib/pricing-calibration.mjs';
+import {parsePricingContract,calibrateSet,priceAtIV,reverseIV,qualityQuote,intervalQuote} from '../lib/pricing-calibration.mjs';
 /* Optional read-only Alpaca Basic indicative option snapshot. Env-only keys.
    This endpoint never uses trading APIs or places orders. */
 const allowedOrigin='https://swing-risk-desk-vercel-v11.vercel.app';
@@ -97,6 +97,28 @@ export default async function handler(req,res){
   const assessment=assessMidpoint(contract,{symbol,optionBidUsd:b,optionAskUsd:a,quoteAt,listingStatus,quoteQuality},new Date(now));
   const useProxy=proxy&&(!spot||!Number.isFinite(Date.parse(spotAt))||Date.parse(proxy.at)>Date.parse(spotAt)+30000);
   if(useProxy){spot=proxy.price;spotAt=proxy.at;}
+  // Validate provider volatility against its own spread at quote time.
+  // Prior marks require their own synchronized spot, never today's gap.
+  const historical=assessment.session==='closed'&&assessment.quoteSession==='regular'&&
+    calibrated?.ivSource==='Provider IV (quote-time proxy) · historical';
+  const current=assessment.eligible&&assessment.session==='GTH'&&
+    calibrated?.ivSource==='Provider IV (quote-time proxy)';
+  if(advanced&&stockSymbol!=='SPXW'&&listingStatus==='listed'&&(current||historical)&&qualityQuote(snap,now)){
+    const qt=Date.parse(quoteAt);
+    const paired=x=>x?.price>0&&Date.parse(x.at)<=qt&&qt-Date.parse(x.at)<=30000&&
+      session(contract,Date.parse(x.at))===assessment.quoteSession;
+    const selected=useProxy?proxy:{price:spot,at:spotAt};
+    const source=paired(selected)?selected:historical&&paired(proxy)?proxy:null;
+    if(source){
+      const mark=priceAtIV(contract,source.price,calibrated.ivPct/100,qt);
+      if(Number.isFinite(mark)&&(mark<b-.005||mark>a+.005)){
+        const solved=reverseIV(contract,source.price,assessment.mid,qt);
+        if(solved!==null)calibrated={...calibrated,ivPct:solved*100,
+          ivSource:'Midpoint IV · '+(source===proxy?'parity spot':'IEX spot')+' · provider outside spread'+(historical?' · historical':''),
+          confidence:historical||source===proxy?'low':'indicative'};
+      }
+    }
+  }
   return res.status(200).json({
     provider:useProxy?'Indicative · parity spot':'Alpaca Basic indicative options / IEX underlying',quoteType:'INDICATIVE_NOT_OPRA',
     note:'Indicative option prices are modified and not executable OPRA bid/ask; underlying IEX trade is not consolidated NBBO.',

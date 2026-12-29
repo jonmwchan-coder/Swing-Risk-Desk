@@ -1,3 +1,7 @@
+## Premarket IV consistency | unreleased
+
+Advanced option quotes compare provider IV repricing at the quote timestamp with the eligible premarket spread. For non-index GTH, use the selected IEX or parity spot from the same session at or up to 30 seconds before the quote. Outside the spread by more than half a cent, substitute stable midpoint-implied IV. Parity remains low confidence. During a closed option session, prior regular quotes require a prior paired observation for the same check. A 20–30 minute old premarket spot may support a diagnostic only, never automatic sizing. Opening and reverse scenarios use the same resulting IV.
+
 ## Directional price refresh (v3.73.3)
 
 The requested refresh uses the existing exact contract and underlying endpoints, qualifies the requested source, then chooses the price or underlying driver. If unavailable, reset to automatic midpoint-first fallback rather than inventing a market observation. Pending user refresh intent is ephemeral and invalidated by edits to price or contract. New quotes remain planning-only; no actual fill prepopulated from reverse projection. Direction cue follows the current driver and does not affect pricing or risk.

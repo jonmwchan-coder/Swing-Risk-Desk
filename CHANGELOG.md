@@ -1,3 +1,7 @@
+## Premarket IV consistency | unreleased
+
+Correct inconsistent provider IV in eligible premarket scenarios. Preserve in-spread IV, manual overrides, and existing fallbacks. Show a diagnostic opening scenario for stale premarket spot. No new requests or database changes.
+
 ## v3.73.3 — directional pricing controls
 
 Both quick calculators keep underlying and premium side by side with muted inline eraser and refresh icons. Market refresh anchors a qualified current spot or exact option midpoint and solves the opposite field. One-time source border fade and directional arrow motion, then static cue; reduced motion respected. Unavailable requested anchor falls back to data-first pricing.
