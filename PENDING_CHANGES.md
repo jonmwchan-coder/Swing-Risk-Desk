@@ -1,3 +1,7 @@
+## v3.73.4 | Premarket IV consistency | December 29, 2026
+
+Isolated candidate in api/option-quote.js and tests/option-quote.test.mjs. 29 targeted Node tests passed across option quotes, midpoint eligibility, pricing calibration, quick premium and diagnostics. Full regression, browser and paired opening observations pending. Production authorized after full release checks. See release PR for results and deployment status. Also covers historical IV consistency and a display-only stale spot scenario in lib/quote-diagnostics.mjs and tests/quote-diagnostics.test.mjs.
+
 ## 3.73.3 | December 24, 2026 (authorized)
 
 Owner authorized release of inline independent market refresh and animated direction cue. Base main 0199ace02077f3bb025be67fe545f135fd917a56; rollback dpl_7yqU3656PEADgycdQSqkhrhbtWqb. No database migration, risk calculus or polling changes. Require exact-candidate full Node, independent linked integration and actual Chromium desktop/mobile.

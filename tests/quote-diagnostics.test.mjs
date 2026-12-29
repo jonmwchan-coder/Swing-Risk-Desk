@@ -23,3 +23,17 @@ test('regular-session fresh and missing quotes display different eligibility',()
  assert.match(rows['Midpoint eligibility now'],/Fresh exact-contract/);
  assert.match(report(null)['Midpoint eligibility now'],/No exact-contract/);
 });
+
+test('stale premarket stock scenario is display only and expires', async()=>{
+ const {quickPremiumModel,resolveQuickPremium,usableQuickSpot}=await import('../lib/quick-premium.mjs');
+ const c={ticker:'RDDT',expiry:'2026-12-31',strike:110,optionType:'Call'},symbol='RDDT261231C00110000';
+ const now=new Date('2026-12-29T13:29Z'),trade={price:110,at:'2026-12-29T13:07Z'};
+ const idea={contractSymbol:symbol,preview:{ivPct:60,ivAt:'2026-12-28T20:59Z'}};
+ const model=quickPremiumModel(c,idea,now),usableSpot=usableQuickSpot(trade,now);
+ const input={contract:c,raw:{symbol,listingStatus:'listed'},symbol,now,trade,spot:110,model,usableSpot};
+ const row=x=>Object.fromEntries(quoteDiagnosticRows({...input,...x}))['Open scenario · stale stock price'];
+ assert.match(row({}),/excluded from sizing/);
+ assert.equal(usableSpot,false);
+ assert.equal(resolveQuickPremium(idea,{spot:110,opening:true,autoModel:usableSpot,model},false).price,'');
+ for(const x of [{premium:2},{manualDriver:'price'},{trade:{...trade,at:'2026-12-29T12:58Z'}},{symbol:'mismatch'}])assert.equal(row(x),undefined);
+});
