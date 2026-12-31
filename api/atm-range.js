@@ -1,7 +1,9 @@
 /* Read-only, strike-independent ATM 1-sigma underlying range.
-   No estimate without a valid IEX underlying trade AND an actual IV snapshot
+   No estimate without a valid IEX underlying trade AND a provider or quote-derived IV
    for the nearest active, standard 100-share ATM option contract(s).
    Never use a median chain strike as a proxy for the underlying price. */
+import {calibrateSet,parsePricingContract} from '../lib/pricing-calibration.mjs';
+import {torontoToday} from '../lib/calendar.mjs';
 import {buildOCCSymbol,expectedUnderlyingRange} from '../lib/option-preview.mjs';
 
 const HOME='https://swing-risk-desk-vercel-v11.vercel.app';
@@ -81,6 +83,9 @@ export default async function handler(req,res){
    if(!Number.isFinite(ts)||Date.now()-ts>10*86400000||ts-Date.now()>86400000)
     return unavailable(res,ticker,expiry,'Underlying IEX trade is stale or has an invalid timestamp.');
   }
+  const sameDay=expiry===torontoToday();
+  const fresh=at=>{const t=Date.parse(at),age=Date.now()-t;return Number.isFinite(t)&&age>=0&&age<=120000;};
+  if(sameDay&&!fresh(spotAt))return unavailable(res,ticker,expiry,'Same-day underlying IEX trade is unavailable or stale.');
   const atms=await nearAtmContracts(ticker,expiry,spot,headers,deadline);
   if(!atms)return unavailable(res,ticker,expiry,'No standard near-the-money contracts verified for this expiration.');
   const symbols=atms.pair.map(c=>c.symbol);
@@ -88,22 +93,33 @@ export default async function handler(req,res){
   const snapshots=await json('https://data.alpaca.markets/v1beta1/options/snapshots?'+q,headers,deadline);
   if(snapshots.next_page_token||!snapshots.snapshots||typeof snapshots.snapshots!=='object')
    throw Error('Incomplete ATM option snapshots');
+  // The same nearest-strike pair is sufficient to solve IV when the free
+  // provider omits it. No additional request, wing interpolation or manual IV.
+  const exactSnapshots=Object.fromEntries(symbols.map(symbol=>[symbol,snapshots.snapshots[symbol]]));
   const ivs=atms.pair.map(c=>{
-   const snap=snapshots.snapshots[c.symbol],iv=validPositive(snap?.impliedVolatility);
+   const snap=exactSnapshots[c.symbol],iv=validPositive(snap?.impliedVolatility);
    const quoteAt=snap?.latestQuote?.t||null;
-   if(iv===null||iv>10)return null;
+   if(sameDay&&!fresh(quoteAt))return null;
    if(quoteAt){
     const ts=Date.parse(quoteAt);
     if(!Number.isFinite(ts)||Date.now()-ts>10*86400000||ts-Date.now()>86400000)return null;
    }
-   return {side:c.type,iv,quoteAt};
+   if(iv!==null&&iv<=10)return {side:c.type,iv,quoteAt,source:'provider'};
+   if(!fresh(spotAt)||!fresh(quoteAt))return null;
+   const contract=parsePricingContract(c.symbol);
+   if(!contract)return null;
+   const {calibrated}=calibrateSet(contract,exactSnapshots,[{price:spot,at:spotAt}]);
+   if(!calibrated||!fresh(calibrated.ivAt)||!(calibrated.ivPct>0&&calibrated.ivPct<=1000)||
+    !/^(Midpoint IV · synchronized underlying|Call\/put parity IV)$/.test(calibrated.ivSource))return null;
+   return {side:c.type,iv:calibrated.ivPct/100,quoteAt:calibrated.ivAt,source:calibrated.ivSource};
   }).filter(Boolean);
   if(!ivs.length)return unavailable(res,ticker,expiry,'ATM implied volatility unavailable; no wing-IV fallback.');
-  // With both sides available, use call/put midpoint; otherwise label one-sided input.
   const ivPct=ivs.reduce((sum,c)=>sum+c.iv,0)/ivs.length*100;
   const now=new Date(),range=expectedUnderlyingRange({spot,ivPct,expiry,asOf:now});
   if(!range)return unavailable(res,ticker,expiry,'Expiration passed or ATM inputs invalid.');
-  const ivMethod=ivs.length===2?'ATM call/put mean':ivs[0].side==='call'?'ATM call IV only':'ATM put IV only';
+  const derived=ivs.filter(x=>x.source!=='provider');
+  const basis=ivs.length===2?'ATM call/put mean':ivs[0].side==='call'?'ATM call IV only':'ATM put IV only';
+  const ivMethod=basis+(derived.length?' · quote-derived IV ('+[...new Set(derived.map(x=>x.source))].join('; ')+')':'');
   res.setHeader('Cache-Control','public, s-maxage=45, stale-while-revalidate=45');
   return res.status(200).json({
    status:'ok',ticker,expiry,spotUsd:spot,spotAt,
@@ -112,7 +128,7 @@ export default async function handler(req,res){
    range:{lower:range.lower,upper:range.upper,move:range.move,movePct:range.movePct,days:range.days},
    checkedAt:now.toISOString(),
    source:'Alpaca IEX latest underlying trade and indicative standard near-ATM options',
-   note:'Approximate one-standard-deviation UNDERLYING range to 4 PM ET expiration; not a guaranteed move, option-premium range or forecast. No median strike or substitute IV is used.'
+   note:'Approximate one-standard-deviation UNDERLYING range to 4 PM ET expiration; not a guaranteed move, option-premium range or forecast. No median strike or wing IV is used. Quote-derived IV is indicative.'
   });
  }catch(error){
   if(error?.status===429)return respond(res,503,'RATE_LIMITED','ATM data provider rate limited; retry later.');

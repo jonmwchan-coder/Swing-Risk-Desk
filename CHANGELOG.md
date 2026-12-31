@@ -1,3 +1,7 @@
+## v3.74.1 | ATM range missing IV fix | December 31, 2026
+
+Fix the 0DTE ATM range when raw Alpaca IV is missing. Reuse the exact nearest-strike midpoint IV or same-strike call/put parity calibration with recent quotes. Explicit Refresh quote retries the shared range lookup.
+
 ## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
 
 Added Analyze % and View chain to intraday Quick size check. Both panels show the ATM expected underlying range when available. Chain selection fills the side and strike, clearing the old premium on a contract change. Match swing calculator control placement, active labels and compact contract summary. Analyze % folds entry details and close or expand restores them with smooth, reduced-motion-aware scrolling. Chain keeps entry details available.

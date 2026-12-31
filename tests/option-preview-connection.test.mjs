@@ -10,7 +10,7 @@ test('Analyze % automatically requests only the selected idea quote once, not al
  assert.match(app,/const attached=\(\)=>intraday\?currentPreviewIdea\(\)===idea:\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\);\s*if\(!attached\(\)\)return;/);
  assert.match(app,/if\(prior\?\.key===key\)\{[\s\S]*?return;\s*\}/,'an in-flight exact-contract request is deduplicated');
  assert.match(app,/const current=\(\)=>pendingDraftQuotes\.get\(idea\)===request&&attached\(\)&&draftContractKey\(idea\)===key/,'late or replaced requests must not apply');
- assert.match(app,/async function refreshOptionQuote\(\)\{\s*const idea=currentPreviewIdea\(\);[\s\S]*?return refreshDraftPremium\(idea,\{verifyContract:false\}\);/);
+ assert.match(app,/async function refreshOptionQuote\(forceRange=false\)\{\s*const idea=currentPreviewIdea\(\);[\s\S]*?return refreshDraftPremium\(idea,\{verifyContract:false\}\);/);
  assert.match(app,/symbol=buildOCCSymbol\(draftContract\(idea\)\)/);
 });
 test('unconfigured feed displays a one-time setup card and never suggests unauthenticated market data exists',()=>{
