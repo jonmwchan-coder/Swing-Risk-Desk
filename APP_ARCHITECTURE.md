@@ -1,3 +1,7 @@
+## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
+
+The active portfolio determines whether optionPreview sits in swingPanelStack or intradayWorkstation. Intraday analysis uses a temporary snapshot of the entry form, including the session expiration, quantity and estimated buy fees. The existing option quote, option chain and ATM range endpoints serve explicit actions. Targets and intervals survive reopening for the same contract within the current form. No Supabase schema, sync, ledger or sizing changes. 0DTE uses the existing draft button styles at the top of the entry form. The entry fields remain mounted when hidden by analysis, preserving their values, listeners and form state. Closing restores fields and scrolls back with the shared analysis scroll-height guard.
+
 ## v3.73.4 | Premarket IV consistency | December 29, 2026
 
 Advanced option quotes compare provider IV repricing at the quote timestamp with the eligible premarket spread. For non-index GTH, use the selected IEX or parity spot from the same session at or up to 30 seconds before the quote. Outside the spread by more than half a cent, substitute stable midpoint-implied IV. Parity remains low confidence. During a closed option session, prior regular quotes require a prior paired observation for the same check. A 20–30 minute old premarket spot may support a diagnostic only, never automatic sizing. Opening and reverse scenarios use the same resulting IV.

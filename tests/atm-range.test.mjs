@@ -161,3 +161,26 @@ test('both panels use the same strike-independent browser cache and unavailable 
  assert.match(app,/label:'Range unavailable'/);
  assert.doesNotMatch(app,/expectedUnderlyingRange\(\{spot:p\.spot,ivPct:p\.ivPct/);
 });
+
+test('0DTE range scales with remaining minutes and stops at the session cutoff',async()=>{
+ const {expectedUnderlyingRange}=await import('../lib/option-preview.mjs');
+ const expiry='2026-12-31', close=easternCloseMs(expiry);
+ const range=minutes=>expectedUnderlyingRange({expiry,spot:500,ivPct:22,asOf:new Date(close-minutes*60000)});
+ const hour=range(60),lastQuarter=range(15);
+ assert.equal(hour.move,2*lastQuarter.move);
+ assert.equal(lastQuarter.lower,500-lastQuarter.move);
+ assert.equal(lastQuarter.upper,500+lastQuarter.move);
+ assert.equal(range(0),null);
+ assert.equal(range(-1),null);
+});
+
+test('0DTE quick entry shares the chain and analyzer without saving projections as fills',()=>{
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const studio=source.slice(source.indexOf(' function openStudio(mode)'),source.indexOf(' const refreshButtons=[...f'));
+ assert.match(studio,/expiry:m\.asOf/);
+ assert.match(studio,/analysisInputIssues\(idea,heldQty\)/);
+ assert.match(studio,/ensureAtmRange\(idea\).*refreshOptionChain\(\).*refreshOptionQuote\(\)/);
+ assert.match(studio,/f\.elements\.price\.value='';autoQty=true;invalidatePricing\(\)/);
+ assert.doesNotMatch(studio,/persistPlannerDrafts|state\.positions\.push|\.requestSubmit\(/);
+ assert.match(source,/if\(intradayStudio\)void ensureAtmRange\(idea\)/);
+});
