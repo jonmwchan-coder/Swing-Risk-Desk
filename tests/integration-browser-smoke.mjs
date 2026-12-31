@@ -795,6 +795,28 @@ try{
  await evaluate('(()=>{const f=document.querySelector("#intradayEntryForm");f.elements.qty.value="1";f.elements.qty.dispatchEvent(new Event("input",{bubbles:true}));f.requestSubmit();return true})()');
  assert.match(await evaluate('document.querySelector("#intradayEntryForm .modal-error").textContent'),/actual broker fill/);
 
+ // 0DTE uses the swing studio controls above the contract fields, including
+ // a compact identity during analysis and restoration without losing a manual fill.
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate(`(()=>{const f=document.querySelector('#intradayEntryForm');for(const [name,value] of [['price','4.25'],['qty','1']]){f.elements[name].value=value;f.elements[name].dispatchEvent(new Event('input',{bubbles:true}));}return true})()`);
+  assert.equal(await evaluate(`(()=>{const a=document.querySelector('#intradayAnalyze'),c=document.querySelector('#intradayChain'),f=document.querySelector('#intradayEntryForm [name=ticker]');return a.classList.contains('draft-preview-btn')&&c.classList.contains('draft-chain-btn')&&a.getBoundingClientRect().bottom<=f.getBoundingClientRect().top&&c.getBoundingClientRect().right<=innerWidth})()`),true,'0DTE studio controls fit above entry at '+width);
+  await evaluate('document.querySelector("#intradayAnalyze").click();true');
+  await until('!document.querySelector("#optionPreview").hidden&&document.querySelector("#intradayEntryFields").hidden');
+  assert.equal(await evaluate('document.querySelector("#intradayAnalyze").textContent'),'Hide %');
+  assert.equal(await evaluate('document.querySelector("#intradayExpand").hidden'),false);
+  await evaluate('document.querySelector("#optionPreview [data-action=close-option-preview]").click();true');
+  assert.equal(await evaluate('document.querySelector("#intradayEntryFields").hidden'),false);
+  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [name=price]").value'),'4.25');
+  assert.equal(await evaluate('document.querySelector("#intradayAnalyze").textContent'),'Analyze %');
+  await evaluate('document.querySelector("#intradayChain").click();true');
+  assert.equal(await evaluate('document.querySelector("#intradayChain").textContent'),'Hide chain');
+  assert.equal(await evaluate('document.querySelector("#intradayEntryFields").hidden'),false);
+  await evaluate('document.querySelector("#intradayChain").click();true');
+  assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
+  assert.equal(await evaluate('document.querySelector("#intradayChain").textContent'),'View chain');
+ }
+
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
 }catch(e){console.error('Browser smoke failed; Chromium output:\n'+(chrome?.logs()??'')+'\nFixture server output:\n'+(server?.logs()??''));throw e;}finally{ws?.close();closeJobs();await stop(chrome);await stop(server);if(profile)await rm(profile,{recursive:true,force:true});}

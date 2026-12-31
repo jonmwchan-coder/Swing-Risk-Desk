@@ -1,6 +1,6 @@
 ## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
 
-Added Analyze % and View chain to intraday Quick size check. Both panels show the ATM expected underlying range when available. Chain selection fills the side and strike, clearing the old premium on a contract change.
+Added Analyze % and View chain to intraday Quick size check. Both panels show the ATM expected underlying range when available. Chain selection fills the side and strike, clearing the old premium on a contract change. Match swing calculator control placement, active labels and compact contract summary. Analyze % folds entry details and close or expand restores them with smooth, reduced-motion-aware scrolling. Chain keeps entry details available.
 
 ## v3.73.4 | Premarket IV consistency | December 29, 2026
 

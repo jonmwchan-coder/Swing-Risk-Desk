@@ -1,6 +1,6 @@
 ## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
 
-The active portfolio determines whether optionPreview sits in swingPanelStack or intradayWorkstation. Intraday analysis uses a temporary snapshot of the entry form, including the session expiration, quantity and estimated buy fees. The existing option quote, option chain and ATM range endpoints serve explicit actions. Targets and intervals survive reopening for the same contract within the current form. No Supabase schema, sync, ledger or sizing changes.
+The active portfolio determines whether optionPreview sits in swingPanelStack or intradayWorkstation. Intraday analysis uses a temporary snapshot of the entry form, including the session expiration, quantity and estimated buy fees. The existing option quote, option chain and ATM range endpoints serve explicit actions. Targets and intervals survive reopening for the same contract within the current form. No Supabase schema, sync, ledger or sizing changes. 0DTE uses the existing draft button styles at the top of the entry form. The entry fields remain mounted when hidden by analysis, preserving their values, listeners and form state. Closing restores fields and scrolls back with the shared analysis scroll-height guard.
 
 ## v3.73.4 | Premarket IV consistency | December 29, 2026
 

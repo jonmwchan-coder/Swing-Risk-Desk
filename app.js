@@ -72,11 +72,30 @@ const intradayDrafts=new Map();
 let intradayStudio=null;
 function closeIntradayStudio(scroll=false){
  if(!intradayStudio)return;
+ const mode=optionPanelMode;
+ const smooth=scroll&&preserveAnalysisScroll();
  cancelDraftQuote(intradayStudio.idea);
  intradayStudio=null;selectedPreviewId=null;chainFetchToken++;
  renderOptionPreview();
- for(const id of ['intradayAnalyze','intradayChain'])$(id)?.setAttribute('aria-pressed','false');
- if(scroll)$('intradayEntryForm')?.scrollIntoView({block:'start',behavior:'smooth'});
+ setIntradayStudioControls(null);
+ if(scroll){
+  $(mode==='analyze'?'intradayAnalyze':'intradayChain')?.focus({preventScroll:true});
+  const form=$('intradayEntryForm');
+  if(form)window.scrollTo({top:Math.max(0,window.scrollY+form.getBoundingClientRect().top-deskRiskScrollOffset()),behavior:smooth?'smooth':'instant'});
+ }
+}
+function setIntradayStudioControls(mode,idea){
+ const analyze=$('intradayAnalyze'),chain=$('intradayChain'),fields=$('intradayEntryFields'),summary=$('intradayStudioSummary'),toggle=$('intradayExpand');
+ if(!analyze||!chain||!fields||!summary||!toggle)return;
+ analyze.textContent=mode==='analyze'?'Hide %':'Analyze %';
+ chain.textContent=mode==='chain'?'Hide chain':'View chain';
+ analyze.setAttribute('aria-pressed',String(mode==='analyze'));
+ chain.setAttribute('aria-pressed',String(mode==='chain'));
+ fields.hidden=mode==='analyze';
+ summary.hidden=toggle.hidden=mode!=='analyze';
+ if(mode==='analyze'){
+  summary.innerHTML='<strong class="draft-ticker">'+esc(idea.ticker)+'</strong><span class="draft-contract-hero"><span class="draft-contract-expiry">'+esc(fmtDate(idea.expiry,true))+'</span><span class="draft-contract-strike">'+esc(usd(Number(idea.strike)).replace('USD ',''))+' '+esc(idea.optionType.toUpperCase())+'</span></span><span class="draft-mini-field">Qty <strong>'+esc(idea.qty)+'</strong> · Premium <strong>'+esc(usd(Number(idea.price)))+'</strong></span>';
+ }
 }
 function persistPreview(){
  if(!isIntraday(account()))persistPlannerDrafts();
@@ -626,7 +645,13 @@ function renderIntradayPanel(m,actual=m){
  <button type="submit" class="btn btn-outline">Save allocation</button>
  <span class="planner-cap-policy-help" id="intradayAllocationStatus" aria-live="polite">${esc(intradayPolicyStatus(m))}${clock.marketOpen?' · Changes during trading hours take effect '+esc(fmtDate(clock.nextSession,true))+'.':upcoming?' · Outside market hours: changes update this preview immediately.':m.asOf!==today()?' · Editing portfolio defaults, not this historical date.':''}</span>
  </form>
- <form id="intradayEntryForm" class="intraday-entry-form${locked?' entry-locked':''}"><div class="form-grid quick-contract-row">
+ <form id="intradayEntryForm" class="intraday-entry-form${locked?' entry-locked':''}">
+ <div class="intraday-studio-head">
+  <button type="button" class="draft-toggle" id="intradayExpand" aria-label="Expand entry calculator" aria-expanded="false" aria-controls="intradayEntryFields" title="Expand entry calculator" hidden>+</button>
+  <div class="intraday-studio-summary" id="intradayStudioSummary" hidden></div>
+  <div class="draft-actions intraday-studio-actions"><button type="button" class="draft-preview-btn" id="intradayAnalyze" aria-pressed="false" aria-controls="optionPreview">Analyze %</button><button type="button" class="draft-chain-btn" id="intradayChain" aria-pressed="false" aria-controls="optionPreview" title="Compare call and put volume, open interest and indicative quotes for this expiration">View chain</button></div>
+ </div>
+ <div id="intradayEntryFields"><p class="draft-analysis-error" id="intradayAnalysisError" role="alert" hidden></p><div class="form-grid quick-contract-row">
  ${field('TICKER','ticker','text',draft.ticker,{maxlength:12,required:'required'})}
  ${selectField('TYPE','optionType',[['Call','Call'],['Put','Put']],draft.optionType)}
  ${field('EXPIRATION','expiry','date',m.asOf,{readonly:'readonly',title:'Same-day expiration for this entry'})}
@@ -645,7 +670,7 @@ function renderIntradayPanel(m,actual=m){
  <details><summary>Optional underlying levels</summary><div class="form-grid">${field('UNDERLYING ENTRY','underlyingAtEntry','number',draft.underlyingAtEntry,{min:0,step:.01})}${field('INVALIDATION','underlyingInvalidation','text',draft.underlyingInvalidation,{maxlength:200})}</div></details>
  <details ${TRADE_PLAN_NOTE_KEYS.some(k=>draft[k])?'open':''}><summary>Trade plan (optional)</summary><div class="form-grid">${tradePlanNotesMarkup(draft)}</div></details>
   <p class="help-line">SPX same-day weeklies use the SPXW broker root. Calculator does not save or reserve risk until Record entry. Use actual fill premium after executing in IBKR. Estimates include round-trip fees; stress is not a guaranteed stop.</p>
- <div class="modal-actions intraday-actions"><button type="button" class="draft-preview-btn" id="intradayAnalyze">Analyze %</button><button type="button" class="draft-chain-btn" id="intradayChain">View chain</button><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':locked?'Risk locked':upcoming?'Next-session preview':!isSession(m.asOf,state.customClosed)?'Market closed':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></form>`;
+ <div class="modal-actions"><button type="button" class="btn btn-subtle" id="intradayClear">Clear</button><button type="submit" class="btn btn-primary" ${canRecord?'':'disabled'}>${canRecord?'Record entry':locked?'Risk locked':upcoming?'Next-session preview':!isSession(m.asOf,state.customClosed)?'Market closed':!live?'Select today to record':'Set starting equity'}</button></div><div class="modal-error neg" role="alert"></div></div></form>`;
  $('intradayAttemptsPanel').innerHTML=`<div class="section-head section-head-compact"><h3>Today’s attempts (${trades.length})</h3><span class="intraday-sort-hint">Most recent activity first</span></div>
  <div class="intraday-trades">${trades.length?trades.map(({position:p,metrics:z})=>`<article class="intraday-trade"><div><strong>${esc(p.ticker)} ${esc(p.strike)}${p.optionType==='Put'?'P':'C'}</strong><small>${esc(p.fills[0]?.time||'')} ET · ${z.qty?esc(z.qty)+'/'+esc(z.attemptEntryQty)+' open':'Flat'} · ${p.fills.every(f=>f.broker?.sourceKey)&&p.exits.every(e=>e.broker?.sourceKey)?'IBKR verified':'Pending IBKR sync'}</small></div><div><strong class="${z.realizedTotal<0?'neg':'pos'}">${cad(z.realizedTotal)}</strong><small>${formattedReturn(z.realizedReturnPct)} · reserve ${cad(z.reserveCad)}</small></div><div>${z.qty?`<button type="button" class="btn-mini emph" data-action="close-position" data-id="${esc(p.id)}">Record exit</button>`:''}<button type="button" class="btn-mini" data-action="edit-position" data-id="${esc(p.id)}">Edit plan</button><button type="button" class="btn-mini" data-action="view-position" data-id="${esc(p.id)}">Details</button>${intradayHistoryButtons(p,true)}</div></article>`).join(''):'<div class="empty-state">No recorded attempts for this session.</div>'}${undoneIntradayMarkup(actual,true)}</div><p class="help-line">Undo / redo the last five manually recorded entry or exit actions per attempt. IBKR-verified executions are protected.</p>
  <section class="intraday-eod"><div><div class="overline">END OF DAY</div><h3>Reconcile IBKR executions</h3><p class="help-line">After your final trade, upload the complete session CSV to verify fills, prices, times and commissions. Matched executions update the existing attempt; ambiguous matches stay pending.</p></div><button type="button" class="btn btn-outline" data-action="import-ibkr">Import daily IBKR CSV</button></section>`;
@@ -702,7 +727,7 @@ function renderIntradayPanel(m,actual=m){
  };
  function openStudio(mode){
   if(locked||!f.isConnected||account().id!==a.id)return;
-  if(intradayStudio&&optionPanelMode===mode){closeIntradayStudio();return;}
+  if(intradayStudio&&optionPanelMode===mode){closeIntradayStudio(true);return;}
   const d=values(),ticker=normalizeTicker(d.ticker);
   const idea={id:'intraday-'+key,ticker:ticker==='SPX'?'SPXW':ticker,expiry:m.asOf,
    strike:d.strike,optionType:d.optionType,qty:d.qty,price:d.price,fee:d.fee,priceManual:true};
@@ -710,11 +735,17 @@ function renderIntradayPanel(m,actual=m){
   if(mode==='analyze'){
    const held=openContractMatches(idea,actual.positions,a.id);
    const heldQty=held.length===1?held[0].metrics.qty:0;
-   const issue=analysisInputIssues(idea,heldQty)[0];
-   if(issue||!draftContract(idea)){
-    const name=issue?.[0]||'strike';
-    showToast('Check '+(name==='qty'?'quantity':name)+' before analyzing.');
-    f.elements[name].focus();return;
+   const issues=analysisInputIssues(idea,heldQty);
+   if(!issues.length&&!draftContract(idea))issues.push(['strike','Strike']);
+   if(issues.length){
+    const message=$('intradayAnalysisError');
+    message.textContent='Enter '+issues.map(x=>x[1]).join(', ')+' to analyze returns.';message.hidden=false;
+    for(const [name] of issues){
+     const input=f.elements[name];
+     input?.setAttribute('aria-invalid','true');input?.setAttribute('aria-errormessage',message.id);
+     if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)input?.animate?.([{boxShadow:'0 0 0 4px var(--red)'},{boxShadow:'0 0 0 0 transparent'}],{duration:425,iterations:2});
+    }
+    f.elements[issues[0][0]]?.focus();return;
    }
    quickViews.set(idea,{mode:heldQty&&!(Number(d.qty)>0&&Number(d.price)>0)?'held':'buy'});
   }
@@ -729,8 +760,8 @@ function renderIntradayPanel(m,actual=m){
   }
   if(Number(d.openingIv)>0)Object.assign(ensurePreview(idea),{ivPct:d.openingIv,ivManual:true});
   cancelDraftQuote(intradayStudio?.idea);
-  $('intradayAnalyze').setAttribute('aria-pressed',String(mode==='analyze'));
-  $('intradayChain').setAttribute('aria-pressed',String(mode==='chain'));
+  clearIntradayAnalysisError();
+  setIntradayStudioControls(mode,idea);
   intradayStudio={idea,openStudio,pick(side,strike){
    if(!f.isConnected||locked)return;
    closeIntradayStudio(true);
@@ -741,9 +772,14 @@ function renderIntradayPanel(m,actual=m){
   }};
   selectedPreviewId=idea.id;optionPanelMode=mode;chainFetchToken++;
   chainSide=idea.optionType;optionChainRange='nearby';quoteRefreshMessage='';quoteConnectionState='unknown';
-  renderOptionPreview();$('optionPreview').scrollIntoView({block:'start',behavior:'smooth'});
+  renderOptionPreview();$('optionPreview').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   if(mode==='chain'){void ensureAtmRange(idea);void refreshOptionChain();}else void refreshOptionQuote();
  }
+ function clearIntradayAnalysisError(){
+  f.querySelectorAll('[aria-errormessage="intradayAnalysisError"]').forEach(input=>{input.removeAttribute('aria-invalid');input.removeAttribute('aria-errormessage');});
+  $('intradayAnalysisError').hidden=true;
+ }
+ $('intradayExpand').onclick=()=>closeIntradayStudio(true);
  $('intradayAnalyze').onclick=()=>openStudio('analyze');
  $('intradayChain').onclick=()=>openStudio('chain');
  const refreshButtons=[...f.querySelectorAll('[data-refresh-intraday-price]')],openingResult=f.querySelector('#intradayOpeningResult');
@@ -839,7 +875,7 @@ function renderIntradayPanel(m,actual=m){
  f.addEventListener('desk-open',()=>{if(pricing&&f.isConnected)void refreshIntradayPricing();});
  f.addEventListener('input',event=>{
   const name=event.target.name;
-  if(['ticker','optionType','strike','price','scenarioSpot','openingIv','qty','plannedLossPct','stressMultiple'].includes(name))closeIntradayStudio();
+  if(['ticker','optionType','strike','price','scenarioSpot','openingIv','qty','plannedLossPct','stressMultiple'].includes(name)){closeIntradayStudio();clearIntradayAnalysisError();}
   if(['price','scenarioSpot','openingIv','ticker','strike','optionType'].includes(name)){lastClear='';refreshIntent=null;if(name!=='openingIv')marketAnchor='';}
   if(name==='qty')autoQty=false;
   else if(['price','scenarioSpot','openingIv','plannedLossPct','stressMultiple'].includes(name))autoQty=true;
@@ -2167,8 +2203,7 @@ function scrollToPlannerIdea(card,behavior='instant'){
  updateDeskScroll();
 }
 let analysisScrollTimer;
-function closeIdeaAnalysis(){
- const id=selectedPreviewId;
+function preserveAnalysisScroll(){
  const smooth=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(smooth){
   // Keep the scroll range available while the tall analysis panel is removed.
@@ -2176,6 +2211,11 @@ function closeIdeaAnalysis(){
   document.body.style.setProperty('--analysis-scroll-height',document.documentElement.scrollHeight+'px');
   analysisScrollTimer=setTimeout(()=>document.body.style.removeProperty('--analysis-scroll-height'),700);
  }
+ return smooth;
+}
+function closeIdeaAnalysis(){
+ const id=selectedPreviewId;
+ const smooth=preserveAnalysisScroll();
  selectedPreviewId=null;
  expandedPlanId=id;
  chainFetchToken++;

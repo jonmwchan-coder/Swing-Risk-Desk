@@ -1484,6 +1484,12 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 
 #intradayWorkstation > #optionPreview{min-width:0;margin:0}
 #intradayWorkstation.intraday-mode > #intradayAttemptsPanel{grid-row:auto}
-.intraday-actions{flex-wrap:wrap}
-.intraday-actions .draft-chain-btn{margin-right:auto;min-height:35px}
-.intraday-actions .draft-preview-btn[aria-pressed="true"]{background:#24515c;border-color:#64c3b7;color:#e7fff4}
+/* Keep the studio controls in the same upper action row as swing ideas. */
+.intraday-studio-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:10px;min-width:0}
+.intraday-studio-head>[hidden],#intradayEntryFields[hidden]{display:none!important}
+.intraday-studio-summary{display:flex;flex:1 1 200px;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.intraday-studio-actions{margin-left:auto}
+.intraday-studio-actions button{white-space:nowrap}
+.draft-preview-btn[aria-pressed="true"]{background:#1b4355;border-color:#80b5ce}
+@media(max-width:690px){.intraday-studio-actions{margin-left:0;justify-content:flex-start}.intraday-studio-head>.intraday-studio-actions{flex-basis:100%}}
+#intradayEntryFields [aria-invalid="true"]{border-color:var(--red)}

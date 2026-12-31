@@ -1,6 +1,6 @@
 ## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
 
-Implemented on feature/0dte-analysis-chain from bf40e9e. Pending owner authorization for merge and production deployment. Changes cover app.js, styles.css, shell version files and tests. All 471 Node tests passed. Chromium tested with synthetic data at 390, 820 and 1300 px. Live vendor quotes and physical iPad Safari remain unverified.
+Implemented on feature/0dte-analysis-chain from bf40e9e. Owner authorized production deployment on December 31, 2026. The final candidate additionally matches the swing buttons, compact summary and collapse/restore behavior. Release verification is required before reporting success. Changes cover app.js, styles.css, shell version files and tests. All 471 Node tests and all 35 independent linked integration tests passed. Targeted Chromium checks with synthetic data passed at 390, 820 and 1300 px, including button states, validation, collapse and restore, focus return, and late quote isolation. Live vendor quotes and physical iPad Safari remain unverified.
 
 ## v3.73.4 | Premarket IV consistency | December 29, 2026
 
