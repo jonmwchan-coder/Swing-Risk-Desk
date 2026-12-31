@@ -1,3 +1,7 @@
+## v3.74.2 | Quick calculator input focus | December 31, 2026
+
+Isolated branch fix/calculator-input-focus, based on main 799ab32ad1a2f6b8fadd38598298dbee6d31bf19. Corrects whole-form redraw during focus and asynchronous price writes. Candidate scope is the frontend quick calculators, versioned shell and regression tests; no database, API, polling or risk-formula change. Full Node suite 472/472, linked integration suite 35/35, and real Chromium smoke at 1280, 820 and 390 px passed, including a synchronized lockout during editing. Release requires verification of the production alias after authorized deployment. Do not merge before owner production authorization. Physical-device iPad Safari validation remains outstanding; Chromium responsive tests are synthetic.
+
 ## v3.74.1 | ATM range missing IV fix | December 31, 2026
 
 Corrective candidate for v3.74.0 (deployed, PR #102). Live QQQ December 31 range returned ATM implied volatility unavailable while both ATM calls and puts exposed midpoint-derived IV. Targeted 22 tests passed; complete release checks required.

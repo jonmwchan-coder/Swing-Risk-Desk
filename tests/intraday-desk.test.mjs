@@ -281,7 +281,7 @@ test('no manual session start controls; automatic first entry snapshot remains',
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.doesNotMatch(app,/openIntradayStart|data-action="start-intraday"|SESSION NOT STARTED|Not locked/);
  assert.match(app,/if\(!current\.session\)startIntradaySession\(a,current\.asOf,current\.startEquityCad\)/);
- assert.match(app,/const displayAvailable=m\.availableCad/);
+ assert.match(app,/let displayAvailable=m\.availableCad/);
  assert.match(app,/intra&&m\.usedCad<=0\?0:100/);
 });
 

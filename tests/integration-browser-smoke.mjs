@@ -682,6 +682,21 @@ try{
   await until('!window.qaSpot.isConnected');
   assert.equal(await evaluate('document.querySelector("#quickPlanner .is-expanded [name=scenarioSpot]").value'),"391.25");
  }
+ // A completed quote must not rebuild a different field the user is editing.
+ // Preserve the actual input and text selection at desktop and phone widths.
+ for(const width of [1280,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  for(const name of ['name','ticker','optionType','strike','plannedLossPct','stressMultiple','qty','fee']){
+   await evaluate(`(()=>{window.qaResolveQuote=null;const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-action=refresh-draft-premium]').click();const field=card.querySelector('[name='+${JSON.stringify(name)}+']');field.focus();if(field.name==='name'){field.value='Typing a trade thesis';field.dispatchEvent(new Event('input',{bubbles:true}));field.setSelectionRange(7,12);}window.qaEditing=field;window.qaEditingValue=field.value;return true})()`);
+   await until('typeof window.qaResolveQuote==="function"');
+   await evaluate('window.qaResolveQuote(45,true);true');
+   await until('!document.querySelector("#quickPlanner .is-expanded [data-action=refresh-draft-premium]").disabled');
+   assert.equal(await evaluate('window.qaEditing.isConnected&&document.activeElement===window.qaEditing&&window.qaEditing.value===window.qaEditingValue'),true,'quote must preserve focused '+name+' at '+width);
+   if(name==='name')assert.equal(await evaluate('window.qaEditing.selectionStart===7&&window.qaEditing.selectionEnd===12'),true,'quote must preserve text selection');
+   await evaluate('window.qaEditing.blur();true');
+   await until('!window.qaEditing.isConnected');
+  }
+ }
  // Clearing either side is a scenario, not a fill; consecutive opposite
  // clears restore data-first pricing even though both fields were populated.
  await evaluate(`(()=>{const card=document.querySelector('#quickPlanner .is-expanded');card.querySelector('[data-clear-field=premium]').click();return true})()`);
@@ -816,6 +831,40 @@ try{
   assert.equal(await evaluate('document.querySelector("#optionPreview").hidden'),true);
   assert.equal(await evaluate('document.querySelector("#intradayChain").textContent'),'View chain');
  }
+
+ // The 0DTE form must remain mounted across a same-session risk redraw.
+ // Recalculate the live daily allowance immediately, even with a focused editor.
+ for(const width of [1280,820,390]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+  await evaluate(`(()=>{const f=document.querySelector('#intradayEntryForm');const field=f.elements.ticker;field.focus();window.qaIntradayFocus=field;window.qaIntradayText=field.value;return true})()`);
+  await mode('pool');
+  assert.equal(await evaluate('window.qaIntradayFocus.isConnected&&document.activeElement===window.qaIntradayFocus&&window.qaIntradayFocus.value===window.qaIntradayText'),true,'0DTE policy redraw preserved ticker focus at '+width);
+  assert.equal(await evaluate('document.querySelector("#intradayEntryForm [data-risk-room]").value===document.querySelector(".intraday-trade-allowance strong").textContent'),true,'0DTE risk room refreshed at '+width);
+  await evaluate(`(()=>{const f=document.querySelector('#intradayEntryForm'),field=f.elements.notes;field.closest('details').open=true;field.focus();field.value='Typing notes without interruption';field.dispatchEvent(new Event('input',{bubbles:true}));field.setSelectionRange(7,12);window.qaIntradayFocus=field;return true})()`);
+  await dashboard();
+  assert.equal(await evaluate('window.qaIntradayFocus.isConnected&&document.activeElement===window.qaIntradayFocus&&window.qaIntradayFocus.selectionStart===7&&window.qaIntradayFocus.selectionEnd===12&&window.qaIntradayFocus.value==="Typing notes without interruption"'),true,'0DTE redraw preserved textarea and selection at '+width);
+  await evaluate('window.qaIntradayFocus.blur();true');
+ }
+ // A background quote must not write an auto-calculated price into a field
+ // until the user leaves it. Subsequent manual entry takes precedence.
+ await evaluate(`(()=>{const f=document.querySelector('#intradayEntryForm');const original=window.fetch.bind(window);
+  window.fetch=(url,...args)=>typeof url==='string'&&url.startsWith('/api/option-quote?')&&url.includes('TSLA')?new Promise(resolve=>{window.qaIntradayResolve=()=>resolve(Response.json({symbol:'TSLA261223P00385000',optionBidUsd:4,optionAskUsd:5.65,ivPct:45,ivAt:new Date().toISOString(),spotUsd:390,underlyingAt:new Date().toISOString(),quoteAt:new Date().toISOString(),listingStatus:'listed',quoteQuality:'usable',quoteFresh:true}));}):original(url,...args);
+  f.elements.scenarioSpot.value='391';f.elements.scenarioSpot.dispatchEvent(new Event('input',{bubbles:true}));
+  f.dispatchEvent(new Event('desk-open'));const field=f.elements.price;field.focus();window.qaIntradayFocus=field;window.qaIntradayText=field.value;return true})()`);
+ await until('typeof window.qaIntradayResolve==="function"');await evaluate('window.qaIntradayResolve();true');
+ await until('!document.querySelector("#intradayOpeningRefresh").disabled');
+ assert.equal(await evaluate('window.qaIntradayFocus.isConnected&&document.activeElement===window.qaIntradayFocus&&window.qaIntradayFocus.value===window.qaIntradayText'),true,'0DTE price edit survives background quote');
+ await evaluate('window.qaIntradayFocus.value="1.25";window.qaIntradayFocus.dispatchEvent(new Event("input",{bubbles:true}));window.qaIntradayFocus.blur();true');
+ await until('document.querySelector("#intradayEntryForm [name=price]").value==="1.25"');
+
+ // A lockout received while editing must override input preservation.
+ await evaluate(`(()=>{const f=document.querySelector('#intradayEntryForm');f.elements.ticker.focus();window.qaLockedField=f.elements.ticker;
+  const ledger=JSON.parse(localStorage.getItem('swing-risk-desk:data:v1')),a=ledger.accounts.find(x=>x.id==='day-test'),now=Date.now();
+  a.intradayLockouts=[...(a.intradayLockouts||[]),{date:'2026-12-23',mode:'custom',startMs:now,untilMs:now+15*60000}];
+  window.dispatchEvent(new StorageEvent('storage',{key:'swing-risk-desk:data:v1',newValue:JSON.stringify(ledger)}));return true})()`);
+ await until('!!document.querySelector("#intradayEntryForm.entry-locked")');
+ assert.equal(await evaluate('!window.qaLockedField.isConnected&&document.querySelector("#intradayEntryForm button[type=submit]").disabled'),true,'A synchronized lockout blocks recording immediately even mid-edit');
+ assert.match(await evaluate('document.querySelector(".intraday-lock-notice").textContent'),/SESSION LOCKED/);
 
  assert.equal(exceptions.length,0,exceptions.join('\n'));
  console.log('Actual Chromium desktop/mobile DOM smoke passed');
