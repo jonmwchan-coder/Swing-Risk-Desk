@@ -1,3 +1,7 @@
+## v3.74.2 | Quick calculator input focus | December 31, 2026
+
+Keep the original editable control, caret and unfinished input during asynchronous quote/listing and same-session risk refreshes in both Swing and 0DTE. Recalculate risk and sizing in place; defer automatic price/underlying writes to an active 0DTE pricing editor until it is left. Manual edits retain precedence. No additional requests, database changes or changes to risk formulas. New portfolio/session, a clear/record action and active risk lockout still take effect immediately.
+
 ## v3.74.1 | ATM range missing IV fix | December 31, 2026
 
 Fix the 0DTE ATM range when raw Alpaca IV is missing. Reuse the exact nearest-strike midpoint IV or same-strike call/put parity calibration with recent quotes. Explicit Refresh quote retries the shared range lookup.

@@ -1,3 +1,7 @@
+## v3.74.2 | Calculator editing continuity | December 31, 2026
+
+In Swing, renderPlanner recognizes any editable input, textarea or select in the same expanded idea and contract. It updates metrics in place and defers full markup reconciliation until focus leaves the editor, with the existing delayed click-safe release. Contract changes invalidate stale quotes. In 0DTE, intradayEntryView retains the form and handlers during a same-portfolio/session dashboard redraw, refreshes their current account and ledger context, updates risk header and attempt list, and recalculates sizing. Deferred automatic quote application is token-, contract- and form-bound; direct user edits supersede pending market-anchor intent. Form replacement remains permitted on account/session changes, clear/record and changes to lockout or live-session permissions. No schema, persistence or fetch-cadence changes.
+
 ## v3.74.1 | ATM range missing IV fix | December 31, 2026
 
 ATM range derives IV from the already fetched exact ATM pair when provider IV is absent. It retains the actual IEX center and excludes wing interpolation, stale same-day quotes and manual inputs. The user-facing range identifies quote-derived IV. No additional provider request.

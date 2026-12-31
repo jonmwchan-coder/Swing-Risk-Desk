@@ -1,3 +1,7 @@
+## v3.74.2 | Calculator editing continuity | December 31, 2026
+
+Asynchronous market data, listing and ordinary risk redraws must preserve the active editable control itself, including unfinished native number/date input, caret, text selection and mobile keyboard; do not fake continuity by refocusing a new DOM node. Update non-editing quote/risk outputs in place. Defer automatic writes to active 0DTE price/spot/IV/quantity editors; latest valid manual input wins. Safety changes (lockout, session/account switch) must take effect immediately. Preserve actual broker-fill validation, live risk calculation, account isolation, and existing request cadence. Exercise delayed quote completion and ledger redraws during editing in real Chromium at desktop/mobile widths, plus lockout while editing.
+
 ## v3.74.1 | ATM range missing IV fix | December 31, 2026
 
 Missing provider IV does not invalidate fresh, usable ATM quotes. Only exact nearest standard call/put midpoint or same-strike parity IV may support the fallback, with fresh same-day timestamps. No wing, historical stale or manually entered IV substitution.
