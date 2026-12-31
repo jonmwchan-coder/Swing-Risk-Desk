@@ -1,3 +1,7 @@
+## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
+
+Keep intraday projections separate from saved swing ideas. Revalidate the selected chain row and clear the previous premium when the contract changes. Reject estimated premiums as fills. Ignore late responses after closing or switching portfolios. Use the shared session cutoff and preserve unsupported-index and missing-data warnings.
+
 ## v3.73.4 | Premarket IV consistency | December 29, 2026
 
 Test quote consistency at quote time using a synchronized market observation. Never calibrate from the requested trigger, a later spot, or a stale quote. Keep live indicative midpoint, projected opening value and executable ask distinct.

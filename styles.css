@@ -1481,3 +1481,9 @@ html{scroll-padding-top:var(--desk-risk-clearance,8px)}
 @media(prefers-reduced-motion:reduce){.price-direction.price-flow-once svg,.quick-contract-row input.price-source-once{animation:none!important}}
 .quote-price-pair .quick-spot-field{display:flex;flex-direction:column;gap:0}
 .quote-price-pair label{display:block}
+
+#intradayWorkstation > #optionPreview{min-width:0;margin:0}
+#intradayWorkstation.intraday-mode > #intradayAttemptsPanel{grid-row:auto}
+.intraday-actions{flex-wrap:wrap}
+.intraday-actions .draft-chain-btn{margin-right:auto;min-height:35px}
+.intraday-actions .draft-preview-btn[aria-pressed="true"]{background:#24515c;border-color:#64c3b7;color:#e7fff4}

@@ -7,9 +7,9 @@ const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 test('Analyze % automatically requests only the selected idea quote once, not all ideas',()=>{
  assert.match(app,/case 'analyze-idea':\{[\s\S]*?closeIdeaAnalysis\(\);break;\}[\s\S]*?void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);\s*break;\s*\}/);
  assert.match(app,/const isSelected=\(\)=>account\(\)\.id===accountId&&selectedPreviewId===idea\.id&&optionPanelMode==='analyze'/);
- assert.match(app,/if\(!\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\)\)return;/);
+ assert.match(app,/const attached=\(\)=>intraday\?currentPreviewIdea\(\)===idea:\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\);\s*if\(!attached\(\)\)return;/);
  assert.match(app,/if\(prior\?\.key===key\)\{[\s\S]*?return;\s*\}/,'an in-flight exact-contract request is deduplicated');
- assert.match(app,/const current=\(\)=>pendingDraftQuotes\.get\(idea\)===request&&\(plannerDrafts\[accountId\]\|\|\[\]\)\.includes\(idea\)&&draftContractKey\(idea\)===key/,'late or replaced requests must not apply');
+ assert.match(app,/const current=\(\)=>pendingDraftQuotes\.get\(idea\)===request&&attached\(\)&&draftContractKey\(idea\)===key/,'late or replaced requests must not apply');
  assert.match(app,/async function refreshOptionQuote\(\)\{\s*const idea=currentPreviewIdea\(\);[\s\S]*?return refreshDraftPremium\(idea,\{verifyContract:false\}\);/);
  assert.match(app,/symbol=buildOCCSymbol\(draftContract\(idea\)\)/);
 });
