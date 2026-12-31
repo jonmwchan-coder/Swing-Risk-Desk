@@ -24,7 +24,7 @@ test('next sessions, custom exit dates and extra TP targets have explicit contro
  assert.match(calendar,/function sessionCloseLabel\(date\)\{return EARLY_CLOSE_DAYS\.has\(date\)\?'1 PM ET':'4 PM ET';\}/);
 });
 test('analysis quote refresh starts on Analyze or Refresh and preserves manual entry premium',()=>{
- assert.match(app,/case 'refresh-option-quote':void refreshOptionQuote\(\);break;/);
+ assert.match(app,/case 'refresh-option-quote':void refreshOptionQuote\(true\);break;/);
  assert.match(app,/case 'analyze-idea':[\s\S]*?void ensureAtmRange\(currentPreviewIdea\(\)\);void refreshOptionQuote\(\);/);
  assert.match(app,/fetch\(`\/api\/option-quote\?symbol=/);
  assert.match(app,/unless you manually override it/);

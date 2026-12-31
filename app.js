@@ -2247,7 +2247,7 @@ function expectedRangeDisplay(idea){
   title:entry.reason||'An actual underlying price and valid ATM IV could not be verified. No guessed inputs.',state:'unavailable'};
  const d=entry.data,r=d.range;
  return {
-  label:'ATM 1σ underlying: '+money(r.lower)+'–'+money(r.upper)+' (±'+money(r.move)+', '+r.movePct.toFixed(1)+'%)',
+  label:'ATM 1σ underlying: '+money(r.lower)+'–'+money(r.upper)+' (±'+money(r.move)+', '+r.movePct.toFixed(1)+'%)'+(d.ivMethod?.includes('quote-derived')?' · quote-derived IV':''),
   title:'Estimated underlying-price range through '+(r.cutoffLabel||'4 PM ET')+' model cutoff using '+money(d.spotUsd)+
    ' IEX spot and '+d.atmIvPct.toFixed(1)+'% IV at nearest standard ATM strike '+money(d.atmStrike)+
    ' ('+d.ivMethod+'). '+(r.days<1?Math.round(r.days*1440)+' minutes':r.days.toFixed(1)+' calendar days')+' remaining. '+
@@ -2485,9 +2485,9 @@ async function refreshDraftPremium(idea,{useMidpoint=false,verifyContract=true,a
   }
  }
 }
-async function refreshOptionQuote(){
+async function refreshOptionQuote(forceRange=false){
  const idea=currentPreviewIdea();
- if(intradayStudio)void ensureAtmRange(idea);
+ if(intradayStudio||forceRange)void ensureAtmRange(idea,forceRange);
  if(!idea||!canRefreshDraftQuote(idea)){quoteRefreshMessage='Choose a valid, unexpired option contract.';renderOptionPreview();return;}
  // Retain a manually chosen premium when refreshing analysis assumptions.
  return refreshDraftPremium(idea,{verifyContract:false});
@@ -3521,7 +3521,7 @@ function runAction(action,el){try{const id=el.dataset.id;switch(action){
   const linked=adoptTickerLevels(idea,true);if(linked.reason==='solo')publishTickerLevels(idea);
   persistPreview();renderOptionPreview();break;
  }
- case 'refresh-option-quote':void refreshOptionQuote();break;
+ case 'refresh-option-quote':void refreshOptionQuote(true);break;
  case 'clear-draft-price-field':{
   const idea=plannerIdeas().find(x=>x.id===el.dataset.planId),card=el.closest('[data-draft-id]');
   if(!idea||!card)break;

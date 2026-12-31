@@ -182,5 +182,31 @@ test('0DTE quick entry shares the chain and analyzer without saving projections 
  assert.match(studio,/ensureAtmRange\(idea\).*refreshOptionChain\(\).*refreshOptionQuote\(\)/);
  assert.match(studio,/f\.elements\.price\.value='';autoQty=true;invalidatePricing\(\)/);
  assert.doesNotMatch(studio,/persistPlannerDrafts|state\.positions\.push|\.requestSubmit\(/);
- assert.match(source,/if\(intradayStudio\)void ensureAtmRange\(idea\)/);
+ assert.match(source,/if\(intradayStudio\|\|forceRange\)void ensureAtmRange\(idea,forceRange\)/);
+});
+
+test('same-day missing provider IV is solved from the actual nearest-strike quote pair without extra requests',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-31T18:15:30Z')});
+ const day='2026-12-31',spot=658.1,strike=658;
+ const {priceAtIV}=await import('../lib/pricing-calibration.mjs');
+ const rows=['Call','Put'].map(optionType=>({status:'active',underlying_symbol:'QQQ',expiration_date:day,strike_price:String(strike),type:optionType.toLowerCase(),size:'100',symbol:buildOCCSymbol({ticker:'QQQ',expiry:day,strike,optionType})}));
+ let calls=0,stale=false;
+ await withCredentials(async url=>{
+  calls++;const u=new URL(url);
+  if(u.pathname.endsWith('/trades/latest'))return {ok:true,json:async()=>({trade:{p:spot,t:new Date(Date.now()-20000).toISOString()}})};
+  if(u.pathname.endsWith('/contracts'))return {ok:true,json:async()=>({option_contracts:rows})};
+  const quoteAt=Date.now()-(stale?180000:10000);
+  return {ok:true,json:async()=>({snapshots:Object.fromEntries(rows.map(row=>{
+   const mark=priceAtIV({ticker:'QQQ',expiry:day,strike,optionType:row.type==='call'?'Call':'Put'},spot,.273,quoteAt);
+   return [row.symbol,{latestQuote:{bp:mark-.005,ap:mark+.005,t:new Date(quoteAt).toISOString()}}];
+  }))})};
+ },async()=>{
+  const out=res();await handler(req({ticker:'QQQ',expiry:day}),out);
+  assert.equal(out.body.status,'ok');assert.ok(Math.abs(out.body.atmIvPct-27.3)<.01);
+  assert.match(out.body.ivMethod,/quote-derived IV.*synchronized underlying/);
+  assert.equal(calls,3);
+  assert.ok(out.body.range.lower<spot&&out.body.range.upper>spot);
+  stale=true;const failed=res();await handler(req({ticker:'QQQ',expiry:day}),failed);
+  assert.equal(failed.body.status,'unavailable');
+ });
 });

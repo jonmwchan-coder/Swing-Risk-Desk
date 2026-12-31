@@ -1,3 +1,7 @@
+## v3.74.1 | ATM range missing IV fix | December 31, 2026
+
+Missing provider IV does not invalidate fresh, usable ATM quotes. Only exact nearest standard call/put midpoint or same-strike parity IV may support the fallback, with fresh same-day timestamps. No wing, historical stale or manually entered IV substitution.
+
 ## v3.74.0 | 0DTE analysis and chain | Unreleased | December 31, 2026
 
 Keep intraday projections separate from saved swing ideas. Revalidate the selected chain row and clear the previous premium when the contract changes. Reject estimated premiums as fills. Ignore late responses after closing or switching portfolios. Use the shared session cutoff and preserve unsupported-index and missing-data warnings. Keep Analyze % and View chain together in the upper action row, with the same Hide % / Hide chain labels. When analysis is active, collapse form fields into a contract summary and expose the expand button. Closing restores focus and scroll position. Keep chain selection and actual-fill protection intact. Preserve the full Chromium smoke checks at desktop, tablet and mobile widths.
